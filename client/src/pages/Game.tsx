@@ -2557,7 +2557,7 @@ export default function GamePage() {
       {/* Offline Progress Modal */}
       <Suspense fallback={null}>
         <OfflineProgressModal 
-          progress={offlineProgress} 
+          progress={showDemoEnd ? null : offlineProgress}
           onClose={clearOfflineProgress} 
         />
       </Suspense>
@@ -2565,7 +2565,7 @@ export default function GamePage() {
       {/* Ascension Pet Unlock Modal */}
       <Suspense fallback={null}>
         <AscensionPetUnlockDialog
-          open={!!newlyUnlockedAscensionPet}
+          open={!!newlyUnlockedAscensionPet && !showDemoEnd}
           onOpenChange={(open: boolean) => {
             if (!open) claimAscensionPetUnlock();
           }}
@@ -2580,7 +2580,7 @@ export default function GamePage() {
       {/* Tutorial Completion Reward Modal */}
       <Suspense fallback={null}>
         <TutorialRewardDialog
-          open={!!newlyUnlockedTutorialReward && !isAscendDialogOpen && !isBossEncounterActive}
+          open={!!newlyUnlockedTutorialReward && !isAscendDialogOpen && !isBossEncounterActive && !showDemoEnd}
           onOpenChange={(open: boolean) => {
             if (!open) claimTutorialRewardUnlock();
           }}

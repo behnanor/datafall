@@ -1067,7 +1067,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           onOpen: onOpenCryptoRelicShop,
           left: '58%',
           top: 'calc(39% + 375px)',
-          label: l('RELIC FORGE', 'YADIGAR DÜKKÂNI', 'LOJA DE RELÍQUIAS', 'TIENDA DE RELIQUIAS'),
+          label: l('RELIC FORGE', 'YADİGÂR DÜKKÂNI', 'LOJA DE RELÍQUIAS', 'TIENDA DE RELIQUIAS'),
           ariaLabel: l('Open Crypto Relic Shop', 'Yadigar Dükkânını Aç', 'Abrir Loja de Relíquias', 'Abrir Tienda de Reliquias'),
           idPrefix: 'crypto-relic',
           cyanFrom: '#3df1ff',

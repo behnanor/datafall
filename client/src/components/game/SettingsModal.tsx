@@ -87,7 +87,7 @@ export function SettingsModal({
   ] as const;
   const reducedGlowLabel =
     language === 'tr'
-      ? 'AZALTILMIS'
+      ? 'AZALTILMIŞ'
       : language === 'pt-BR'
         ? 'REDUZIDO'
         : language === 'es'

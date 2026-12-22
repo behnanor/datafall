@@ -2149,7 +2149,7 @@ export default function GamePage() {
           onDone={() => setCelebration(null)}
         />
       )}
-      {IS_DEMO_BUILD && !showDemoEnd && <DemoPrompts language={language} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
+      {IS_DEMO_BUILD && !showDemoEnd && <DemoPrompts language={language} hideButton={isSettingsOpen} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
       {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && (
         <WhatsNewDialog language={language} ascensions={stats.totalAscensions} giftClaimed={whatsNew.giftClaimed}
           seenVersion={whatsNew.seenVersion} manual={isWhatsNewManualOpen && whatsNew.seenVersion === WHATS_NEW_VERSION}
@@ -2537,8 +2537,9 @@ export default function GamePage() {
         />
       )}
       <SkillProcLayer hidden={isBossEncounterActive} />
+      {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && whatsNew.seenVersion === WHATS_NEW_VERSION}
+        open={runProtocol.pending && !protocolPickerDismissed && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}

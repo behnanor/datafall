@@ -28,6 +28,9 @@ POLICY=skilled sh tools/sim/full-sim.sh active 100   # buyer tries several data/
 BOSSTABLE=1 ... / BOSSPROBE=1 ...              # clicks per second each boss fight needs
 ```
 
+`SKILLS=clicker|automation|miner` adds a v1.05 Skill Tree build (off by default; `SKILLS2` picks the second path).
+Autopilot only counts with `CPS=0`, and the greedy buyer never saves data, so Data Interest is undervalued.
+
 Toggles (set to 0 to switch off): PROTO EVENTS CONTRACTS PARAGON BOSSES. What-if knobs: NOHEAD=1 (no Head Start),
 HEADMULT, FIXED=<protocol id|standard>, CPS, ABYSSMULT, ABYSSPCT, BOONPCT, VERBOSE=1, DEBUGRUN=1.
 Same caveat as the base sim: optimistic, no time spent in menus, boss intros or loot boxes. Compare runs, don't forecast.

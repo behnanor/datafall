@@ -16,8 +16,16 @@ export type WhatsNewRelease = { version: string; title: L6; entries: WhatsNewEnt
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
     version: "1.05",
-    title: ["Sooner and smoother", "Daha erken, daha akıcı", "Mais cedo, mais fluido", "Antes y más fluido", "Раньше и ровнее", "更早、更顺畅"],
+    title: ["Choose Your Build", "Tarzını Seç", "Escolha Seu Estilo", "Elige Tu Estilo", "Выбери свой стиль", "选择你的流派"],
     entries: [
+      { id: "skill-tree", area: "content", text: [
+        "Skill Tree: from ascension 1, spend Skill Points on Clicker, Automation or Miner skills that change how a run plays. One free reset per run.",
+        "Yetenek Ağacı: 1. yükselişten itibaren Yetenek Puanlarını Tıklayıcı, Otomasyon ya da Madenci yeteneklerine harca; her biri oynanışı değiştirir. Her turda bir ücretsiz sıfırlama var.",
+        "Árvore de Habilidades: a partir da ascensão 1, gaste Pontos de Habilidade em Clicador, Automação ou Minerador e mude o jeito de jogar. Uma redefinição grátis por rodada.",
+        "Árbol de Habilidades: desde la ascensión 1, gasta Puntos de Habilidad en Clicador, Automatización o Minero y cambia cómo juegas. Un reinicio gratis por partida.",
+        "Дерево навыков: с 1-го вознесения тратьте очки на навыки Кликера, Автоматизации или Майнера, меняющие ход забега. Один бесплатный сброс за забег.",
+        "技能树：从第 1 次飞升起，把技能点投入点击流、自动化或矿工技能，改变每轮的玩法。每轮可免费重置一次。",
+      ] },
       { id: "early-automation", area: "content", text: [
         "Auto-buy now unlocks at ascension 4. Buy modes and auto-ascend still arrive at 15.",
         "Otomatik satın alma artık 4. yükselişte açılıyor. Alım modları ve otomatik yükselme yine 15'te geliyor.",

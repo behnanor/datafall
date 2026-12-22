@@ -9,6 +9,7 @@ import { CurrencyHelp, getCurrencyHelpText } from "./CurrencyHelp";
 import { getAbyssBoon, getAbyssBoonName, groupAbyssBoons, ABYSS_BOON_EVERY_DEPTHS, getAbyssBoonPicksEarned, type AbyssBoonId } from "@/lib/abyssBoons";
 import { getEndlessTitle, getNextEndlessRewardDepth, getUnlockedAbyssVariants, ABYSS_VARIANT_NAMES, ABYSS_VARIANT_HUES } from "@/lib/endless";
 import { ECHO_EVERY_DEPTHS, getEchoPrestigeMultiplier, pick6 } from "@/lib/bossVariants";
+import { SKILL_TREE_UI, SKILL_TREE_UNLOCK_ASCENSION } from "@/lib/skillTree";
 
 type LocalizedTuple = [en: string, tr: string, pt: string, es: string, ru: string];
 const CHALLENGE_TEXT: Record<ChallengeId, { name: LocalizedTuple; rule: LocalizedTuple }> = {
@@ -31,7 +32,7 @@ const CHALLENGE_TEXT: Record<ChallengeId, { name: LocalizedTuple; rule: Localize
 };
 import type { SteamLeaderboardEntry } from "@/lib/steamIntegration";
 import { Button } from "@/components/ui/button";
-import { Database, Cpu, Coins, ArrowRightLeft, Settings, Crown, RotateCcw, Trophy, BarChart3, AlertTriangle, Sparkles, Keyboard, Rocket } from "lucide-react";
+import { Database, Cpu, Coins, ArrowRightLeft, Settings, Crown, RotateCcw, Trophy, BarChart3, AlertTriangle, Sparkles, Keyboard, Rocket, GitBranch } from "lucide-react";
 import { motion } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -88,6 +89,9 @@ interface ResourcePanelProps {
   cryptoRelicUnlockRequirement?: number;
   onOpenBlackMarket?: () => void;
   blackMarketUnlockRequirement?: number;
+  onOpenSkillTree?: () => void;
+  /** A Skill Point can be spent right now (shows the badge). */
+  canLearnSkill?: boolean;
   onOpenParagonLab?: () => void;
   paragonLabUnlocked?: boolean;
   paragonLabUnlockRequirement?: number;
@@ -155,6 +159,8 @@ export const ResourcePanel = memo(function ResourcePanel({
   cryptoRelicUnlockRequirement = 5,
   onOpenBlackMarket,
   blackMarketUnlockRequirement = 15,
+  onOpenSkillTree,
+  canLearnSkill = false,
   onOpenParagonLab,
   paragonLabUnlocked = false,
   paragonLabUnlockRequirement = 25,
@@ -735,6 +741,31 @@ export const ResourcePanel = memo(function ResourcePanel({
         </Button>
 
         <div className="rounded-md border border-purple-500/25 bg-purple-950/15 p-2 space-y-2">
+          <div className="relative">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenSkillTree}
+              disabled={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION || !onOpenSkillTree}
+              className="w-full text-xs h-8 bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:border-emerald-500/60 disabled:opacity-60 disabled:cursor-not-allowed font-mono transition-all duration-200 flex items-center justify-center gap-2"
+              data-testid="button-skill-tree"
+            >
+              <GitBranch className="w-3 h-3" />
+              {upperForLanguage(pick6(language, SKILL_TREE_UI.title))}
+            </Button>
+            {canLearnSkill && (
+              <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-[10px] font-bold text-black" data-testid="skill-tree-badge">!</span>
+            )}
+          </div>
+          {ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION && (
+            <div className="rounded border border-emerald-500/20 bg-emerald-950/30 px-2 py-1 text-[10px] font-mono text-emerald-200/80 text-center">
+              {t('resourcePanel.unlockAtAscension', {
+                requirement: SKILL_TREE_UNLOCK_ASCENSION,
+                current: ascensionLevel,
+              })}
+            </div>
+          )}
+
           <Button 
             variant="outline" 
             size="sm" 

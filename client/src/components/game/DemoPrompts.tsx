@@ -16,7 +16,8 @@ const openStore = () => {
 const readFlag = () => { try { return localStorage.getItem(REMINDER_KEY) === "1"; } catch { return false; } };
 const writeFlag = () => { try { localStorage.setItem(REMINDER_KEY, "1"); } catch { /* ignore */ } };
 
-export function DemoPrompts({ language, cryptoMiningUnlocked }: { language: Language; cryptoMiningUnlocked: boolean }) {
+// hideButton: Settings is open; the button would cover its Reset Data button.
+export function DemoPrompts({ language, cryptoMiningUnlocked, hideButton = false }: { language: Language; cryptoMiningUnlocked: boolean; hideButton?: boolean }) {
   const [showReminder, setShowReminder] = useState(false);
   const [baseline, setBaseline] = useState<boolean | null>(null);
 
@@ -33,11 +34,11 @@ export function DemoPrompts({ language, cryptoMiningUnlocked }: { language: Lang
   const dismiss = () => setShowReminder(false);
   return (
     <>
-      <button type="button" onClick={openStore} data-testid="button-demo-full-game"
+      {!hideButton && <button type="button" onClick={openStore} data-testid="button-demo-full-game"
         className="fixed bottom-3 left-1/2 z-[60] -translate-x-1/2 flex items-center gap-1.5 rounded-full border border-fuchsia-400/50 bg-slate-950/85 px-3 py-1.5 text-[11px] font-mono text-fuchsia-100 shadow-lg hover:bg-fuchsia-900/40">
         <ShoppingCart className="h-3.5 w-3.5" />
         {pick6(language, ["Demo · Get the full game", "Demo · Tam oyunu al", "Demo · Jogo completo", "Demo · Juego completo", "Демо · Полная версия", "试玩 · 获取完整版"])}
-      </button>
+      </button>}
       <AnimatePresence>
         {showReminder && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}

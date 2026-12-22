@@ -54,7 +54,7 @@ export function RoomOrganizer({ upgrades, roomLayout, onUpdatePosition, onRemove
   const availableMachinesLabel = l('Available Machines', 'Mevcut Makineler', 'Máquinas Disponíveis', 'Máquinas Disponibles');
   const ownedLabel = l('owned', 'sahip', 'possuidas', 'poseidas');
   const placedLabel = l('Placed', 'Yerleşti', 'Posicionadas', 'Colocadas');
-  const emptyTitle = l('No machines to arrange yet', 'Henüz yerleştirilecek makine yok', 'Ainda não h? máquinas para organizar', 'Aun no hay máquinas para organizar');
+  const emptyTitle = l('No machines to arrange yet', 'Henüz yerleştirilecek makine yok', 'Ainda não há máquinas para organizar', 'Aún no hay máquinas para organizar');
   const emptySubtitle = l('Buy production upgrades first', 'Önce üretim yükseltmeleri satın al', 'Compre upgrades de produção primeiro', 'Compra primero mejoras de producción');
 
   const ownedUpgrades = upgrades.filter(u => u.count > 0 && u.effect.type === 'production');

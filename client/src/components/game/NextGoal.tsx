@@ -5,6 +5,7 @@ import { RUN_PROTOCOL_UNLOCK_ASCENSION } from "@/lib/runVariety";
 import type { Language } from "@/lib/i18n";
 import { getBossVariant, BOSS_MODIFIERS } from "@/lib/bossVariants";
 import { getResourceLabel } from "@/lib/gameText";
+import { SKILL_TREE_UI, SKILL_TREE_UNLOCK_ASCENSION } from "@/lib/skillTree";
 
 // v1.03: always-visible "Next goal" card (next unlock / purchase milestone + ETA) for the first hours.
 type L6 = [en: string, tr: string, pt: string, es: string, ru: string, zh: string];
@@ -14,6 +15,7 @@ const pick = (language: Language, t: L6): string =>
 export type AscensionMilestone = { at: number; label: L6 };
 
 export const ASCENSION_MILESTONES: AscensionMilestone[] = [
+  { at: SKILL_TREE_UNLOCK_ASCENSION, label: SKILL_TREE_UI.title },
   { at: RUN_PROTOCOL_UNLOCK_ASCENSION, label: ["Run Protocols", "Tur Protokolleri", "Protocolos de Rodada", "Protocolos de Partida", "Протоколы забега", "本轮协议"] },
   { at: AUTO_BUY_UNLOCK_ASCENSION, label: ["Auto-buy", "Otomatik satın alma", "Compra automática", "Compra automática", "Автопокупка", "自动购买"] },
   { at: CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION, label: ["Relic Shop", "Relik Dükkanı", "Loja de Relíquias", "Tienda de Reliquias", "Лавка реликвий", "遗物商店"] },

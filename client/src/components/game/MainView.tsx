@@ -1,14 +1,21 @@
-import { getClickEffectsEnabled } from '@/lib/displayPrefs';
+import { getClickEffectsEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
 import { bumpElement, clickJuiceAllowed, shakeElement } from '@/lib/juice';
 import { shiftColorHue } from '@/lib/colorEra';
-import { memo, useRef, useState, useEffect, useMemo, useCallback, type RefObject } from 'react';
+import { lazy, memo, Suspense, useRef, useState, useEffect, useMemo, useCallback, type RefObject } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings2, X } from 'lucide-react';
 import { formatNumber } from '@/lib/useGame';
 import { useLiveResource, type LiveResources } from '@/lib/liveResources';
 import type { ResourceType, TimeWarpMiniGameState, TimeWarpResolutionFeedback } from '@/lib/useGame';
-import { CyberpunkRoom, type CharacterReaction, type ThemeColors, type SkinPalette } from './CyberpunkRoom';
+import { CyberpunkRoom, DEFAULT_SKIN, DEFAULT_THEME, type CharacterReaction, type ThemeColors, type SkinPalette } from './CyberpunkRoom';
 import { localizeInlineText, useI18n } from '@/lib/i18n';
+import { emitRoomFx } from '@/lib/roomFx';
+
+// three.js is only downloaded when the WebGL room is on.
+// Keeps the labels readable in front of a bright theme planet.
+const LABEL_SHADOW = '0 0 3px rgba(2, 6, 23, 0.95), 0 0 8px rgba(2, 6, 23, 0.9)';
+
+const RoomCanvas = lazy(() => import('./room3d/RoomCanvas'));
 
 const DEBUG_PANEL_ENABLED = import.meta.env.DEV;
 
@@ -300,6 +307,12 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+  const { roomGraphics } = useDisplayPrefs();
+  const [roomGl, setRoomGl] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const roomGlWanted = roomGraphics === 'webgl' && roomGl !== 'unavailable';
+  const roomGlReady = roomGlWanted && roomGl === 'ready';
+  const handleRoomGlReady = useCallback(() => setRoomGl('ready'), []);
+  const handleRoomGlUnavailable = useCallback(() => setRoomGl('unavailable'), []);
   const [characterReaction, setCharacterReaction] = useState<CharacterReaction>('idle');
   const [lastCheckpoint, setLastCheckpoint] = useState(0);
   const [isMouseDown, setIsMouseDown] = useState(false);
@@ -606,6 +619,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
 
   const spawnClickBurst = useCallback((x: number, y: number, isCrit: boolean, options?: { auto?: boolean }) => {
     if (!getClickEffectsEnabled()) return; // v1.04 Settings: click effects off
+    emitRoomFx({ kind: 'click', x, y, strong: isCrit, color: isCrit ? '#f87171' : '#22d3ee' });
     const baseVisual = CLICK_EFFECT_VISUALS[activeClickEffectId] ?? (abyssHue !== null ? CLICK_EFFECT_VISUALS.ion_arc : undefined);
     if (!baseVisual) {
       // Game feel: no cosmetic equipped still gets a small, cheap cyan spark (red on crits).
@@ -1018,6 +1032,36 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
     </motion.button>
   );
 
+  const cameraStyle: React.CSSProperties = {
+    transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+    transformOrigin: 'center center',
+    transition: isPanning ? 'none' : 'transform 0.1s ease-out',
+  };
+
+  const renderRoomLayer = (layer: 'all' | 'actors') => (
+    <CyberpunkRoom
+      key={reduceSceneGlow ? 'cyberpunk-room-reduced-glow' : 'cyberpunk-room-full-glow'}
+      upgrades={upgrades} 
+      characterReaction={characterReaction} 
+      themeColors={themeColors} 
+      skinPalette={skinPalette} 
+      activeAccessoryId={activeAccessoryId} 
+      activeCapeId={activeCapeId}
+      activeWingId={activeWingId}
+      activeHeadStyleId={activeHeadStyleId} 
+      activePetId={activePetId} 
+      activeAscensionPetId={activeAscensionPetId}
+      machineColorSkin={activeMachineBoxSkin?.colors}
+      ascensionLevel={ascensionLevel}
+      machinePositions={machinePositions}
+      debugTileCenters={editMode}
+      editMode={editMode}
+      onUpdateMachinePosition={onUpdatePosition}
+      reduceSceneGlow={reduceSceneGlow}
+      layer={layer}
+    />
+  );
+
   return (
     <div 
       className="flex-1 relative overflow-hidden bg-black isolate" 
@@ -1028,36 +1072,36 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       onMouseUp={handleMouseUp}
       onMouseLeave={() => { setIsPanning(false); setIsMouseDown(false); }}
     >
+      {/* WebGL room: the canvas draws the sky and the room, and the HTML character walks on top of it. */}
+      {roomGlWanted && (
+        <Suspense fallback={null}>
+          <div className="absolute inset-0 pointer-events-none" style={{ visibility: roomGlReady ? 'visible' : 'hidden' }}>
+            <RoomCanvas
+              upgrades={upgrades}
+              machinePositions={machinePositions}
+              machineColorSkin={activeMachineBoxSkin?.colors}
+              themeColors={themeColors ?? DEFAULT_THEME}
+              characterColor={(skinPalette ?? DEFAULT_SKIN).primary}
+              ascensionLevel={ascensionLevel}
+              reduceSceneGlow={reduceSceneGlow}
+              zoom={zoom}
+              panX={pan.x}
+              panY={pan.y}
+              followRef={roomShakeRef}
+              onReady={handleRoomGlReady}
+              onUnavailable={handleRoomGlUnavailable}
+            />
+          </div>
+        </Suspense>
+      )}
+
       {/* Pixel Art Isometric Room Background */}
       <div 
         ref={roomShakeRef}
-        style={{ 
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-          transformOrigin: 'center center',
-          transition: isPanning ? 'none' : 'transform 0.1s ease-out'
-        }}
+        style={cameraStyle}
         className="w-full h-full relative"
       >
-        <CyberpunkRoom 
-          key={reduceSceneGlow ? 'cyberpunk-room-reduced-glow' : 'cyberpunk-room-full-glow'}
-          upgrades={upgrades} 
-          characterReaction={characterReaction} 
-          themeColors={themeColors} 
-          skinPalette={skinPalette} 
-          activeAccessoryId={activeAccessoryId} 
-          activeCapeId={activeCapeId}
-          activeWingId={activeWingId}
-          activeHeadStyleId={activeHeadStyleId} 
-          activePetId={activePetId} 
-          activeAscensionPetId={activeAscensionPetId}
-          machineColorSkin={activeMachineBoxSkin?.colors}
-          ascensionLevel={ascensionLevel}
-          machinePositions={machinePositions}
-          debugTileCenters={editMode}
-          editMode={editMode}
-          onUpdateMachinePosition={onUpdatePosition}
-          reduceSceneGlow={reduceSceneGlow}
-        />
+        {renderRoomLayer(roomGlReady ? 'actors' : 'all')}
 
         {/* Keep scanlines on room layer only (not HUD/panels) */}
         <div className="scanlines absolute inset-0 pointer-events-none" />
@@ -1136,7 +1180,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           >
             <LiveNumber field="data" floor />
           </div>
-          <div className="text-xs font-mono text-cyan-400/60 uppercase tracking-widest mt-2">
+          <div className="text-xs font-mono text-cyan-400/80 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
             {l('Total Data', 'Toplam Veri', 'Dados Totais', 'Datos Totales')}
           </div>
         </div>
@@ -1148,7 +1192,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           >
             <LiveNumber field="credits" floor />
           </div>
-          <div className="text-xs font-mono text-amber-400/60 uppercase tracking-widest mt-2">
+          <div className="text-xs font-mono text-amber-400/90 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
             {nodesLabel}
           </div>
         </div>

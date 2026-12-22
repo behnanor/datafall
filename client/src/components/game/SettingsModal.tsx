@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { useI18n, type Language } from '@/lib/i18n';
 import { FPS_CAP_OPTIONS, getFpsCap, setFpsCap, type FpsCap } from '@/lib/fpsLimiter';
 import { canOpenLogsFolder, openLogsFolder } from '@/lib/errorLog';
-import { UI_SCALE_OPTIONS, setUiScale, setClickEffectsEnabled, setScreenShakeEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
+import { UI_SCALE_OPTIONS, setUiScale, setClickEffectsEnabled, setRoomGraphics, setScreenShakeEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   AlertDialog,
@@ -574,9 +574,12 @@ const SCREEN_SHAKE_LABEL: Record<Language, string> = {
   en: 'Screen shake', tr: 'Ekran sarsıntısı', 'pt-BR': 'Tremor de tela', es: 'Vibración de pantalla', ru: 'Тряска экрана', 'zh-CN': '屏幕震动',
 };
 const ON_LABEL: Record<Language, string> = { en: 'On', tr: 'Açık', 'pt-BR': 'Ligado', es: 'Activado', ru: 'Вкл', 'zh-CN': '开' };
+const ROOM_GRAPHICS_LABEL: Record<Language, string> = { en: 'Room Graphics', tr: 'Oda Grafikleri', 'pt-BR': 'Gráficos da Sala', es: 'Gráficos de la Sala', ru: 'Графика комнаты', 'zh-CN': '房间画质' };
+const ROOM_WEBGL_LABEL: Record<Language, string> = { en: 'New (3D)', tr: 'Yeni (3D)', 'pt-BR': 'Novo (3D)', es: 'Nuevo (3D)', ru: 'Новая (3D)', 'zh-CN': '新版 (3D)' };
+const ROOM_CLASSIC_LABEL: Record<Language, string> = { en: 'Classic', tr: 'Klasik', 'pt-BR': 'Clássico', es: 'Clásico', ru: 'Классика', 'zh-CN': '经典' };
 const OFF_LABEL: Record<Language, string> = { en: 'Off', tr: 'Kapalı', 'pt-BR': 'Desligado', es: 'Desactivado', ru: 'Выкл', 'zh-CN': '关' };
 function DisplayPrefsSelector({ language }: { language: Language }) {
-  const { uiScale, clickEffects, screenShake } = useDisplayPrefs();
+  const { uiScale, clickEffects, screenShake, roomGraphics } = useDisplayPrefs();
   const btn = (active: boolean) => active
     ? 'h-8 text-[10px] font-mono bg-cyan-600/40 text-cyan-200 border border-cyan-400'
     : 'h-8 text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600';
@@ -604,6 +607,13 @@ function DisplayPrefsSelector({ language }: { language: Language }) {
         <div className="grid grid-cols-2 gap-2">
           <Button size="sm" aria-pressed={screenShake} data-testid="screen-shake-on" onClick={() => setScreenShakeEnabled(true)} className={btn(screenShake)}>{ON_LABEL[language] ?? ON_LABEL.en}</Button>
           <Button size="sm" aria-pressed={!screenShake} data-testid="screen-shake-off" onClick={() => setScreenShakeEnabled(false)} className={btn(!screenShake)}>{OFF_LABEL[language] ?? OFF_LABEL.en}</Button>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">{ROOM_GRAPHICS_LABEL[language] ?? ROOM_GRAPHICS_LABEL.en}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="sm" aria-pressed={roomGraphics === 'webgl'} data-testid="room-graphics-webgl" onClick={() => setRoomGraphics('webgl')} className={btn(roomGraphics === 'webgl')}>{ROOM_WEBGL_LABEL[language] ?? ROOM_WEBGL_LABEL.en}</Button>
+          <Button size="sm" aria-pressed={roomGraphics === 'classic'} data-testid="room-graphics-classic" onClick={() => setRoomGraphics('classic')} className={btn(roomGraphics === 'classic')}>{ROOM_CLASSIC_LABEL[language] ?? ROOM_CLASSIC_LABEL.en}</Button>
         </div>
       </div>
     </div>

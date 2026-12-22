@@ -7,6 +7,7 @@ export type UiScale = (typeof UI_SCALE_OPTIONS)[number];
 const SCALE_KEY = "datafall_ui_scale";
 const CLICK_FX_KEY = "datafall_click_effects";
 const SCREEN_SHAKE_KEY = "datafall_screen_shake";
+const ROOM_GRAPHICS_KEY = "datafall_room_graphics";
 const EVENT = "datafall:display-prefs";
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -49,10 +50,22 @@ export function setScreenShakeEnabled(enabled: boolean) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+// Room drawn on the graphics card (WebGL) or with the original HTML/SVG room.
+export type RoomGraphics = "webgl" | "classic";
+
+export function getRoomGraphics(): RoomGraphics {
+  return read(ROOM_GRAPHICS_KEY) === "classic" ? "classic" : "webgl";
+}
+
+export function setRoomGraphics(value: RoomGraphics) {
+  write(ROOM_GRAPHICS_KEY, value);
+  window.dispatchEvent(new Event(EVENT));
+}
+
 export function useDisplayPrefs() {
-  const [state, setState] = useState(() => ({ uiScale: getUiScale(), clickEffects: getClickEffectsEnabled(), screenShake: getScreenShakeEnabled() }));
+  const [state, setState] = useState(() => ({ uiScale: getUiScale(), clickEffects: getClickEffectsEnabled(), screenShake: getScreenShakeEnabled(), roomGraphics: getRoomGraphics() }));
   useEffect(() => {
-    const onChange = () => setState({ uiScale: getUiScale(), clickEffects: getClickEffectsEnabled(), screenShake: getScreenShakeEnabled() });
+    const onChange = () => setState({ uiScale: getUiScale(), clickEffects: getClickEffectsEnabled(), screenShake: getScreenShakeEnabled(), roomGraphics: getRoomGraphics() });
     window.addEventListener(EVENT, onChange);
     return () => window.removeEventListener(EVENT, onChange);
   }, []);

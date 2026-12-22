@@ -72,6 +72,7 @@ export default function RoomCanvas({
     const stopFx = onRoomFx(event => {
       if (event.kind === 'click') scene.click(event.x, event.y, event.strong, event.color);
       else if (event.kind === 'character') scene.setCharacter(event.x, event.z, characterColorRef.current, event.seconds);
+      else if (event.kind === 'machine') scene.flashMachine(event.upgradeId);
       else scene.setDropTarget(event.tile);
     });
 

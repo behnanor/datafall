@@ -3,6 +3,7 @@
 export type RoomFxEvent =
   | { kind: 'click'; x: number; y: number; strong: boolean; color: string }
   | { kind: 'character'; x: number; z: number; seconds: number }
+  | { kind: 'machine'; upgradeId: string }
   | { kind: 'drop'; tile: { row: number; col: number; blocked: boolean } | null };
 
 type Listener = (event: RoomFxEvent) => void;

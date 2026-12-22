@@ -6,6 +6,7 @@ import { Check, Copy, Flag, GitBranch, Layers, Link2, Lock, Percent, Plane, Plug
 import type { Language } from "@/lib/i18n";
 import { pick6 } from "@/lib/bossVariants";
 import { clickJuiceAllowed } from "@/lib/juice";
+import { emitRoomFx } from "@/lib/roomFx";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -199,6 +200,7 @@ export function SkillProcLayer({ hidden = false }: { hidden?: boolean }) {
       if (!machine) return;
       const rect = machine.getBoundingClientRect();
       machine.animate([{ scale: "1" }, { scale: "1.22" }, { scale: "1" }], { duration: 260, easing: "ease-out" });
+      emitRoomFx({ kind: "machine", upgradeId: proc.upgradeId });
       const key = nextKey.current++;
       setProcs(prev => [...prev.slice(-(MAX_PROCS - 1)), { ...proc, key, x: rect.left + rect.width / 2, y: rect.top }]);
       const timeout = setTimeout(() => {

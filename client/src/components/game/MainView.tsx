@@ -12,6 +12,9 @@ import { localizeInlineText, useI18n } from '@/lib/i18n';
 import { emitRoomFx } from '@/lib/roomFx';
 
 // three.js is only downloaded when the WebGL room is on.
+// Keeps the labels readable in front of a bright theme planet.
+const LABEL_SHADOW = '0 0 3px rgba(2, 6, 23, 0.95), 0 0 8px rgba(2, 6, 23, 0.9)';
+
 const RoomCanvas = lazy(() => import('./room3d/RoomCanvas'));
 
 const DEBUG_PANEL_ENABLED = import.meta.env.DEV;
@@ -1177,7 +1180,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           >
             <LiveNumber field="data" floor />
           </div>
-          <div className="text-xs font-mono text-cyan-400/60 uppercase tracking-widest mt-2">
+          <div className="text-xs font-mono text-cyan-400/80 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
             {l('Total Data', 'Toplam Veri', 'Dados Totais', 'Datos Totales')}
           </div>
         </div>
@@ -1189,7 +1192,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           >
             <LiveNumber field="credits" floor />
           </div>
-          <div className="text-xs font-mono text-amber-400/60 uppercase tracking-widest mt-2">
+          <div className="text-xs font-mono text-amber-400/90 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
             {nodesLabel}
           </div>
         </div>

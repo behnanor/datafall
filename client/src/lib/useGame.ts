@@ -1,7 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
-import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
+import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, SKILL_TICK_SLEEP_GAP_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
 import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, FIRST_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -9529,12 +9529,17 @@ useEffect(() => {
   }, [skillTree, stats.totalAscensions, playSound]);
 
   // Once a second: Autopilot switches on after a pause, Self-Replication builds its free level.
-  // The free levels follow the clock, so a throttled background window still gets all of them.
+  // The free levels follow the clock, so a throttled background window still gets all of them. A longer gap means
+  // the PC was asleep: that time gives no free levels (like a closed game), or a night would pay out 1,000+.
   const lastReplicationAtRef = useRef<number>(Date.now());
+  const lastSkillTickAtRef = useRef<number>(Date.now());
   const skillTickRef = useRef<() => void>(() => {});
   skillTickRef.current = () => {
     if (!loadReadyRef.current) return;
     const now = Date.now();
+    const sinceLastTick = now - lastSkillTickAtRef.current;
+    lastSkillTickAtRef.current = now;
+    if (sinceLastTick > SKILL_TICK_SLEEP_GAP_MS) lastReplicationAtRef.current += sinceLastTick;
     const idle = skillTree.learned.includes('autopilot') && now - lastCoreClickAtRef.current >= AUTOPILOT_DELAY_MS;
     if (idle !== autopilotActive) setAutopilotActive(idle);
     const target = skillTree.learned.includes('self_replication') ? getReplicationTarget(upgrades) : null;

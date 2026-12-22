@@ -26,6 +26,8 @@ export const TIME_BREAKER_MAX_SECONDS = 30;
 export const AUTOPILOT_DELAY_MS = 20000;
 export const AUTOPILOT_MULTIPLIER = 1.5;
 export const SELF_REPLICATION_MS = 20000;
+// The skill tick runs every second (at worst once a minute in a hidden window). Anything longer is a sleeping PC.
+export const SKILL_TICK_SLEEP_GAP_MS = 2 * 60 * 1000;
 
 export const DATA_INTEREST_PER_SECOND = 0.01;
 export const DATA_INTEREST_CAP = 0.5;

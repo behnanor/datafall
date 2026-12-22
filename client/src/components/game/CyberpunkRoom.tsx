@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
+import { MachineHalo, MachineLights, getMiningFanSlots, getMiningGpuRows } from './MachineLights';
 import { useI18n } from '@/lib/i18n';
 export type CharacterReaction = 'idle' | 'checkpoint' | 'crit' | 'achievement' | 'pickup';
 
@@ -175,9 +176,9 @@ const TIER_COLORS = {
   4: { badge: '#f59e0b', glow: 'rgba(245, 158, 11, 0.7)' },
 };
 
-const IsoMachine = React.memo(function IsoMachine({ variant, size, count = 1, colorOverride, disableGlow = false }: { variant: MachineVariant; size: number; count?: number; colorOverride?: { primary: string; secondary: string; glow: string }; disableGlow?: boolean }) {
+// The machine bodies are static on purpose: everything that blinks lives in MachineLights.tsx.
+const IsoMachine = React.memo(function IsoMachine({ variant, size, tier, colorOverride, disableGlow = false }: { variant: MachineVariant; size: number; tier: number; colorOverride?: { primary: string; secondary: string; glow: string }; disableGlow?: boolean }) {
   const colors = colorOverride || VARIANT_COLORS[variant];
-  const tier = getEvolutionTier(count);
   const tierGlow = TIER_COLORS[tier as keyof typeof TIER_COLORS].glow;
   
   const sizeBonus = (tier - 1) * 0.08;
@@ -186,7 +187,6 @@ const IsoMachine = React.memo(function IsoMachine({ variant, size, count = 1, co
   const h = adjustedSize * 1.5;
   
   const glowIntensity = size/3 + (tier - 1) * 4;
-  const glowMax = size/1.5 + (tier - 1) * 6;
   const strokeWidth = 1.4 + tier * 0.25;
   const topGradientId = `iso-top-${variant}`;
   const leftGradientId = `iso-left-${variant}`;
@@ -194,17 +194,9 @@ const IsoMachine = React.memo(function IsoMachine({ variant, size, count = 1, co
   const coreGradientId = `iso-core-${variant}`;
   
   return (
-    <motion.div 
+    <div
       className="relative"
-      style={{ width: w, height: h, filter: disableGlow ? 'none' : undefined }}
-      animate={disableGlow ? undefined : {
-        filter: [
-          `drop-shadow(0 0 ${glowIntensity}px ${colors.glow})`,
-          `drop-shadow(0 0 ${glowMax}px ${colors.glow})`,
-          `drop-shadow(0 0 ${glowIntensity}px ${colors.glow})`,
-        ],
-      }}
-      transition={disableGlow ? undefined : { duration: 2 - tier * 0.2, repeat: Infinity, ease: "easeInOut" }}
+      style={{ width: w, height: h, filter: disableGlow ? 'none' : `drop-shadow(0 0 ${glowIntensity}px ${colors.glow})` }}
     >
       <svg width={w} height={h} viewBox="0 0 100 75">
         <defs>
@@ -283,83 +275,7 @@ const IsoMachine = React.memo(function IsoMachine({ variant, size, count = 1, co
           strokeWidth="0.6"
         />
 
-        {[...Array(3 + tier)].map((_, i) => (
-          <motion.circle
-            key={`right-port-${i}`}
-            cx={71.5 + (i % 2) * 2.5}
-            cy={36 + i * 5}
-            r={1.4}
-            fill={i % 2 === 0 ? colors.primary : colors.secondary}
-            animate={{ opacity: [0.35, 1, 0.35] }}
-            transition={{ duration: 0.65, repeat: Infinity, delay: i * 0.12 }}
-          />
-        ))}
-
-        {[...Array(2 + tier)].map((_, i) => (
-          <motion.line
-            key={`left-channel-${i}`}
-            x1={19}
-            y1={34 + i * 5}
-            x2={35}
-            y2={42 + i * 5}
-            stroke={colors.primary}
-            strokeWidth="0.7"
-            opacity={0.34}
-            animate={{ opacity: [0.2, 0.5, 0.2] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.14 }}
-          />
-        ))}
-
-        {tier >= 2 && (
-          <motion.polygon
-            points="50,22 66,30 50,38 34,30"
-            fill={colors.primary}
-            opacity={0.2}
-            animate={{ opacity: [0.12, 0.3, 0.12] }}
-            transition={{ duration: 1.05, repeat: Infinity }}
-          />
-        )}
-
-        {tier >= 3 && (
-          <>
-            <line x1="50" y1="8" x2="50" y2="1" stroke={colors.primary} strokeWidth="1" />
-            <circle cx="50" cy="0.5" r="2" fill={colors.primary}>
-              <animate attributeName="opacity" values="0.5;1;0.5" dur="1s" repeatCount="indefinite" />
-            </circle>
-          </>
-        )}
-        
-        {tier >= 4 && (
-          <>
-            <motion.ellipse
-              cx="50"
-              cy="30"
-              rx="14"
-              ry="6"
-              fill="none"
-              stroke={colors.primary}
-              strokeWidth="0.65"
-              animate={{ opacity: [0.2, 0.65, 0.2], scale: [1, 1.08, 1] }}
-              transition={{ duration: 1.5, repeat: Infinity }}
-            />
-            <motion.circle
-              cx="50"
-              cy="30"
-              r="2.1"
-              fill={colors.primary}
-              animate={{ opacity: [0.35, 1, 0.35] }}
-              transition={{ duration: 0.5, repeat: Infinity }}
-            />
-            <motion.path
-              d="M40 33 L50 38 L60 33"
-              stroke={colors.secondary}
-              strokeWidth="0.7"
-              fill="none"
-              animate={{ opacity: [0.3, 1, 0.3] }}
-              transition={{ duration: 0.8, repeat: Infinity }}
-            />
-          </>
-        )}
+        {tier >= 3 && <line x1="50" y1="8" x2="50" y2="1" stroke={colors.primary} strokeWidth="1" />}
 
         <polygon
           points="50,8 88,26 50,44 12,26"
@@ -369,13 +285,11 @@ const IsoMachine = React.memo(function IsoMachine({ variant, size, count = 1, co
           opacity={0.42}
         />
       </svg>
-      
-    </motion.div>
+    </div>
   );
 });
 
-const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colorOverride, disableGlow = false }: { size: number; variant: MachineVariant; count?: number; colorOverride?: { primary: string; secondary: string; glow: string }; disableGlow?: boolean }) {
-  const tier = getEvolutionTier(count);
+const MiningRig = React.memo(function MiningRig({ size, variant, tier, colorOverride, disableGlow = false }: { size: number; variant: MachineVariant; tier: number; colorOverride?: { primary: string; secondary: string; glow: string }; disableGlow?: boolean }) {
   const tierGlow = TIER_COLORS[tier as keyof typeof TIER_COLORS].glow;
   
   const sizeBonus = (tier - 1) * 0.08;
@@ -384,35 +298,17 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
   const h = adjustedSize * 1.6;
   const colors = colorOverride || VARIANT_COLORS[variant];
   
-  const gpuRows = 2 + tier;
-  const fanCount = 2 + tier;
   const glowMin = size/2 + (tier - 1) * 5;
-  const glowMax = size + (tier - 1) * 8;
   const strokeWidth = 1.45 + tier * 0.25;
   const topGradientId = `mining-top-${variant}`;
   const leftGradientId = `mining-left-${variant}`;
   const rightGradientId = `mining-right-${variant}`;
-  const fanCoreGradientId = `mining-fan-${variant}`;
-  const fanSlots = [
-    { cx: 62, cy: 38 },
-    { cx: 74, cy: 43 },
-    { cx: 60, cy: 50 },
-    { cx: 72, cy: 55 },
-    { cx: 84, cy: 50 },
-  ].slice(0, Math.min(fanCount, 5));
+  const fanSlots = getMiningFanSlots(tier);
   
   return (
-    <motion.div 
+    <div
       className="relative"
-      style={{ width: w, height: h, filter: disableGlow ? 'none' : undefined }}
-      animate={disableGlow ? undefined : {
-        filter: [
-          `drop-shadow(0 0 ${glowMin}px ${colors.glow})`,
-          `drop-shadow(0 0 ${glowMax}px ${colors.glow})`,
-          `drop-shadow(0 0 ${glowMin}px ${colors.glow})`,
-        ],
-      }}
-      transition={disableGlow ? undefined : { duration: 1.5 - tier * 0.15, repeat: Infinity, ease: "easeInOut" }}
+      style={{ width: w, height: h, filter: disableGlow ? 'none' : `drop-shadow(0 0 ${glowMin}px ${colors.glow})` }}
     >
       <svg width={w} height={h} viewBox="0 0 100 80">
         <defs>
@@ -429,10 +325,6 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
             <stop offset="0%" stopColor={colors.primary} stopOpacity="0.18" />
             <stop offset="100%" stopColor="rgba(15, 23, 42, 0.95)" />
           </linearGradient>
-          <radialGradient id={fanCoreGradientId} cx="40%" cy="35%">
-            <stop offset="0%" stopColor={colors.primary} stopOpacity="0.85" />
-            <stop offset="100%" stopColor={colors.secondary} stopOpacity="0.25" />
-          </radialGradient>
         </defs>
         
         <ellipse cx="50" cy="67" rx="30" ry="6.4" fill="rgba(15, 23, 42, 0.7)" />
@@ -466,7 +358,7 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
         <line x1="50" y1="12" x2="74" y2="24" stroke={colors.primary} strokeWidth="0.55" opacity="0.7" />
         <line x1="50" y1="12" x2="50" y2="36" stroke={colors.primary} strokeWidth="0.7" opacity="0.8" />
 
-        {[...Array(Math.min(gpuRows, 4))].map((_, idx) => {
+        {[...Array(getMiningGpuRows(tier))].map((_, idx) => {
           const y = 33 + idx * 8;
           return (
             <g key={`left-gpu-${idx}`}>
@@ -477,17 +369,6 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
                 strokeWidth="0.65"
               />
               <line x1="21" y1={y + 4} x2="37" y2={y + 12} stroke={colors.primary} strokeWidth="0.55" opacity="0.72" />
-              {[...Array(Math.min(2 + tier, 5))].map((__, j) => (
-                <motion.circle
-                  key={`left-led-${idx}-${j}`}
-                  cx={21 + j * 4}
-                  cy={y + 2.7}
-                  r="0.9"
-                  fill={j % 2 === 0 ? colors.primary : colors.secondary}
-                  animate={{ opacity: [0.35, 1, 0.35] }}
-                  transition={{ duration: 0.45, repeat: Infinity, delay: idx * 0.08 + j * 0.08 }}
-                />
-              ))}
             </g>
           );
         })}
@@ -503,64 +384,10 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
               stroke={colors.secondary}
               strokeWidth="0.6"
             />
-            <motion.g
-              animate={{ rotate: 360 }}
-              transition={{ duration: Math.max(0.32, 0.7 - tier * 0.08), repeat: Infinity, ease: "linear" }}
-              style={{ transformOrigin: `${slot.cx}px ${slot.cy}px` }}
-            >
-              <ellipse cx={slot.cx} cy={slot.cy} rx="2.3" ry="1.7" fill={`url(#${fanCoreGradientId})`} />
-              <path d={`M${slot.cx - 2.2} ${slot.cy} L${slot.cx} ${slot.cy - 1.6} L${slot.cx + 2.2} ${slot.cy}`} stroke={colors.primary} strokeWidth="0.6" fill="none" opacity="0.85" />
-              <path d={`M${slot.cx - 1.6} ${slot.cy + 1.1} L${slot.cx} ${slot.cy - 1.7} L${slot.cx + 1.6} ${slot.cy + 1.1}`} stroke={colors.secondary} strokeWidth="0.45" fill="none" opacity="0.7" />
-            </motion.g>
           </g>
         ))}
 
-        <motion.path
-          d="M56 60 L78 50"
-          stroke={colors.primary}
-          strokeWidth="0.9"
-          fill="none"
-          animate={{ opacity: [0.3, 0.9, 0.3] }}
-          transition={{ duration: 1, repeat: Infinity }}
-        />
-        {tier >= 2 && (
-          <motion.path
-            d="M58 64 L82 54"
-            stroke={colors.secondary}
-            strokeWidth="0.7"
-            fill="none"
-            animate={{ opacity: [0.25, 0.7, 0.25] }}
-            transition={{ duration: 0.9, repeat: Infinity, delay: 0.15 }}
-          />
-        )}
-
-        {tier >= 3 && (
-          <>
-            <line x1="50" y1="6" x2="50" y2="-1" stroke={colors.primary} strokeWidth="0.95" />
-            <motion.circle
-              cx="50"
-              cy="-2"
-              r="1.9"
-              fill={colors.primary}
-              animate={{ opacity: [0.35, 1, 0.35] }}
-              transition={{ duration: 0.75, repeat: Infinity }}
-            />
-          </>
-        )}
-
-        {tier >= 4 && (
-          <motion.ellipse
-            cx="50"
-            cy="24"
-            rx="15"
-            ry="5.7"
-            fill="none"
-            stroke={colors.primary}
-            strokeWidth="0.65"
-            animate={{ opacity: [0.2, 0.65, 0.2], scale: [1, 1.08, 1] }}
-            transition={{ duration: 1.4, repeat: Infinity }}
-          />
-        )}
+        {tier >= 3 && <line x1="50" y1="6" x2="50" y2="-1" stroke={colors.primary} strokeWidth="0.95" />}
 
         <polygon
           points="50,6 90,24 50,42 10,24"
@@ -570,8 +397,7 @@ const MiningRig = React.memo(function MiningRig({ size, variant, count = 1, colo
           opacity={0.42}
         />
       </svg>
-      
-    </motion.div>
+    </div>
   );
 });
 
@@ -4035,6 +3861,14 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
     return resolvedMachines.sort((a, b) => a.zIndex - b.zIndex);
   }, [upgrades, machinePositions]);
 
+  // Stable objects, so the memoized machines do not re-render on every room update.
+  const machineColorsByVariant = useMemo(
+    () => Object.fromEntries(
+      (Object.keys(VARIANT_COLORS) as MachineVariant[]).map(variant => [variant, getSkinnedMachineColors(variant, machineColorSkin)])
+    ) as Record<MachineVariant, { primary: string; secondary: string; glow: string }>,
+    [machineColorSkin]
+  );
+
   const occupiedTileOwnerMap = useMemo(() => {
     const byTile = new Map<string, string>();
     unlockedMachines.forEach(machine => {
@@ -4234,10 +4068,10 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
               );
             })()}
 
-            {unlockedMachines.map((machine) => {
+            {unlockedMachines.map((machine, machineIndex) => {
               const isMining = machine.variant.startsWith('mining');
               const anchor = MACHINE_VISUAL_ANCHOR[machine.variant];
-              const machineColors = getSkinnedMachineColors(machine.variant, machineColorSkin);
+              const machineColors = machineColorsByVariant[machine.variant];
               const renderSize = machine.size * anchor.scale;
               const stackOffset = isMining ? renderSize * 0.76 : renderSize * 0.7;
               const tier = getEvolutionTier(machine.count);
@@ -4258,6 +4092,18 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
               const dragHandleBottom = baseAnchorY + machineHeight * (1 - visualAnchorY) + dragHandlePadding;
               const dragHandleWidth = machineWidth + dragHandlePadding * 2;
               const dragHandleHeight = Math.max(machineHeight, dragHandleBottom - dragHandleTop);
+              const towerProps = {
+                isMining,
+                stackCount: machine.stackCount,
+                left: baseAnchorX - machineWidth * visualAnchorX,
+                top: stackTopAnchorY - machineHeight * visualAnchorY,
+                width: machineWidth,
+                layerHeight: machineHeight,
+                stackOffset,
+                opacity: draggingMachineId === machine.upgradeId ? 0.8 : 1,
+                // Neighbouring towers blink out of phase.
+                phase: machineIndex * 5,
+              };
 
               return (
                 <React.Fragment key={machine.upgradeId}>
@@ -4274,6 +4120,15 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                         cursor: draggingMachineId === machine.upgradeId ? 'grabbing' : 'grab',
                         background: 'transparent',
                       }}
+                    />
+                  )}
+                  {!reduceSceneGlow && (
+                    <MachineHalo
+                      {...towerProps}
+                      zIndex={machine.zIndex + 9}
+                      glow={machineColors.glow}
+                      blur={(isMining ? renderSize + (tier - 1) * 8 : renderSize / 1.5 + (tier - 1) * 6) / 2}
+                      seconds={isMining ? 1.5 - tier * 0.15 : 2 - tier * 0.2}
                     />
                   )}
                   {stackIndices.map((stackIndex) => {
@@ -4313,13 +4168,20 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                         }}
                       >
                         {isMining ? (
-                          <MiningRig size={renderSize} variant={machine.variant} count={machine.count} colorOverride={machineColors} disableGlow={reduceSceneGlow} />
+                          <MiningRig size={renderSize} variant={machine.variant} tier={tier} colorOverride={machineColors} disableGlow={reduceSceneGlow} />
                         ) : (
-                          <IsoMachine variant={machine.variant} size={renderSize} count={machine.count} colorOverride={machineColors} disableGlow={reduceSceneGlow} />
+                          <IsoMachine variant={machine.variant} size={renderSize} tier={tier} colorOverride={machineColors} disableGlow={reduceSceneGlow} />
                         )}
                       </motion.div>
                     );
                   })}
+                  <MachineLights
+                    {...towerProps}
+                    tier={tier}
+                    zIndex={machine.zIndex + 10 + machine.stackCount}
+                    primary={machineColors.primary}
+                    secondary={machineColors.secondary}
+                  />
                   {debugTileCenters && (
                     <div
                       className="absolute pointer-events-none"

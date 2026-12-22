@@ -26,6 +26,8 @@ export const TIME_BREAKER_MAX_SECONDS = 30;
 export const AUTOPILOT_DELAY_MS = 20000;
 export const AUTOPILOT_MULTIPLIER = 1.5;
 export const SELF_REPLICATION_MS = 20000;
+// Free levels a throttled window may catch up on. Anything longer means the PC slept, which must not pay out hours of levels.
+export const SELF_REPLICATION_MAX_BACKLOG = 15;
 
 export const DATA_INTEREST_PER_SECOND = 0.01;
 export const DATA_INTEREST_CAP = 0.5;

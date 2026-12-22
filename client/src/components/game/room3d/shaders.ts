@@ -172,7 +172,7 @@ void main() {
       float y = vWorld.y * 3.2 - uTime * 0.9;
       float x = q.x * 3.0 + seed * 9.0;
       float n = sin(x * 2.1 + sin(y * 1.7 + x) * 1.6) + sin(y * 2.3 - x * 1.4 + uTime * 0.7);
-      float plasma = pow(0.5 + 0.25 * n, 3.0);
+      float plasma = pow(max(0.5 + 0.25 * n, 0.0), 3.0);
       float glass = box(q, vec2(0.5), vec2(0.42, 0.38));
       float bar = 1.0 - box(vec2(fract(q.x * 3.0), 0.5), vec2(0.5), vec2(0.44, 0.6));
       emit += glass * (mix(vColor2, vColor, plasma) * (0.06 + 1.15 * plasma)) * (1.0 - 0.8 * bar);
@@ -185,7 +185,7 @@ void main() {
       float order = fract(hash2(id + seed) + uTime * 0.22);
       float cell = box(f, vec2(0.0), vec2(0.37, 0.33));
       float rim = cell - box(f, vec2(0.0), vec2(0.27, 0.21));
-      emit += inside * (rim * vColor * 0.32 + cell * vColor * (0.04 + 1.05 * pow(1.0 - order, 5.0)));
+      emit += inside * (rim * vColor * 0.32 + cell * vColor * (0.04 + 1.05 * pow(max(1.0 - order, 0.0), 5.0)));
     } else {
       // Overclocked: molten vents
       float f = fract(q.x * 5.0 + 0.6 * q.y);
@@ -331,7 +331,8 @@ void main() {
     if (r.w <= 0.0) continue;
     float d = distance(p, r.xy);
     float front = r.z * 5.2;
-    float wave = exp(-pow((d - front) * 3.4, 2.0)) * exp(-r.z * 3.2) * r.w;
+    float off = (d - front) * 3.4;
+    float wave = exp(-off * off) * exp(-r.z * 3.2) * r.w;
     c += uRippleColor[i] * wave * (0.22 + 1.5 * grid + 0.25 * bevel);
   }
 
@@ -384,7 +385,7 @@ in float vWorldY;
 out vec4 outColor;
 void main() {
   vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
-  float facing = abs(n.z);
+  float facing = min(abs(n.z), 1.0);
   float light = 0.35 + 0.65 * max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0);
   float scan = 0.82 + 0.18 * sin(vY * 90.0 - uTime * 7.0);
   vec3 c = uColor * (light * 0.62 + pow(1.0 - facing, 2.5) * 1.2) * scan;
@@ -432,8 +433,10 @@ in vec2 vUv;
 flat in vec3 vColor;
 out vec4 outColor;
 void main() {
-  float x = (vUv.x - 0.5) * 2.0;
-  float a = 0.7 * pow(max(1.0 - x * x, 0.0), 2.0) * pow(1.0 - vUv.y, 1.8) * smoothstep(0.0, 0.05, vUv.y);
+  // Antialiasing can sample a little outside the quad, and pow() of a negative number is a bright NaN on real cards.
+  vec2 q = clamp(vUv, 0.0, 1.0);
+  float x = (q.x - 0.5) * 2.0;
+  float a = 0.7 * pow(max(1.0 - x * x, 0.0), 2.0) * pow(1.0 - q.y, 1.8) * smoothstep(0.0, 0.05, q.y);
   outColor = vec4(vColor * a, 0.0);
 }`;
 
@@ -550,7 +553,7 @@ void main() {
   c += texture(uTex, vUv + uTexel * vec2(1, -1)).rgb;
   c += texture(uTex, vUv + uTexel * vec2(-1, 1)).rgb;
   c += texture(uTex, vUv + uTexel * vec2(1, 1)).rgb;
-  c /= 8.0;
+  c = clamp(c / 8.0, 0.0, 64.0);  // also stops a NaN from spreading into the glow
   if (uPrefilter > 0.5) {
     float m = max(c.r, max(c.g, c.b));
     c *= smoothstep(0.25, 0.85, m);
@@ -588,6 +591,7 @@ in vec2 vUv;
 out vec4 outColor;
 void main() {
   vec3 c = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * uBloomGain;
+  c = clamp(c, 0.0, 64.0);
   // Compress by brightness, not per channel: bright neon stays coloured and only the hottest cores turn white.
   float peak = max(c.r, max(c.g, c.b));
   float mapped = 1.0 - exp(-peak * 1.25);

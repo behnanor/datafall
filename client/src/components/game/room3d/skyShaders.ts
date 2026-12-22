@@ -16,6 +16,9 @@ vec2 percent(vec2 p) { return (p / 100.0 - 0.5) * uView; }
 mat2 turn(float a) { float c = cos(a); float s = sin(a); return mat2(c, s, -s, c); }
 `;
 
+// pow(x, 2.0) is undefined for a negative x.
+const sq = 'float sq(float x) { return x * x; }';
+
 const noise = /* glsl */ `
 float noise3(vec3 p) {
   vec3 i = floor(p);
@@ -242,6 +245,7 @@ void main() {
 
 export const shipFrag = /* glsl */ `
 precision highp float;
+${sq}
 uniform float uTime;
 uniform float uCells;
 uniform sampler2D uAtlas;
@@ -260,7 +264,7 @@ void main() {
   if (vCell != 0.0 && vCell != 4.0) {
     // Engine trail behind the hull
     float along = clamp((-0.42 - vQ.x) / 0.58, 0.0, 1.0);
-    float flame = step(vQ.x, -0.42) * pow(1.0 - along, 1.8) * exp(-pow(vQ.y * (5.0 + 9.0 * along), 2.0));
+    float flame = step(vQ.x, -0.42) * pow(1.0 - along, 1.8) * exp(-sq(vQ.y * (5.0 + 9.0 * along)));
     flame *= 0.85 + 0.15 * sin(uTime * 34.0 + vQ.x * 20.0);
     c += mix(vec3(1.0, 0.45, 0.12), vec3(0.35, 0.75, 1.0), step(2.5, vCell)) * flame * 1.5;
   }
@@ -281,6 +285,7 @@ void main() {
 
 export const orbitalFrag = /* glsl */ `
 precision highp float;
+${sq}
 uniform float uTime;
 uniform int uType;     // 0 ice, 1 lava, 2 gas giant, 3 black hole, 4 binary star, 5 nebula, 6 battle station
 uniform vec3 uPrimary;
@@ -330,8 +335,8 @@ void main() {
     float bands = 0.45 + 0.55 * noise3(vec3(e * 7.0, cos(swirl - uTime * 0.7 + e * 2.0) * 1.6, sin(swirl - uTime * 0.7 + e * 2.0) * 1.6));
     float disk = smoothstep(0.55, 0.78, e) * exp(-max(e - 0.78, 0.0) * 1.9) * bands;
     disk *= 1.0 + 0.75 * sin(swirl + 2.6);
-    float arc = exp(-pow((d - 0.56) * 11.0, 2.0)) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, vP.y));
-    float ring = exp(-pow((d - 0.445) * 42.0, 2.0));
+    float arc = exp(-sq((d - 0.56) * 11.0)) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, vP.y));
+    float ring = exp(-sq((d - 0.445) * 42.0));
     float front = q.y < 0.0 ? 1.0 : 1.0 - shadow;
     vec3 hot = mix(uAccent, vec3(1.0), 0.35 * exp(-max(e - 0.75, 0.0) * 3.0));
     c = mix(uPrimary, hot, exp(-max(e - 0.7, 0.0) * 1.8)) * disk * 1.5 * front;
@@ -348,7 +353,7 @@ void main() {
     alpha = max(s1.a, s2.a);
     // Gas streaming between the two stars
     vec2 m = o * 0.12;
-    float bridge = exp(-pow(dot(vP - m, vec2(-o.y, o.x)) * 7.0, 2.0)) * exp(-pow(dot(vP - m, o) * 1.6, 2.0));
+    float bridge = exp(-sq(dot(vP - m, vec2(-o.y, o.x)) * 7.0)) * exp(-sq(dot(vP - m, o) * 1.6));
     c += uAccent * bridge * 0.45 * (1.0 - alpha);
   } else if (uType == 5) {
     vec2 q = vP * vec2(0.62, 0.85);

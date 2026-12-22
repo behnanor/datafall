@@ -465,6 +465,11 @@ export class RoomScene {
     this.addRipple(half + (u + v) / 2, half + (v - u) / 2, neon(color), strong ? 1.6 : 0.7);
   }
 
+  /** A skill fired on this machine: light the tower up for a moment. */
+  flashMachine(upgradeId: string) {
+    this.flashById.set(upgradeId, 1);
+  }
+
   private addRipple(x: number, z: number, color: Rgb, strength: number) {
     this.ripples[this.nextRipple].set(x, z, 0, strength);
     this.rippleColors[this.nextRipple].set(...color);

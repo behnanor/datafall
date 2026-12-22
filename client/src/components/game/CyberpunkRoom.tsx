@@ -3617,6 +3617,14 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                       }}
                     />
                   )}
+                  {/* The WebGL room draws the tower; this empty box tells the skill effects where it stands. */}
+                  {layer === 'actors' && (
+                    <div
+                      data-machine-id={machine.upgradeId}
+                      className="absolute pointer-events-none"
+                      style={{ left: towerProps.left, top: towerProps.top, width: machineWidth, height: machineHeight }}
+                    />
+                  )}
                   {layer === 'all' && !reduceSceneGlow && (
                     <MachineHalo
                       {...towerProps}

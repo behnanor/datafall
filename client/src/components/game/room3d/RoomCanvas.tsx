@@ -14,6 +14,7 @@ interface RoomCanvasProps {
   machineColorSkin?: MachineColorSkin;
   themeColors: RoomTheme;
   characterColor: string;
+  ascensionLevel: number;
   reduceSceneGlow: boolean;
   zoom: number;
   panX: number;
@@ -26,7 +27,7 @@ interface RoomCanvasProps {
 }
 
 export default function RoomCanvas({
-  upgrades, machinePositions, machineColorSkin, themeColors, characterColor, reduceSceneGlow, zoom, panX, panY,
+  upgrades, machinePositions, machineColorSkin, themeColors, characterColor, ascensionLevel, reduceSceneGlow, zoom, panX, panY,
   followRef, onReady, onUnavailable,
 }: RoomCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -124,6 +125,7 @@ export default function RoomCanvas({
   }, [followRef]);
 
   useEffect(() => { sceneRef.current?.setTheme(themeColors); }, [themeColors]);
+  useEffect(() => { sceneRef.current?.setAscension(ascensionLevel); }, [ascensionLevel]);
   useEffect(() => { sceneRef.current?.setReduced(reduceSceneGlow); }, [reduceSceneGlow]);
   useEffect(() => {
     sceneRef.current?.setMachines(machines, colors);

@@ -528,10 +528,12 @@ void main() {
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) - uOffset;
   float t = uTime * 0.012;
   float w = fbm(p * 1.7 + t);
-  float a = fbm(p * 3.1 + vec2(w * 1.6, -t));
-  float b = fbm(p * 2.6 + vec2(-t * 1.3, w * 1.9) + 7.3);
+  float a = fbm(p * 3.1 + vec2(w * 0.9, w * 0.5 - t));
+  float b = fbm(p * 2.6 + vec2(w * 0.5 - t * 1.3, w * 0.9) + 7.3);
   float centre = exp(-dot(p, p) * 1.7);
-  vec3 c = uHazeA * pow(smoothstep(0.38, 0.85, a), 1.5) + uHazeB * pow(smoothstep(0.40, 0.85, b), 1.5);
+  // A little night blue keeps warm themes from turning muddy green on the dark blue sky.
+  vec3 c = mix(uHazeA, vec3(0.16, 0.18, 0.62), 0.4) * pow(smoothstep(0.34, 0.92, a), 1.5)
+    + mix(uHazeB, vec3(0.30, 0.14, 0.62), 0.4) * pow(smoothstep(0.36, 0.92, b), 1.5);
   outColor = vec4(c * (0.35 + 0.65 * centre), 1.0);
 }`;
 
@@ -581,23 +583,16 @@ export const compositeFrag = /* glsl */ `
 ${common}
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
-uniform sampler2D uHaze;
 uniform float uBloomGain;
-uniform float uHazeGain;
 in vec2 vUv;
 out vec4 outColor;
 void main() {
-  vec4 s = texture(uScene, vUv);
-  vec3 c = s.rgb + texture(uBloom, vUv).rgb * uBloomGain;
-  c += texture(uHaze, vUv).rgb * uHazeGain * (1.0 - s.a);
+  vec3 c = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * uBloomGain;
   // Compress by brightness, not per channel: bright neon stays coloured and only the hottest cores turn white.
   float peak = max(c.r, max(c.g, c.b));
   float mapped = 1.0 - exp(-peak * 1.25);
   c *= mapped / max(peak, 1e-4);
   c = mix(c, vec3(mapped), 0.55 * smoothstep(1.1, 3.6, peak));
   c += (hash2(gl_FragCoord.xy) - 0.5) / 255.0;
-  c = max(c, 0.0);
-  // Glow outside the room is added on top of the sky behind the canvas.
-  float a = max(s.a, max(c.r, max(c.g, c.b)));
-  outColor = vec4(c, a);
+  outColor = vec4(max(c, 0.0), 1.0);
 }`;

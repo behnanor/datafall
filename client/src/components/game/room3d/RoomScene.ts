@@ -8,6 +8,8 @@ import {
 import {
   FLOOR_GRID_SIZE, TILE_WIDTH, getTowerSize, parseColor, type MachineVariant, type RoomMachine,
 } from '../roomLayout';
+import type { OrbitalPlanetConfig } from '../CyberpunkRoom';
+import { RoomSky } from './RoomSky';
 import {
   MAX_MACHINES, MAX_RIPPLES, beamFrag, beamVert, compositeFrag, downFrag, floorFrag, floorVert, hazeFrag, holoFrag, holoVert,
   lineFrag, particleFrag, particleVert, screenVert, towerFrag, towerVert, upFrag,
@@ -37,6 +39,7 @@ export interface RoomTheme {
   floorLight: string;
   floorDark: string;
   gridBorder: string;
+  orbitalPlanet?: OrbitalPlanetConfig;
 }
 
 type Rgb = [number, number, number];
@@ -105,6 +108,7 @@ export class RoomScene {
   private mirror = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   private screenScene = new Scene();
   private screenQuad: Mesh;
+  private sky: RoomSky;
 
   private time = { value: 0 };
   private isMirror = { value: 0 };
@@ -158,11 +162,10 @@ export class RoomScene {
     ColorManagement.enabled = false;
     this.renderer = new WebGLRenderer({
       canvas,
-      alpha: true,
+      alpha: false,
       antialias: false,
       depth: false,
       stencil: false,
-      premultipliedAlpha: true,
       powerPreference: 'high-performance',
       failIfMajorPerformanceCaveat: !options.allowSoftware,
     });
@@ -275,12 +278,14 @@ export class RoomScene {
     this.downMaterial = pass(downFrag, { uTex: { value: null }, uTexel: { value: new Vector2() }, uPrefilter: { value: 0 } });
     this.upMaterial = pass(upFrag, { uTex: { value: null }, uBase: { value: null }, uTexel: { value: new Vector2() }, uSpread: { value: 0.85 } });
     this.compositeMaterial = pass(compositeFrag, {
-      uScene: { value: this.sceneTarget.texture }, uBloom: { value: this.up[0].texture }, uHaze: { value: this.hazeTarget.texture },
-      uBloomGain: { value: BLOOM_GAIN }, uHazeGain: { value: HAZE_GAIN },
+      uScene: { value: this.sceneTarget.texture }, uBloom: { value: this.up[0].texture },
+      uBloomGain: { value: BLOOM_GAIN },
     });
     this.screenQuad = new Mesh(new PlaneGeometry(2, 2), this.compositeMaterial);
     this.screenQuad.frustumCulled = false;
     this.screenScene.add(this.screenQuad);
+    this.sky = new RoomSky(this.scene, this.time, this.hazeTarget.texture);
+    this.sky.setReduced(false, HAZE_GAIN);
 
     const d = 30;
     this.camera.position.set(half + d, d * Math.SQRT2 * Math.tan(ELEVATION), half + d);
@@ -300,7 +305,12 @@ export class RoomScene {
     (this.floorUniforms.uGrid.value as Vector3).set(...neon(theme.gridBorder));
     (this.hazeMaterial.uniforms.uHazeA.value as Vector3).set(...neon(theme.nebula1));
     (this.hazeMaterial.uniforms.uHazeB.value as Vector3).set(...neon(theme.nebula2));
+    this.sky.setTheme(theme);
     this.lastHaze = -1;
+  }
+
+  setAscension(level: number) {
+    this.sky.setAscension(level);
   }
 
   /** "Reduce Scene Glow": no bloom, haze, light shafts or particles. */
@@ -309,7 +319,7 @@ export class RoomScene {
     this.particles.visible = !reduced;
     this.beamMesh.visible = !reduced;
     this.compositeMaterial.uniforms.uBloomGain.value = reduced ? 0 : BLOOM_GAIN;
-    this.compositeMaterial.uniforms.uHazeGain.value = reduced ? 0 : HAZE_GAIN;
+    this.sky.setReduced(reduced, HAZE_GAIN);
   }
 
   setMachines(machines: RoomMachine[], colors: Record<MachineVariant, MachineColors>) {
@@ -497,6 +507,7 @@ export class RoomScene {
       camera.bottom = (-this.height / 2 + this.panY) / k;
       camera.updateProjectionMatrix();
     }
+    this.sky.setView(this.width, this.height, this.zoom, this.panX, this.panY, this.pixelRatio);
     this.particleUniforms.uPixel.value = this.pixelRatio * Math.sqrt(this.zoom);
     (this.hazeMaterial.uniforms.uOffset.value as Vector2).set(this.panX / this.height, -this.panY / this.height);
   }
@@ -522,6 +533,7 @@ export class RoomScene {
       ripple.z += dt;
       if (ripple.z > 2) ripple.w = 0;
     }
+    this.sky.update();
     const spot = this.characterAt(t);
     (this.floorUniforms.uCharacter.value as Vector3).set(spot.x, spot.z, 1);
 
@@ -587,6 +599,7 @@ export class RoomScene {
 
   dispose() {
     this.holograms.forEach(hologram => this.removeHologram(hologram));
+    this.sky.dispose();
     this.scene.traverse(object => {
       const mesh = object as Mesh;
       mesh.geometry?.dispose();

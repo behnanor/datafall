@@ -1035,7 +1035,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
     transition: isPanning ? 'none' : 'transform 0.1s ease-out',
   };
 
-  const renderRoomLayer = (layer: 'all' | 'sky' | 'actors') => (
+  const renderRoomLayer = (layer: 'all' | 'actors') => (
     <CyberpunkRoom
       key={reduceSceneGlow ? 'cyberpunk-room-reduced-glow' : 'cyberpunk-room-full-glow'}
       upgrades={upgrades} 
@@ -1069,10 +1069,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       onMouseUp={handleMouseUp}
       onMouseLeave={() => { setIsPanning(false); setIsMouseDown(false); }}
     >
-      {/* WebGL room: the sky stays HTML, the canvas draws the room, and the character walks on top of it. */}
-      {roomGlReady && (
-        <div className="absolute inset-0" style={cameraStyle}>{renderRoomLayer('sky')}</div>
-      )}
+      {/* WebGL room: the canvas draws the sky and the room, and the HTML character walks on top of it. */}
       {roomGlWanted && (
         <Suspense fallback={null}>
           <div className="absolute inset-0 pointer-events-none" style={{ visibility: roomGlReady ? 'visible' : 'hidden' }}>
@@ -1082,6 +1079,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
               machineColorSkin={activeMachineBoxSkin?.colors}
               themeColors={themeColors ?? DEFAULT_THEME}
               characterColor={(skinPalette ?? DEFAULT_SKIN).primary}
+              ascensionLevel={ascensionLevel}
               reduceSceneGlow={reduceSceneGlow}
               zoom={zoom}
               panX={pan.x}

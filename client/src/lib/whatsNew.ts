@@ -15,6 +15,36 @@ export type WhatsNewRelease = { version: string; title: L6; entries: WhatsNewEnt
 
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: "1.05",
+    title: ["Sooner and smoother", "Daha erken, daha akıcı", "Mais cedo, mais fluido", "Antes y más fluido", "Раньше и ровнее", "更早、更顺畅"],
+    entries: [
+      { id: "early-automation", area: "content", text: [
+        "Auto-buy now unlocks at ascension 4. Buy modes and auto-ascend still arrive at 15.",
+        "Otomatik satın alma artık 4. yükselişte açılıyor. Alım modları ve otomatik yükselme yine 15'te geliyor.",
+        "A compra automática agora é liberada na ascensão 4. Modos de compra e ascensão automática continuam na 15.",
+        "La compra automática ahora se desbloquea en la ascensión 4. Los modos de compra y la ascensión automática siguen en la 15.",
+        "Автопокупка теперь открывается на 4-м вознесении. Режимы покупки и автовознесение, как и раньше, на 15-м.",
+        "自动购买现在第 4 次飞升即可解锁。购买模式和自动飞升仍在第 15 次解锁。",
+      ] },
+      { id: "early-challenges", area: "content", text: [
+        "Challenges open one by one from ascension 8 (8, 12, 20 and 30) instead of all at 30.",
+        "Meydan okumalar hepsi birden 30'da değil, 8. yükselişten itibaren tek tek açılıyor (8, 12, 20 ve 30).",
+        "Os desafios são liberados um a um a partir da ascensão 8 (8, 12, 20 e 30), em vez de todos na 30.",
+        "Los desafíos se desbloquean uno a uno desde la ascensión 8 (8, 12, 20 y 30), en vez de todos en la 30.",
+        "Испытания открываются по одному с 8-го вознесения (8, 12, 20 и 30), а не все сразу на 30-м.",
+        "挑战从第 8 次飞升起逐个解锁（8、12、20、30），不再全部等到第 30 次。",
+      ] },
+      { id: "head-start-even", area: "content", text: [
+        "Head Start now grows with the next ascension's cost, so late runs no longer flip between a few seconds and several minutes.",
+        "Önde Başlangıç artık sıradaki yükselişin maliyetiyle büyüyor; geç turlar bir birkaç saniye, bir birkaç dakika sürmüyor.",
+        "A Largada Inicial agora cresce com o custo da próxima ascensão, então as runs finais não alternam mais entre segundos e minutos.",
+        "Ventaja Inicial ahora crece con el coste de la próxima ascensión, así que las partidas tardías ya no alternan entre segundos y minutos.",
+        "«Фора на старте» теперь растёт со стоимостью следующего вознесения, и поздние забеги больше не скачут от секунд к минутам.",
+        "领先开局现在随下次飞升的费用增长，后期轮次不再在几秒和几分钟之间来回跳动。",
+      ] },
+    ],
+  },
+  {
     version: "1.04",
     title: ["Fairer, clearer, smoother", "Daha adil, daha net, daha akıcı", "Mais justo, mais claro, mais fluido", "Más justo, más claro, más fluido", "Честнее, понятнее, плавнее", "更公平、更清晰、更流畅"],
     entries: [

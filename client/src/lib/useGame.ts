@@ -1,7 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
-import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
+import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, FIRST_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { unlockSteamAchievement, isSteamAvailable } from './steamIntegration';
@@ -226,9 +226,12 @@ const ECONOMY_VERSION = 103;
 // Test builds (VITE_TEST_BUILD=true) save separately and start from a read-only copy of the live save.
 export const IS_TEST_BUILD = import.meta.env.VITE_TEST_BUILD === 'true';
 // Demo build: ascensions stop at DEMO_ASCENSION_LIMIT and an end screen links to the full game.
+// v1.05: 5 instead of 1, so demo players also see Run Protocols (3), auto-buy (4) and a few bosses.
 export const IS_DEMO_BUILD = import.meta.env.VITE_DEMO_BUILD === 'true';
-export const DEMO_ASCENSION_LIMIT = Math.max(1, Number(import.meta.env.VITE_DEMO_ASCENSION_LIMIT) || 1); // March demo: ended at the first ascension
-// Automation (unlocks at ascension 15): auto-buy miners/rigs and auto-ascend at a crypto multiple.
+export const DEMO_ASCENSION_LIMIT = Math.max(1, Number(import.meta.env.VITE_DEMO_ASCENSION_LIMIT) || 5);
+// Automation in two steps. v1.05: basic auto-buy (cheapest first) already at ascension 4, because few players
+// ever reached 15. Buy modes, auto-ascend and skipping boss fights still come with full automation at 15.
+export const AUTO_BUY_UNLOCK_ASCENSION = 4;
 export const AUTOMATION_UNLOCK_ASCENSION = 15;
 export const AUTO_ASCEND_MULTIPLE_OPTIONS = [1, 1.5, 2, 3, 5] as const;
 export const AUTO_BUY_MODES = ['cheapest', 'payback', 'crypto'] as const;
@@ -1129,6 +1132,19 @@ export const getAscensionCost = (ascensionCount: number): number => {
   return Math.floor(powerCurve * weight + legacyCurve * (1 - weight));
 };
 
+// Head Start: Data at the start of a run = levels x 10 x (that run's ascension cost)^0.75.
+// v1.05: it used to be seconds of the finished run's data production, so a long run made the next one almost
+// free and the short run after it gave nearly nothing: skilled late runs alternated ~0.2 and ~4 minutes
+// (tools/sim). The ascension cost only ever goes up, so runs now have an even length.
+const HEAD_START_COST_POWER = 0.75;
+export const getHeadStartData = (
+  prestigeUpgrades: Array<Pick<PrestigeUpgrade, 'effect' | 'count'>>,
+  ascensionCount: number,
+): number => {
+  const strength = prestigeUpgrades.reduce((sum, p) => (p.effect.type === 'starting_bonus' ? sum + p.effect.value * p.count : sum), 0);
+  return strength > 0 ? Math.floor(strength * Math.pow(getAscensionCost(ascensionCount), HEAD_START_COST_POWER)) : 0;
+};
+
 // Veteran bonus (shown in the ascension preview): grows from x1 toward x2.2 over many ascensions.
 export const getAscensionVeteranMultiplier = (ascensionCount: number): number => {
   const safeAscensionCount = Math.max(0, ascensionCount);
@@ -1194,7 +1210,7 @@ export const PRESTIGE_UPGRADES: PrestigeUpgrade[] = [
   { id: 'p_click', name: 'Eternal Strike', description: '+5% click power per level.', cost: 25, costMultiplier: 1.10, maxLevel: 40, effect: { type: 'click_boost', value: 0.05 }, count: 0 },
   // Quantum Forge (p_mega_prod) was merged into this one; old levels are converted on load.
   { id: 'p_prod', name: 'Legacy Production', description: '+10% production per level.', cost: 30, costMultiplier: 1.10, maxLevel: 60, effect: { type: 'production_boost', value: 0.10 }, count: 0 },
-  { id: 'p_starting', name: 'Head Start', description: 'Start each run with 12 seconds of your last run\'s data production per level.', cost: 50, costMultiplier: 1.6, maxLevel: 10, effect: { type: 'starting_bonus', value: 12 }, count: 0 },
+  { id: 'p_starting', name: 'Head Start', description: 'Start each run with extra Data. The amount grows with the next ascension\'s cost.', cost: 50, costMultiplier: 1.6, maxLevel: 10, effect: { type: 'starting_bonus', value: 10 }, count: 0 },
 
   { id: 'p_crit', name: 'Cursed Fate', description: '+1% crit chance per level.', cost: 50, costMultiplier: 1.12, maxLevel: 30, effect: { type: 'crit_chance_boost', value: 0.01 }, count: 0 },
   { id: 'p_crit_mult', name: 'Lethal Precision', description: '+12% crit damage per level.', cost: 60, costMultiplier: 1.12, maxLevel: 25, effect: { type: 'crit_mult_boost', value: 0.12 }, count: 0 },
@@ -3826,6 +3842,8 @@ interface LootDropCandidate {
   owned?: boolean;
 }
 
+// 'welcome' = returning-player gift (v1.03), 'cache' = first Encrypted Cache of a new player (v1.05).
+export type LootBoxGiftSource = 'welcome' | 'cache';
 export type LootBoxReward =
   | {
       kind: 'cosmetic';
@@ -3834,15 +3852,15 @@ export type LootBoxReward =
       itemName: string;
       rarity: LootRarity;
       isAscensionItem: boolean;
-      // v1.03: 'welcome' = the returning-player gift (different dialog text).
-      source?: 'welcome';
+      // Gift boxes that did not come from a boss (different dialog text).
+      source?: LootBoxGiftSource;
     }
   | {
       kind: 'fallback';
       data: number;
       credits: number;
       crypto: number;
-      source?: 'welcome';
+      source?: LootBoxGiftSource;
     };
 
 // ---------------------------------------------------------------------------------------------
@@ -4417,11 +4435,13 @@ export interface SaveData {
   whatsNew?: WhatsNewState;
   // v1.04 run variety (optional, older saves load without it).
   runProtocol?: RunProtocolState;
+  // v1.05: the first-run Encrypted Cache already gave its loot box (optional, only matters before ascension 1).
+  firstCacheLootClaimed?: boolean;
 }
 
 // v1.03: returning players (saves from before v1.03) see a one-time "What's new" screen and get one loot box.
-// v1.04: bumped so v1.03 players see the v1.04 notes once (text in lib/whatsNew.ts).
-export const WHATS_NEW_VERSION = '1.04';
+// Bump it so returning players see the new notes once (text in lib/whatsNew.ts).
+export const WHATS_NEW_VERSION = '1.05';
 export interface WhatsNewState {
   seenVersion: string;
   giftClaimed: boolean;
@@ -4823,7 +4843,7 @@ export const computeProductionRates = (input: ProductionInput): Record<'data' | 
   return rates;
 };
 
-// Challenge runs (unlock at ascension 30): restart the current run with a handicap; ascending while the
+// Challenge runs (first one at ascension 8): restart the current run with a handicap; ascending while the
 // challenge is active completes it and grants a permanent bonus. Saved as an optional field (v11 compatible).
 // Finale (ascension 50): "Breach the Core" final boss, ending credits, then Endless mode with its own
 // leaderboard (depth = ascensions beyond 50). The Infinity Entity pet is granted and kept.
@@ -4857,14 +4877,16 @@ const migrateFinale = (saved: unknown): FinaleState => {
 };
 export const getEndlessDepth = (totalAscensions: number): number => Math.max(0, totalAscensions - FINALE_UNLOCK_ASCENSION);
 
-export const CHALLENGE_UNLOCK_ASCENSION = 30;
+// v1.05: challenges open one by one from ascension 8 (all four used to wait for ascension 30).
+export const CHALLENGE_UNLOCK_ASCENSION = 8;
 export const CHALLENGE_SPRINT_LIMIT_SECONDS = 30 * 60;
+const CHALLENGE_MIN_START_DATA = 100;
 export type ChallengeId = 'no_clicks' | 'half_crypto' | 'sprint' | 'bare_metal';
-export const CHALLENGES: Array<{ id: ChallengeId; reward: PetBoost }> = [
-  { id: 'no_clicks', reward: { productionBoost: 10 } },
-  { id: 'half_crypto', reward: { cryptoBoost: 10 } },
-  { id: 'sprint', reward: { clickBoost: 15 } },
-  { id: 'bare_metal', reward: { productionBoost: 5, clickBoost: 5, cryptoBoost: 5 } },
+export const CHALLENGES: Array<{ id: ChallengeId; unlockAscension: number; reward: PetBoost }> = [
+  { id: 'no_clicks', unlockAscension: CHALLENGE_UNLOCK_ASCENSION, reward: { productionBoost: 10 } },
+  { id: 'sprint', unlockAscension: 12, reward: { clickBoost: 15 } },
+  { id: 'half_crypto', unlockAscension: 20, reward: { cryptoBoost: 10 } },
+  { id: 'bare_metal', unlockAscension: 30, reward: { productionBoost: 5, clickBoost: 5, cryptoBoost: 5 } },
 ];
 export interface ChallengeState {
   active: ChallengeId | null;
@@ -5110,6 +5132,10 @@ export const useGame = () => {
   challengesRef.current = challenges;
   // v1.04 run variety: this run's protocol (saved) and the Network Event running right now (not saved).
   const [runProtocol, setRunProtocol] = useState<RunProtocolState>(INITIAL_RUN_PROTOCOL);
+  // v1.05 first-run surprise: the first Encrypted Cache a new player cracks drops a loot box.
+  const [firstCacheLootClaimed, setFirstCacheLootClaimed] = useState(false);
+  const [firstCacheLoot, setFirstCacheLoot] = useState<LootBoxReward | null>(null);
+  const clearFirstCacheLoot = useCallback(() => setFirstCacheLoot(null), []);
   const [networkEvent, setNetworkEvent] = useState<ActiveNetworkEvent | null>(null);
   const networkEventRef = useRef<ActiveNetworkEvent | null>(null);
   networkEventRef.current = networkEvent;
@@ -5338,10 +5364,12 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     setAutomation(migrateAutomation(base.automation));
     setChallenges(migrateChallenges(base.challenges));
     setFinale(migrateFinale(base.finale));
+    setFirstCacheLootClaimed(!!base.firstCacheLootClaimed);
     {
       // v1.04: players who already ascended get their first protocol choice right away.
       const savedAscensions = Number(baseStats.totalAscensions ?? 0);
-      setRunProtocol(base.runProtocol === undefined && savedAscensions >= RUN_PROTOCOL_UNLOCK_ASCENSION && !IS_DEMO_BUILD
+      const demoFinished = IS_DEMO_BUILD && savedAscensions >= DEMO_ASCENSION_LIMIT;
+      setRunProtocol(base.runProtocol === undefined && savedAscensions >= RUN_PROTOCOL_UNLOCK_ASCENSION && !demoFinished
         ? { ...INITIAL_RUN_PROTOCOL, offer: rollProtocolOffer(savedAscensions, null), pending: true }
         : migrateRunProtocol(base.runProtocol));
     }
@@ -7486,13 +7514,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     
     if (prestigeGain === 0) return;
 
-    let startingData = 0;
-    prestigeUpgrades.forEach(p => {
-      if (p.count > 0 && p.effect.type === 'starting_bonus') {
-        // Head Start: seconds of the finished run's data production per level
-        startingData += p.effect.value * p.count * Math.max(0, resources.data.perSecond);
-      }
-    });
+    const startingData = getHeadStartData(prestigeUpgrades, stats.totalAscensions + 1);
 
     challengeAscendRef.current();
     runVarietyAscendRef.current();
@@ -7561,13 +7583,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     
     if (prestigeGain === 0) return null;
 
-    let startingData = 0;
-    prestigeUpgrades.forEach(p => {
-      if (p.count > 0 && p.effect.type === 'starting_bonus') {
-        // Head Start: seconds of the finished run's data production per level
-        startingData += p.effect.value * p.count * Math.max(0, resources.data.perSecond);
-      }
-    });
+    const startingData = getHeadStartData(prestigeUpgrades, stats.totalAscensions + 1);
 
     // The box is opened right after this ascension, so the new ascension count applies.
     const lootCandidates = buildLootboxCandidates(cosmetics, stats.totalAscensions + 1);
@@ -7683,13 +7699,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     // v1.04: keep half the prestige (was 25%, while the UI wrongly called it a "25% penalty").
     const penaltyPrestige = Math.floor(prestigeGain * BOSS_DEFEAT_PRESTIGE_SHARE);
 
-    let startingData = 0;
-    prestigeUpgrades.forEach(p => {
-      if (p.count > 0 && p.effect.type === 'starting_bonus') {
-        // Head Start: seconds of the finished run's data production per level
-        startingData += p.effect.value * p.count * Math.max(0, resources.data.perSecond);
-      }
-    });
+    const startingData = getHeadStartData(prestigeUpgrades, stats.totalAscensions + 1);
 
     challengeAscendRef.current();
     runVarietyAscendRef.current();
@@ -8146,6 +8156,7 @@ useEffect(() => {
     finale,
     whatsNew,
     runProtocol,
+    firstCacheLootClaimed,
     version: 3,
     lastSaveTimestamp: Date.now(),
   });
@@ -9271,19 +9282,22 @@ useEffect(() => {
   const markWhatsNewSeen = useCallback(() => {
     setWhatsNew(prev => ({ ...prev, seenVersion: WHATS_NEW_VERSION }));
   }, []);
-  // Welcome-back gift: one loot box rolled like an ascension box (a duplicate turns into credits).
-  const claimWelcomeGift = useCallback((): LootBoxReward | null => {
-    if (whatsNew.giftClaimed) return null;
-    setWhatsNew(prev => ({ ...prev, giftClaimed: true }));
+  // Gift loot boxes (welcome back, first Encrypted Cache): one box rolled like an ascension box (a duplicate turns into credits).
+  const grantGiftLootBox = useCallback((source: LootBoxGiftSource): LootBoxReward => {
     const picked = pickLootboxCandidate(buildLootboxCandidates(cosmetics, stats.totalAscensions), getActiveLootLuckBonus(cosmetics));
     if (picked && !picked.owned) {
       setCosmetics(prev => applyLootboxRewardToCosmetics(prev, picked));
-      return { kind: 'cosmetic', cosmeticType: picked.cosmeticType, itemId: picked.id, itemName: picked.name, rarity: picked.rarity, isAscensionItem: picked.isAscensionCatalogItem, source: 'welcome' };
+      return { kind: 'cosmetic', cosmeticType: picked.cosmeticType, itemId: picked.id, itemName: picked.name, rarity: picked.rarity, isAscensionItem: picked.isAscensionCatalogItem, source };
     }
     const credits = picked ? getDuplicateCreditValue(picked.rarity) : LOOTBOX_FALLBACK_BONUS.credits;
     setResources(prev => ({ ...prev, credits: { ...prev.credits, amount: prev.credits.amount + credits } }));
-    return { kind: 'fallback', data: 0, credits, crypto: 0, source: 'welcome' };
-  }, [whatsNew.giftClaimed, cosmetics, stats.totalAscensions]);
+    return { kind: 'fallback', data: 0, credits, crypto: 0, source };
+  }, [cosmetics, stats.totalAscensions]);
+  const claimWelcomeGift = useCallback((): LootBoxReward | null => {
+    if (whatsNew.giftClaimed) return null;
+    setWhatsNew(prev => ({ ...prev, giftClaimed: true }));
+    return grantGiftLootBox('welcome');
+  }, [whatsNew.giftClaimed, grantGiftLootBox]);
   // v1.04 Endless: take one of the three offered Abyss Boons (only while a pick is pending).
   const chooseAbyssBoon = useCallback((id: AbyssBoonId): boolean => {
     if (!finale.completed) return false;
@@ -9372,8 +9386,8 @@ useEffect(() => {
     setNetworkEvent(null);
     // Run Protocols: offer 3 for the new run. With auto-ascend on, the last pick carries over silently.
     const newAscensions = stats.totalAscensions + 1;
-    if (newAscensions < RUN_PROTOCOL_UNLOCK_ASCENSION || IS_DEMO_BUILD) {
-      // Not unlocked yet: no protocol for the new run.
+    if (newAscensions < RUN_PROTOCOL_UNLOCK_ASCENSION || (IS_DEMO_BUILD && newAscensions >= DEMO_ASCENSION_LIMIT)) {
+      // Not unlocked yet, or the demo just ended: no protocol for the new run.
       setRunProtocol(prev => (prev.active || prev.pending ? { ...prev, active: null, offer: [], pending: false } : prev));
       return;
     }
@@ -9404,10 +9418,12 @@ useEffect(() => {
   }, []);
 
   // Restart the current run (prestige, cosmetics and stats are kept) to enter or leave a challenge.
+  // Head Start applies like in any new run. The minimum buys the first miners in Hands Off, where clicks earn nothing.
   const restartRunForChallenge = useCallback(() => {
+    const startingData = Math.max(CHALLENGE_MIN_START_DATA, getHeadStartData(prestigeUpgrades, stats.totalAscensions));
     setResources(prev => ({
       credits: { amount: 0, perSecond: 0, unlocked: true },
-      data: { amount: 0, perSecond: 0, unlocked: true },
+      data: { amount: startingData, perSecond: 0, unlocked: true },
       silicon: { amount: 0, perSecond: 0, unlocked: false },
       interest: { amount: 0, perSecond: 0, unlocked: true },
       crypto: { amount: 0, perSecond: 0, unlocked: true },
@@ -9415,10 +9431,11 @@ useEffect(() => {
     }));
     setUpgrades(buildAscendedUpgrades());
     setElapsedTime(0);
-  }, []);
+  }, [prestigeUpgrades, stats.totalAscensions]);
 
   const startChallenge = useCallback((id: ChallengeId) => {
-    if (stats.totalAscensions < CHALLENGE_UNLOCK_ASCENSION || challenges.active) return;
+    const challenge = CHALLENGES.find(c => c.id === id);
+    if (!challenge || stats.totalAscensions < challenge.unlockAscension || challenges.active) return;
     restartRunForChallenge();
     setChallenges(prev => ({ ...prev, active: id }));
   }, [stats.totalAscensions, challenges.active, restartRunForChallenge]);
@@ -9442,8 +9459,10 @@ useEffect(() => {
   // Automation tick (every 0.5 s). Uses a ref so it always sees the latest state without restarting.
   const automationTickRef = useRef<() => void>(() => {});
   automationTickRef.current = () => {
-    if (!loadReadyRef.current || stats.totalAscensions < AUTOMATION_UNLOCK_ASCENSION) return;
-    if (automation.autoAscend && !pickupSpawningPaused) {
+    if (!loadReadyRef.current || stats.totalAscensions < AUTO_BUY_UNLOCK_ASCENSION) return;
+    const fullAutomation = stats.totalAscensions >= AUTOMATION_UNLOCK_ASCENSION;
+    const buyMode: AutoBuyMode = fullAutomation ? automation.autoBuyMode : 'cheapest';
+    if (fullAutomation && automation.autoAscend && !pickupSpawningPaused) {
       const required = getAscensionCost(stats.totalAscensions);
       if (resources.crypto.amount >= required * automation.autoAscendMultiple && !isSpecialBoss(stats.totalAscensions)) {
         // Auto-ascend counts as a won boss fight (the loot box is still granted). Special bosses must be fought.
@@ -9475,11 +9494,11 @@ useEffect(() => {
       }
       const cheapest = (list: Option[]) => list.reduce<Option | null>((b, o) => (!b || o.dataValue < b.dataValue ? o : b), null);
       let pickId: string | null = null;
-      if (automation.autoBuyMode === 'payback') {
+      if (buyMode === 'payback') {
         // Save up for the best payback item; buy it as soon as it is affordable.
         const best = options.reduce<Option | null>((b, o) => (!b || o.payback < b.payback ? o : b), null);
         if (best?.affordable) pickId = best.id;
-      } else if (automation.autoBuyMode === 'crypto') {
+      } else if (buyMode === 'crypto') {
         const cryptoTarget = cheapest(options.filter(o => o.isCrypto));
         if (cryptoTarget?.affordable) pickId = cryptoTarget.id;
         else {
@@ -9542,12 +9561,14 @@ useEffect(() => {
 
     const forced = debugForcedNetworkEventRef.current;
     debugForcedNetworkEventRef.current = null;
-    const id = forced ?? pickNetworkEvent({
+    // New players: the first event is always an Encrypted Cache with a loot box inside, until they crack one.
+    const firstCache = !forced && stats.totalAscensions === 0 && !firstCacheLootClaimed;
+    const id = forced ?? (firstCache ? 'encrypted_cache' : pickNetworkEvent({
       cryptoUnlocked: (upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0 && productionRates.crypto > 0,
       clicksAllowed: challenges.active !== 'no_clicks',
       hasCredits: resources.credits.amount >= 100,
       previous: lastNetworkEventIdRef.current,
-    });
+    }));
     lastNetworkEventIdRef.current = id;
     const def = getNetworkEvent(id);
     const power = runMods.eventPower;
@@ -9560,7 +9581,8 @@ useEffect(() => {
       if (power > 1) setTimeout(() => spawnComboChainPickups(), 1500);
       setNetworkEventNow({ ...base, phase: 'done', result: 'success', endsAt: now + def.durationSec * 1000 });
     } else if (def.kind === 'cache') {
-      setNetworkEventNow({ ...base, phase: 'active', endsAt: now + def.durationSec * 1000, progress: 0, goal: ENCRYPTED_CACHE_CLICKS });
+      const seconds = firstCache ? FIRST_CACHE_SECONDS : def.durationSec;
+      setNetworkEventNow({ ...base, phase: 'active', endsAt: now + seconds * 1000, progress: 0, goal: ENCRYPTED_CACHE_CLICKS, hasLootBox: firstCache });
     } else {
       setNetworkEventNow({ ...base, phase: 'offer', endsAt: now + CHOICE_DECIDE_SECONDS * 1000 });
     }
@@ -9589,6 +9611,12 @@ useEffect(() => {
     setStats(s => ({ ...s, totalDataCollected: s.totalDataCollected + dataReward, totalCryptoMined: s.totalCryptoMined + cryptoReward }));
     const rewardText = `+${formatNumber(dataReward)} ${getResourceLabel('data', language)}`
       + (cryptoReward > 0 ? `, +${formatNumber(cryptoReward)} ${getResourceLabel('crypto', language)}` : '');
+    if (ev.hasLootBox && !firstCacheLootClaimed) {
+      setFirstCacheLootClaimed(true);
+      const loot = grantGiftLootBox('cache');
+      if (loot.kind === 'cosmetic') setStats(s => ({ ...s, totalCosmeticsOwned: s.totalCosmeticsOwned + 1 }));
+      setFirstCacheLoot(loot);
+    }
     setNetworkEventNow({ ...ev, progress, phase: 'done', result: 'success', endsAt: Date.now() + 3500, rewardText });
     playSound('job_claim');
   };
@@ -9722,6 +9750,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol };
 };
 

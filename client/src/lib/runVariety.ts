@@ -201,6 +201,8 @@ export interface NetworkEventDef {
 
 export const ENCRYPTED_CACHE_CLICKS = 30;
 export const ENCRYPTED_CACHE_SECONDS = 12;
+// A new player's first cache (loot box inside) stays open longer.
+export const FIRST_CACHE_SECONDS = 20;
 // Reward: this many seconds of current production.
 export const ENCRYPTED_CACHE_DATA_SECONDS = 120;
 export const ENCRYPTED_CACHE_CRYPTO_SECONDS = 45;
@@ -292,6 +294,7 @@ export const NETWORK_EVENT_UI: Record<string, L6> = {
   accept: ["Accept", "Kabul et", "Aceitar", "Aceptar", "Принять", "接受"],
   decline: ["Ignore", "Yoksay", "Ignorar", "Ignorar", "Игнорировать", "忽略"],
   cracked: ["Cache cracked!", "Önbellek kırıldı!", "Cache quebrado!", "¡Caché descifrada!", "Тайник взломан!", "缓存已破解！"],
+  cacheLoot: ["Loot box inside! Click the data core fast to crack it.", "İçinde ganimet kutusu var! Kırmak için veri çekirdeğine hızlıca tıkla.", "Tem uma loot box dentro! Clique rápido no núcleo para quebrar.", "¡Hay una loot box dentro! Haz clic rápido en el núcleo para descifrarla.", "Внутри лутбокс! Быстро кликай по ядру, чтобы взломать.", "里面有战利品箱！快速点击数据核心来破解。"],
   cacheFailed: ["The cache re-encrypted.", "Önbellek yeniden şifrelendi.", "O cache foi recriptografado.", "La caché se volvió a cifrar.", "Тайник снова зашифрован.", "缓存已重新加密。"],
   protocol: ["PROTOCOL", "PROTOKOL", "PROTOCOLO", "PROTOCOLO", "ПРОТОКОЛ", "协议"],
   chooseTitle: ["CHOOSE A RUN PROTOCOL", "TUR PROTOKOLÜ SEÇ", "ESCOLHA UM PROTOCOLO", "ELIGE UN PROTOCOLO", "ВЫБЕРИ ПРОТОКОЛ ЗАБЕГА", "选择本轮协议"],
@@ -332,11 +335,21 @@ export const scaleEventMods = (mods: Partial<RunMods> | undefined, power: number
 export const LATE_FIRST_EVENT_ASCENSION = 20;
 export const LATE_FIRST_EVENT_MIN_SEC = 30;
 export const LATE_FIRST_EVENT_MAX_SEC = 60;
+// v1.05 first hour: something happens early in the very first run, and events come more often before ascension 3.
+export const FIRST_RUN_EVENT_MIN_SEC = 40;
+export const FIRST_RUN_EVENT_MAX_SEC = 70;
+export const EARLY_EVENT_GAP_BELOW_ASCENSION = 3;
+export const EARLY_EVENT_GAP_MIN_SEC = 120;
+export const EARLY_EVENT_GAP_MAX_SEC = 210;
+export const getEventDelayRange = (first: boolean, ascensions: number): [min: number, max: number] => {
+  if (first) {
+    if (ascensions === 0) return [FIRST_RUN_EVENT_MIN_SEC, FIRST_RUN_EVENT_MAX_SEC];
+    return ascensions >= LATE_FIRST_EVENT_ASCENSION ? [LATE_FIRST_EVENT_MIN_SEC, LATE_FIRST_EVENT_MAX_SEC] : [FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC];
+  }
+  return ascensions < EARLY_EVENT_GAP_BELOW_ASCENSION ? [EARLY_EVENT_GAP_MIN_SEC, EARLY_EVENT_GAP_MAX_SEC] : [EVENT_GAP_MIN_SEC, EVENT_GAP_MAX_SEC];
+};
 export const rollNextEventDelaySec = (first: boolean, eventRate: number, ascensions = 0): number => {
-  const late = ascensions >= LATE_FIRST_EVENT_ASCENSION;
-  const [min, max] = first
-    ? (late ? [LATE_FIRST_EVENT_MIN_SEC, LATE_FIRST_EVENT_MAX_SEC] : [FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC])
-    : [EVENT_GAP_MIN_SEC, EVENT_GAP_MAX_SEC];
+  const [min, max] = getEventDelayRange(first, ascensions);
   return Math.round((min + Math.random() * (max - min)) / Math.max(0.25, eventRate));
 };
 
@@ -367,6 +380,8 @@ export interface ActiveNetworkEvent {
   goal?: number;
   result?: "success" | "fail" | "declined";
   rewardText?: string;
+  // Encrypted Cache with a loot box inside (a new player's first one).
+  hasLootBox?: boolean;
   // Signal Fork: the option the player picked.
   chosen?: "idle" | "active";
 }

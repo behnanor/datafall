@@ -95,7 +95,7 @@ const PRESTIGE_UPGRADE_TEXTS: Record<string, TextEntry> = {
   },
   p_starting: {
     name: { en: "Head Start", tr: "Önde Başlangıç", "pt-BR": "Largada Inicial", es: "Ventaja Inicial" },
-    description: { en: "Start each run with 12 seconds of your last run's data production per level.", tr: "Her tura, seviye başına önceki turun 12 saniyelik veri üretimiyle başla.", "pt-BR": "Comece cada run com 12 segundos da produção de dados da run anterior por nível.", es: "Empieza cada partida con 12 segundos de la producción de datos de la anterior por nivel." },
+    description: { en: "Start each run with extra Data. The amount grows with the next ascension's cost.", tr: "Her tura fazladan Veriyle başla. Miktar, sıradaki yükselişin maliyetiyle birlikte artar.", "pt-BR": "Comece cada run com Dados extras. A quantidade cresce com o custo da próxima ascensão.", es: "Empieza cada partida con Datos extra. La cantidad crece con el coste de la próxima ascensión." },
   },
   p_crit: {
     name: { en: "Cursed Fate", tr: "Lanetli Kader", "pt-BR": "Destino Amaldiçoado", es: "Destino Maldito" },

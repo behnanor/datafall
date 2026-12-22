@@ -6,7 +6,7 @@
 // Usage:  npx esbuild tools/sim/run-sim.ts --bundle --platform=node --outfile=/tmp/sim.cjs \
 //           --define:import.meta.env='{}' --alias:@=./client/src --log-level=error && node /tmp/sim.cjs [active|idle] [stopAsc]
 import {
-  INITIAL_STATE, PRESTIGE_UPGRADES, getAscensionCost, getPrestigeGainBreakdown,
+  INITIAL_STATE, PRESTIGE_UPGRADES, getAscensionCost, getHeadStartData, getPrestigeGainBreakdown,
   computeProductionRates, getEffectiveValue, type Upgrade,
 } from '../../client/src/lib/useGame';
 
@@ -19,7 +19,6 @@ const CRYPTO_VALUE = 400; // data/s that 1 crypto/s is worth to the greedy buyer
 const prestige = PRESTIGE_UPGRADES.map(p => ({ ...p, count: 0 }));
 let prestigeBank = 0;
 let asc = 0;
-let lastDps = 0;
 let totalT = 0;
 
 const costOf = (u: Upgrade) => {
@@ -31,8 +30,7 @@ const costOf = (u: Upgrade) => {
 function oneRun() {
   const ups: Upgrade[] = (INITIAL_STATE.upgrades as Upgrade[]).map(u => ({ ...u, count: asc > 0 && (u.id === 'unlock_click_upgrades' || u.id === 'unlock_crypto_mining' || u.id === 'zero_day') ? 1 : 0 }));
   const get = (id: string) => ups.find(u => u.id === id)!;
-  const head = prestige.find(p => p.effect.type === 'starting_bonus')!;
-  let data = head.count * head.effect.value * lastDps, credits = 0, crypto = 0;
+  let data = getHeadStartData(prestige, asc), credits = 0, crypto = 0;
   const need = getAscensionCost(asc);
   const clickBoost = prestige.filter(p => p.effect.type === 'click_boost').reduce((m, p) => m * (1 + p.effect.value * p.count), 1);
   let t = 0, lastBuy = 0, longestGap = 0, gapAt = 0;
@@ -78,7 +76,6 @@ function oneRun() {
       recompute();
     }
   }
-  lastDps = rates.data;
   return { t, events, longestGap, gapAt, crypto };
 }
 

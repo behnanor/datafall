@@ -50,7 +50,8 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
   const def = event ? getNetworkEvent(event.id) : null;
   const color = event ? EVENT_COLORS[event.id] ?? "#22d3ee" : "#22d3ee";
   const totalMs = event ? Math.max(1, event.endsAt - event.startedAt) : 1;
-  const leftMs = event ? Math.max(0, event.endsAt - now) : 0;
+  // Capped: on an event's first frame `now` can still be the time the previous event ended.
+  const leftMs = event ? Math.min(totalMs, Math.max(0, event.endsAt - now)) : 0;
   const leftSec = Math.ceil(leftMs / 1000);
   const ui = (key: keyof typeof NETWORK_EVENT_UI) => pick6(language, NETWORK_EVENT_UI[key]);
 
@@ -107,6 +108,8 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
   const descText = event && def
     ? (event.phase === "active" && event.chosen
         ? pick6(language, SIGNAL_FORK_OPTIONS[event.chosen].label)
+        : event.hasLootBox && event.phase === "active"
+          ? ui("cacheLoot")
         : event.phase === "active" && def.activeDesc
           ? pick6(language, def.activeDesc)
           : pick6(language, def.desc))

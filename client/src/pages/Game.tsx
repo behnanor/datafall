@@ -2558,7 +2558,7 @@ export default function GamePage() {
       {/* Offline Progress Modal */}
       <Suspense fallback={null}>
         <OfflineProgressModal 
-          progress={showDemoEnd ? null : offlineProgress} 
+          progress={offlineProgress} 
           onClose={clearOfflineProgress} 
         />
       </Suspense>
@@ -2566,7 +2566,7 @@ export default function GamePage() {
       {/* Ascension Pet Unlock Modal */}
       <Suspense fallback={null}>
         <AscensionPetUnlockDialog
-          open={!!newlyUnlockedAscensionPet && !showDemoEnd}
+          open={!!newlyUnlockedAscensionPet}
           onOpenChange={(open: boolean) => {
             if (!open) claimAscensionPetUnlock();
           }}

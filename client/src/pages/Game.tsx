@@ -12,7 +12,8 @@ import { SaveLoadErrorScreen } from '@/components/game/SaveLoadErrorScreen';
 import { DemoPrompts } from '@/components/game/DemoPrompts';
 import { WhatsNewDialog } from '@/components/game/WhatsNewDialog';
 import { WHATS_NEW_VERSION } from '@/lib/useGame';
-import { IS_DEMO_BUILD, DEMO_ASCENSION_LIMIT } from '@/lib/useGame';
+import { IS_DEMO_BUILD, DEMO_ASCENSION_LIMIT, AUTO_BUY_UNLOCK_ASCENSION, AUTOMATION_UNLOCK_ASCENSION, CHALLENGE_UNLOCK_ASCENSION, getHeadStartData } from '@/lib/useGame';
+import { RUN_PROTOCOL_UNLOCK_ASCENSION } from '@/lib/runVariety';
 import { getBossVariant, shouldSkipBossFight, getEchoPrestigeMultiplier, BOUNTY_PRESTIGE_MULTIPLIER, pick6, type BossVariant } from '@/lib/bossVariants';
 import { getSteamLeaderboardEntries, isSteamAvailable, setSteamLeaderboardScore, type SteamLeaderboardEntry } from '@/lib/steamIntegration';
 import { ResourcePanel } from '@/components/game/ResourcePanel';
@@ -167,7 +168,7 @@ export default function GamePage() {
       buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin, getActiveTheme, getActiveAccessory, getActiveCape, getActiveWing, getActiveHeadStyle, 
       getActivePet, getActiveAscensionPet, getActiveClickEffect, getActiveLootBoxSkin, getActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, 
       clearOfflineProgress, contracts, refreshContracts, updateContractProgress, 
-      networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol,
+      networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, firstCacheLoot, clearFirstCacheLoot,
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, 
@@ -466,10 +467,25 @@ export default function GamePage() {
   skipBossFightRef.current = () => {
     // Demo: no ascension past the limit; show the end screen instead.
     if (IS_DEMO_BUILD && stats.totalAscensions >= DEMO_ASCENSION_LIMIT) { setShowDemoEnd(true); return true; }
-    if (!shouldSkipBossFight(stats.totalAscensions, automation.autoBuy || automation.autoAscend)) return false;
+    if (!shouldSkipBossFight(stats.totalAscensions, stats.totalAscensions >= AUTOMATION_UNLOCK_ASCENSION && (automation.autoBuy || automation.autoAscend))) return false;
     handleAscendVictory(currentBossVariant, false);
     return true;
   };
+
+  // v1.05: the loot box from a new player's first Encrypted Cache opens once the "cracked" banner has been seen.
+  useEffect(() => {
+    if (!firstCacheLoot || isBossEncounterActive) return;
+    const id = setTimeout(() => {
+      clearLootBoxOpeningSequence();
+      setLootBoxReward(firstCacheLoot);
+      setLootBoxOpened(false);
+      setLootBoxOpeningPhase('idle');
+      setIsLootBoxDialogOpen(true);
+      setIsLootBoxMinimized(false);
+      clearFirstCacheLoot();
+    }, 1200);
+    return () => clearTimeout(id);
+  }, [firstCacheLoot, isBossEncounterActive, clearFirstCacheLoot]);
 
   // Celebrate each new system the moment its ascension requirement is reached (not on load).
   const celebratedAscensionRef = React.useRef<number | null>(null);
@@ -479,11 +495,14 @@ export default function GamePage() {
     // Only a real ascension (+1) celebrates; loading a save jumps from 0 to the saved count.
     if (previous === null || stats.totalAscensions - previous !== 1) return;
     const unlocks: Array<[number, string]> = [
+      [RUN_PROTOCOL_UNLOCK_ASCENSION, pick6(language, ['Run Protocols unlocked', 'Tur Protokolleri açıldı', 'Protocolos liberados', 'Protocolos desbloqueados', 'Протоколы открыты', '本轮协议已解锁'])],
+      [AUTO_BUY_UNLOCK_ASCENSION, pick6(language, ['Auto-buy unlocked', 'Otomatik satın alma açıldı', 'Compra automática liberada', 'Compra automática desbloqueada', 'Автопокупка открыта', '自动购买已解锁'])],
       [5, l('Relic Shop unlocked', 'Relik Dükkanı açıldı', 'Loja de Relíquias liberada', 'Tienda de Reliquias desbloqueada')],
+      [CHALLENGE_UNLOCK_ASCENSION, pick6(language, ['First challenge unlocked', 'İlk meydan okuma açıldı', 'Primeiro desafio liberado', 'Primer desafío desbloqueado', 'Первое испытание открыто', '首个挑战已解锁'])],
       [10, l('Black Market unlocked', 'Karaborsa açıldı', 'Mercado Negro liberado', 'Mercado Negro desbloqueado')],
-      [15, l('Automation unlocked', 'Otomasyon açıldı', 'Automação liberada', 'Automatización desbloqueada')],
+      [AUTOMATION_UNLOCK_ASCENSION, pick6(language, ['Full automation unlocked', 'Tam otomasyon açıldı', 'Automação completa liberada', 'Automatización completa desbloqueada', 'Полная автоматизация открыта', '完整自动化已解锁'])],
       [20, l('Paragon Lab unlocked', 'Paragon Lab açıldı', 'Paragon Lab liberado', 'Paragon Lab desbloqueado')],
-      [30, l('Challenges unlocked', 'Meydan okumalar açıldı', 'Desafios liberados', 'Desafíos desbloqueados')],
+      [30, pick6(language, ['Last challenge unlocked', 'Son meydan okuma açıldı', 'Último desafio liberado', 'Último desafío desbloqueado', 'Последнее испытание открыто', '最后一个挑战已解锁'])],
       [35, pick6(language, ['Paragon III unlocked', 'Paragon III açıldı', 'Paragon III liberado', 'Paragon III desbloqueado', 'Paragon III открыт', 'Paragon III 已解锁'])],
       [40, l('Overclock tier unlocked', 'Overclock seviyesi açıldı', 'Nível Overclock liberado', 'Nivel Overclock desbloqueado')],
       [50, l('The Core awaits', 'Çekirdek seni bekliyor', 'O Núcleo te espera', 'El Núcleo te espera')],
@@ -1158,7 +1177,6 @@ export default function GamePage() {
     const unitH = language === 'ru' ? 'ч' : language === 'zh-CN' ? '小时' : 'h';
     const unitM = language === 'ru' ? ' мин' : language === 'zh-CN' ? '分钟' : 'm';
     const unitS = language === 'ru' ? ' с' : language === 'zh-CN' ? '秒' : 's';
-    const unitMin = language === 'ru' ? 'мин' : language === 'zh-CN' ? '分钟' : 'min';
     const totalValue = upgrade.effect.value * level;
     switch (upgrade.effect.type) {
       case 'click_boost':
@@ -1207,8 +1225,8 @@ export default function GamePage() {
       case 'sell_boost':
         return `+${(totalValue * 100).toFixed(0)}% ${t('prestigePanel.dataConversion')}`;
       case 'starting_bonus':
-        // v1.04: 12 s per level, so show tenths of a minute (1 level = 0.2 min).
-        return `+${Number((totalValue / 60).toFixed(1))} ${unitMin} ${t('prestigePanel.startingData')}`;
+        // v1.05: the real amount for the next run (it depends on that run's ascension cost).
+        return `+${formatNumber(getHeadStartData([{ ...upgrade, count: level }], stats.totalAscensions + 1))} ${t('prestigePanel.startingData')}`;
       case 'cost_reduction':
         return `-${(totalValue * 100).toFixed(0)}% ${t('prestigePanel.upgradeCost')}`;
       case 'checkpoint_speed':
@@ -1216,7 +1234,7 @@ export default function GamePage() {
       default:
         return upgrade.description;
     }
-  }, [t, language]);
+  }, [t, language, stats.totalAscensions]);
 
   const prestigeShopSummary = useMemo(() => {
     const totalLevels = prestigeUpgrades.reduce((sum, upgrade) => sum + upgrade.count, 0);

@@ -148,7 +148,7 @@ const GAME_TEXT_ZH_CN_TEXTS: Record<string, string> = {
   "Legacy Production": "传承生产",
   "+10% production per level.": "每级生产 +10%。",
   "Head Start": "领先开局",
-  "Start each run with 12 seconds of your last run's data production per level.": "每级让每轮开局获得上一轮 12 秒的数据产量。",
+  "Start each run with extra Data. The amount grows with the next ascension's cost.": "每轮开局获得额外数据，数量随下次飞升的费用增长。",
   "Cursed Fate": "诅咒命运",
   "+1% crit chance per level.": "每级 +1% 暴击率。",
   "Lethal Precision": "致命精度",
@@ -933,7 +933,7 @@ const V103_TEXTS: Record<string, string> = {
   "A singularity core pushed far past its safety limits.": "被推到远超安全极限的奇点核心。",
   "Overclocked Rig": "超频矿机",
   "Liquid-cooled mining array running far beyond spec.": "远超规格运行的液冷挖矿阵列。",
-  "of last run's production at start": "上一轮产量（开局获得）",
+  "Data at the start of the next run": "数据（下一轮开局获得）",
   "DATAFALL": "DATAFALL",
 };
 const V103_PATTERNS: Array<{ pattern: RegExp; template: string }> = [

@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { Resource, ResourceType, formatNumber, Upgrade, getAscensionCost, type PrestigeGainBreakdown, type AutomationSettings, AUTO_BUY_MODES, AUTOMATION_UNLOCK_ASCENSION, AUTO_ASCEND_MULTIPLE_OPTIONS, type ChallengeId, type ChallengeState, CHALLENGES, RARITY_ECONOMY, CHALLENGE_UNLOCK_ASCENSION, CHALLENGE_SPRINT_LIMIT_SECONDS, FINALE_UNLOCK_ASCENSION, getEndlessDepth } from "@/lib/useGame";
+import { Resource, ResourceType, formatNumber, Upgrade, getAscensionCost, type PrestigeGainBreakdown, type AutomationSettings, AUTO_BUY_MODES, AUTO_BUY_UNLOCK_ASCENSION, AUTOMATION_UNLOCK_ASCENSION, AUTO_ASCEND_MULTIPLE_OPTIONS, type ChallengeId, type ChallengeState, CHALLENGES, RARITY_ECONOMY, CHALLENGE_UNLOCK_ASCENSION, CHALLENGE_SPRINT_LIMIT_SECONDS, FINALE_UNLOCK_ASCENSION, getEndlessDepth } from "@/lib/useGame";
 import { getBoostLines } from "@/lib/gameLocale";
 
 // v1.04: cheapest Nodes cosmetic; above this the Ascend window reminds players to spend their Nodes first.
@@ -232,6 +232,7 @@ export const ResourcePanel = memo(function ResourcePanel({
     onStartBossEncounter();
   };
   
+  const fullAutomation = ascensionLevel >= AUTOMATION_UNLOCK_ASCENSION;
   return (
     <div className="w-80 bg-card/50 border-r border-border p-4 flex flex-col gap-4 backdrop-blur-md h-full z-10 shadow-xl overflow-y-auto"
       style={{ display: 'flex', flexDirection: 'column' }}
@@ -462,15 +463,15 @@ export const ResourcePanel = memo(function ResourcePanel({
       {automation && onSetAutomation && (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/10 p-3 space-y-2" data-testid="automation-panel">
           <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">{localizeInlineText(language, 'Automation', 'Otomasyon', 'Automação', 'Automatización', 'Автоматизация')}</p>
-          {ascensionLevel < AUTOMATION_UNLOCK_ASCENSION ? (
-            <p className="text-[10px] font-mono text-slate-400">{localizeInlineText(language, `Unlocks at ascension ${AUTOMATION_UNLOCK_ASCENSION}`, `Yükseliş ${AUTOMATION_UNLOCK_ASCENSION} ile açılır`, `Desbloqueia na ascensão ${AUTOMATION_UNLOCK_ASCENSION}`, `Se desbloquea en la ascensión ${AUTOMATION_UNLOCK_ASCENSION}`, `Открывается на вознесении ${AUTOMATION_UNLOCK_ASCENSION}`)}</p>
+          {ascensionLevel < AUTO_BUY_UNLOCK_ASCENSION ? (
+            <p className="text-[10px] font-mono text-slate-400">{localizeInlineText(language, `Unlocks at ascension ${AUTO_BUY_UNLOCK_ASCENSION}`, `Yükseliş ${AUTO_BUY_UNLOCK_ASCENSION} ile açılır`, `Desbloqueia na ascensão ${AUTO_BUY_UNLOCK_ASCENSION}`, `Se desbloquea en la ascensión ${AUTO_BUY_UNLOCK_ASCENSION}`, `Открывается на вознесении ${AUTO_BUY_UNLOCK_ASCENSION}`)}</p>
           ) : (
             <>
               <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
                 <span>{localizeInlineText(language, 'Auto-buy miners & rigs', 'Madenci ve rigleri otomatik al', 'Comprar mineradores e rigs', 'Comprar mineros y rigs', 'Автопокупка майнеров и ригов')}</span>
                 <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={automation.autoBuy} onChange={(e) => onSetAutomation({ ...automation, autoBuy: e.target.checked })} data-testid="toggle-auto-buy" />
               </label>
-              {automation.autoBuy && (
+              {fullAutomation && automation.autoBuy && (
                 <div className="flex gap-1" data-testid="auto-buy-modes">
                   {AUTO_BUY_MODES.map(mode => (
                     <button key={mode} type="button" onClick={() => onSetAutomation({ ...automation, autoBuyMode: mode })}
@@ -484,18 +485,24 @@ export const ResourcePanel = memo(function ResourcePanel({
                   ))}
                 </div>
               )}
-              <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
-                <span>{localizeInlineText(language, 'Auto-ascend', 'Otomatik yüksel', 'Ascender automaticamente', 'Ascender automáticamente', 'Автовознесение')}</span>
-                <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={automation.autoAscend} onChange={(e) => onSetAutomation({ ...automation, autoAscend: e.target.checked })} data-testid="toggle-auto-ascend" />
-              </label>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-slate-400">{localizeInlineText(language, 'at crypto x required', 'gereken kriptonun katı', 'com cripto x necessária', 'con cripto x necesaria', 'при крипте x от нужной')}</span>
-                <div className="flex gap-1">
-                  {AUTO_ASCEND_MULTIPLE_OPTIONS.map(multiple => (
-                    <button key={multiple} type="button" onClick={() => onSetAutomation({ ...automation, autoAscendMultiple: multiple })} className={`rounded px-1.5 py-0.5 text-[10px] font-mono border ${automation.autoAscendMultiple === multiple ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100' : 'border-slate-600 text-slate-400 hover:text-slate-200'}`} data-testid={`auto-ascend-x${multiple}`}>x{multiple}</button>
-                  ))}
-                </div>
-              </div>
+              {fullAutomation ? (
+                <>
+                  <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
+                    <span>{localizeInlineText(language, 'Auto-ascend', 'Otomatik yüksel', 'Ascender automaticamente', 'Ascender automáticamente', 'Автовознесение')}</span>
+                    <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={automation.autoAscend} onChange={(e) => onSetAutomation({ ...automation, autoAscend: e.target.checked })} data-testid="toggle-auto-ascend" />
+                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-400">{localizeInlineText(language, 'at crypto x required', 'gereken kriptonun katı', 'com cripto x necessária', 'con cripto x necesaria', 'при крипте x от нужной')}</span>
+                    <div className="flex gap-1">
+                      {AUTO_ASCEND_MULTIPLE_OPTIONS.map(multiple => (
+                        <button key={multiple} type="button" onClick={() => onSetAutomation({ ...automation, autoAscendMultiple: multiple })} className={`rounded px-1.5 py-0.5 text-[10px] font-mono border ${automation.autoAscendMultiple === multiple ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100' : 'border-slate-600 text-slate-400 hover:text-slate-200'}`} data-testid={`auto-ascend-x${multiple}`}>x{multiple}</button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="text-[10px] font-mono text-slate-400" data-testid="full-automation-locked">{pick6(language, [`Auto-ascend and buy modes unlock at ascension ${AUTOMATION_UNLOCK_ASCENSION}`, `Otomatik yükselme ve alım modları yükseliş ${AUTOMATION_UNLOCK_ASCENSION} ile açılır`, `Ascensão automática e modos de compra na ascensão ${AUTOMATION_UNLOCK_ASCENSION}`, `Ascensión automática y modos de compra en la ascensión ${AUTOMATION_UNLOCK_ASCENSION}`, `Автовознесение и режимы покупки откроются на вознесении ${AUTOMATION_UNLOCK_ASCENSION}`, `第 ${AUTOMATION_UNLOCK_ASCENSION} 次飞升解锁自动飞升和购买模式`])}</p>
+              )}
             </>
           )}
         </div>
@@ -513,6 +520,14 @@ export const ResourcePanel = memo(function ResourcePanel({
                 const text = CHALLENGE_TEXT[challenge.id];
                 const done = challenges.completed.includes(challenge.id);
                 const active = challenges.active === challenge.id;
+                if (ascensionLevel < challenge.unlockAscension && !active && !done) {
+                  return (
+                    <div key={challenge.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/20 px-2 py-1 text-[10px] text-slate-500" data-testid={`challenge-locked-${challenge.id}`}>
+                      <span>{localizeInlineText(language, ...text.name)}</span>
+                      <span className="font-mono">{pick6(language, [`Ascension ${challenge.unlockAscension}`, `Yükseliş ${challenge.unlockAscension}`, `Ascensão ${challenge.unlockAscension}`, `Ascensión ${challenge.unlockAscension}`, `Вознесение ${challenge.unlockAscension}`, `第 ${challenge.unlockAscension} 次飞升`])}</span>
+                    </div>
+                  );
+                }
                 return (
                   <div key={challenge.id} className={`rounded border px-2 py-1.5 ${active ? 'border-orange-400/70 bg-orange-500/10' : done ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-slate-700 bg-slate-900/40'}`}>
                     <div className="flex items-center justify-between gap-2">

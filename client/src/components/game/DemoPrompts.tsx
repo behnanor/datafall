@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, X } from "lucide-react";
 import type { Language } from "@/lib/i18n";
 import { pick6 } from "@/lib/bossVariants";
+import { DEMO_ASCENSION_LIMIT } from "@/lib/useGame";
 import { FULL_GAME_APP_ID } from "./DemoEndScreen";
 
 // v1.03 demo: an always-visible "Get the full game" button, and one gentle reminder when Crypto Mining unlocks.
@@ -46,7 +47,7 @@ export function DemoPrompts({ language, cryptoMiningUnlocked }: { language: Lang
               {pick6(language, ["Crypto Mining online!", "Kripto Madenciliği açıldı!", "Mineração de Cripto ativa!", "¡Minería de Cripto activa!", "Майнинг крипты запущен!", "加密挖矿已上线！"])}
             </p>
             <p className="mt-1 text-xs text-slate-300">
-              {pick6(language, ["The demo ends at your first ascension. The full game has 50 ascensions, a final boss, Endless mode, and your demo progress carries over.", "Demo ilk yükselişinde biter. Tam oyunda 50 yükseliş, final bossu ve Sonsuz mod var; demo ilerlemen de taşınır.", "A demo termina na sua primeira ascensão. O jogo completo tem 50 ascensões, um chefe final e o modo Infinito, e seu progresso é mantido.", "La demo termina en tu primera ascensión. El juego completo tiene 50 ascensiones, un jefe final y el modo Infinito, y tu progreso se conserva.", "Демо заканчивается на первом вознесении. В полной версии 50 вознесений, финальный босс и бесконечный режим, а прогресс сохраняется.", "试玩在第一次飞升时结束。完整版拥有 50 次飞升、最终首领和无尽模式，且试玩进度可继承。"])}
+              {pick6(language, [`The demo runs until ascension ${DEMO_ASCENSION_LIMIT}. The full game has 50 ascensions, a final boss, Endless mode, and your demo progress carries over.`, `Demo yükseliş ${DEMO_ASCENSION_LIMIT}'e kadar sürer. Tam oyunda 50 yükseliş, final bossu ve Sonsuz mod var; demo ilerlemen de taşınır.`, `A demo vai até a ascensão ${DEMO_ASCENSION_LIMIT}. O jogo completo tem 50 ascensões, um chefe final e o modo Infinito, e seu progresso é mantido.`, `La demo llega hasta la ascensión ${DEMO_ASCENSION_LIMIT}. El juego completo tiene 50 ascensiones, un jefe final y el modo Infinito, y tu progreso se conserva.`, `Демо длится до вознесения ${DEMO_ASCENSION_LIMIT}. В полной версии 50 вознесений, финальный босс и бесконечный режим, а прогресс сохраняется.`, `试玩可进行到第 ${DEMO_ASCENSION_LIMIT} 次飞升。完整版拥有 50 次飞升、最终首领和无尽模式，且试玩进度可继承。`])}
             </p>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={() => { openStore(); dismiss(); }} className="rounded bg-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-fuchsia-500">

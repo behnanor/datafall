@@ -8,13 +8,13 @@
 // Env toggles (all on by default, set to 0 to switch off): PROTO EVENTS CONTRACTS PARAGON BOSSES
 //   VERBOSE=1 prints every ascension, BOSSTABLE=1 prints the boss table (required clicks/s per fight).
 import {
-  INITIAL_STATE, PRESTIGE_UPGRADES, PARAGON_UPGRADES, getAscensionCost, getPrestigeGainBreakdown,
+  INITIAL_STATE, PRESTIGE_UPGRADES, PARAGON_UPGRADES, getAscensionCost, getHeadStartData, getPrestigeGainBreakdown,
   computeProductionRates, computeParagonBonuses, getEffectiveValue, type Upgrade,
 } from '../../client/src/lib/useGame';
 import {
   RUN_PROTOCOLS, rollProtocolOffer, combineRunMods, NETWORK_EVENTS, scaleEventMods, SIGNAL_FORK_OPTIONS,
   ENCRYPTED_CACHE_CLICKS, ENCRYPTED_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS,
-  ROGUE_BROKER_COST_SHARE, LATE_FIRST_EVENT_ASCENSION, LATE_FIRST_EVENT_MIN_SEC, LATE_FIRST_EVENT_MAX_SEC, FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC, EVENT_GAP_MIN_SEC, EVENT_GAP_MAX_SEC,
+  ROGUE_BROKER_COST_SHARE, getEventDelayRange,
   type RunMods, type RunProtocolId, type NetworkEventId,
 } from '../../client/src/lib/runVariety';
 import { ABYSS_BOONS, getAbyssBoonOffer, computeAbyssBoonTotals, ABYSS_BOON_EVERY_DEPTHS, type AbyssBoonId } from '../../client/src/lib/abyssBoons';
@@ -67,7 +67,7 @@ const rng = (seed: number) => { let s = (seed * 2654435761 + 1) >>> 0; return ()
 const prestige = PRESTIGE_UPGRADES.map(p => ({ ...p, count: 0 }));
 const paragon: Record<string, number> = {};
 const boons: AbyssBoonId[] = [];
-let prestigeBank = 0, asc = 0, lastDps = 0, totalT = 0, prevProtocol: RunProtocolId | null = null;
+let prestigeBank = 0, asc = 0, totalT = 0, prevProtocol: RunProtocolId | null = null;
 let finaleDone = false, finaleFails = 0, signalCleared = false;
 const stats = { contractCrypto: 0, contractPrestige: 0, eventCount: 0, bossWins: 0, bossLosses: 0, prestigeLostToDefeat: 0, protocolPicks: {} as Record<string, number> };
 
@@ -82,14 +82,14 @@ const boonTotals = () => computeAbyssBoonTotals(boons);
 interface RunResult { cv?: number; t: number; crypto: number; longestGap: number; gapAt: number; events: number; contractCrypto: number; contractPrestige: number }
 
 const rollFirst = (r: () => number, rate: number) => {
-  const [lo, hi] = asc >= LATE_FIRST_EVENT_ASCENSION ? [LATE_FIRST_EVENT_MIN_SEC, LATE_FIRST_EVENT_MAX_SEC] : [FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC];
+  const [lo, hi] = getEventDelayRange(true, asc);
   return Math.round((lo + r() * (hi - lo)) / Math.max(0.25, rate));
 };
 function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BASE_CRYPTO_VALUE): RunResult {
   const ups: Upgrade[] = (INITIAL_STATE.upgrades as Upgrade[]).map(u => ({ ...u, count: asc > 0 && (u.id === 'unlock_click_upgrades' || u.id === 'unlock_crypto_mining' || u.id === 'zero_day') ? 1 : 0 }));
   const get = (id: string) => ups.find(u => u.id === id)!;
-  const head = prestige.find(p => p.effect.type === 'starting_bonus')!;
-  let data = head.count * head.effect.value * lastDps * Number(process.env.HEADMULT ?? 1), credits = 0, crypto = 0;
+  const startData = getHeadStartData(prestige, asc) * Number(process.env.HEADMULT ?? 1);
+  let data = startData, credits = 0, crypto = 0;
   const need = getAscensionCost(asc);
   const pb = pBonuses(), bt = boonTotals();
   const boosts = { ...NO_BOOSTS, productionBoost: bt.productionBoost, cryptoBoost: bt.cryptoBoost, clickBoost: bt.clickBoost };
@@ -155,7 +155,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
     if (OPT.events && asc + t > 0) {
       if (evMods && t >= evEnds) { evMods = null; recompute(); }
       if (!evMods && --nextEventIn <= 0) {
-        nextEventIn = Math.round((EVENT_GAP_MIN_SEC + r() * (EVENT_GAP_MAX_SEC - EVENT_GAP_MIN_SEC)) / Math.max(0.25, baseMods.eventRate));
+        const [gapLo, gapHi] = getEventDelayRange(false, asc);
+        nextEventIn = Math.round((gapLo + r() * (gapHi - gapLo)) / Math.max(0.25, baseMods.eventRate));
         const cryptoOn = get('unlock_crypto_mining').count > 0 && rates.crypto > 0;
         const pool = NETWORK_EVENTS.filter(e => e.id !== lastEv && (!e.needsCrypto || cryptoOn) && (!e.needsCredits || credits >= 100));
         let x = r() * pool.reduce((s, e) => s + e.weight, 0);
@@ -206,8 +207,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
     }
   }
   evMods = null; recompute();
-  if (process.env.DEBUGRUN) console.log(`   [asc ${asc}] start data ${(head.count * head.effect.value * lastDps).toExponential(2)} need ${need.toExponential(2)} end data/s ${rates.data.toExponential(2)} crypto/s ${rates.crypto.toExponential(2)} t=${t}s machines ${ups.filter(u => u.count > 0).map(u => u.id + ":" + u.count).join(" ")}`);
-  lastDps = rates.data;
+  if (process.env.DEBUGRUN) console.log(`   [asc ${asc}] start data ${startData.toExponential(2)} need ${need.toExponential(2)} end data/s ${rates.data.toExponential(2)} crypto/s ${rates.crypto.toExponential(2)} t=${t}s machines ${ups.filter(u => u.count > 0).map(u => u.id + ":" + u.count).join(" ")}`);
   return { t, crypto, longestGap, gapAt, events: nEvents, contractCrypto: cCrypto, contractPrestige: cPrestige };
 }
 
@@ -323,14 +323,11 @@ while (asc < stopAsc) {
   let cands: Array<RunProtocolId | null> = [null];
   if (process.env.FIXED && asc >= 1) cands = [process.env.FIXED === 'standard' ? null : process.env.FIXED as RunProtocolId];
   else if (OPT.proto && asc >= 1) cands = [null, ...rollProtocolOffer(asc, prevProtocol)];
-  const snapshot = lastDps;
   let bestT = Infinity, bestCv = BASE_CRYPTO_VALUE;
   if (cands.length > 1 || CV_LIST.length > 1) for (const cand of cands) for (const cv of CV_LIST) {
-    lastDps = snapshot;
     const res = oneRun(cand, seed, cv);
     if (res.t < bestT) { bestT = res.t; protocol = cand; bestCv = cv; }
   } else protocol = cands[0];
-  lastDps = snapshot;
   if (asc >= 1 && OPT.proto) { stats.protocolPicks[protocol ?? 'standard'] = (stats.protocolPicks[protocol ?? 'standard'] ?? 0) + 1; prevProtocol = protocol; }
   const r = oneRun(protocol, seed, bestCv);
   totalT += r.t;

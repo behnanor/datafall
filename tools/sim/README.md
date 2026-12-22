@@ -34,3 +34,6 @@ Autopilot only counts with `CPS=0`, and the greedy buyer never saves data, so Da
 Toggles (set to 0 to switch off): PROTO EVENTS CONTRACTS PARAGON BOSSES. What-if knobs: NOHEAD=1 (no Head Start),
 HEADMULT, FIXED=<protocol id|standard>, CPS, ABYSSMULT, ABYSSPCT, BOONPCT, VERBOSE=1, DEBUGRUN=1.
 Same caveat as the base sim: optimistic, no time spent in menus, boss intros or loot boxes. Compare runs, don't forecast.
+
+Head Start uses the game's `getHeadStartData` (v1.05: tied to the run's ascension cost). To check run lengths for a
+zigzag, compare neighbouring runs: `VERBOSE=1 POLICY=skilled sh tools/sim/full-sim.sh active 50`.

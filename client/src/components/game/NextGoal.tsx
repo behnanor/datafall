@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Target } from "lucide-react";
-import { formatNumber, getAscensionCost, AUTOMATION_UNLOCK_ASCENSION, CHALLENGE_UNLOCK_ASCENSION, FINALE_UNLOCK_ASCENSION, CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION, BLACK_MARKET_UNLOCK_ASCENSION, PARAGON_LAB_UNLOCK_ASCENSION, type Resource, type ResourceType, type Upgrade } from "@/lib/useGame";
+import { formatNumber, getAscensionCost, AUTO_BUY_UNLOCK_ASCENSION, AUTOMATION_UNLOCK_ASCENSION, CHALLENGE_UNLOCK_ASCENSION, FINALE_UNLOCK_ASCENSION, CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION, BLACK_MARKET_UNLOCK_ASCENSION, PARAGON_LAB_UNLOCK_ASCENSION, type Resource, type ResourceType, type Upgrade } from "@/lib/useGame";
+import { RUN_PROTOCOL_UNLOCK_ASCENSION } from "@/lib/runVariety";
 import type { Language } from "@/lib/i18n";
 import { getBossVariant, BOSS_MODIFIERS } from "@/lib/bossVariants";
 import { getResourceLabel } from "@/lib/gameText";
@@ -15,12 +16,15 @@ export type AscensionMilestone = { at: number; label: L6 };
 
 export const ASCENSION_MILESTONES: AscensionMilestone[] = [
   { at: SKILL_TREE_UNLOCK_ASCENSION, label: SKILL_TREE_UI.title },
+  { at: RUN_PROTOCOL_UNLOCK_ASCENSION, label: ["Run Protocols", "Tur Protokolleri", "Protocolos de Rodada", "Protocolos de Partida", "Протоколы забега", "本轮协议"] },
+  { at: AUTO_BUY_UNLOCK_ASCENSION, label: ["Auto-buy", "Otomatik satın alma", "Compra automática", "Compra automática", "Автопокупка", "自动购买"] },
   { at: CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION, label: ["Relic Shop", "Relik Dükkanı", "Loja de Relíquias", "Tienda de Reliquias", "Лавка реликвий", "遗物商店"] },
+  { at: CHALLENGE_UNLOCK_ASCENSION, label: ["First challenge", "İlk meydan okuma", "Primeiro desafio", "Primer desafío", "Первое испытание", "首个挑战"] },
   { at: BLACK_MARKET_UNLOCK_ASCENSION, label: ["Black Market", "Kara Borsa", "Mercado Negro", "Mercado Negro", "Чёрный рынок", "黑市"] },
-  { at: AUTOMATION_UNLOCK_ASCENSION, label: ["Automation", "Otomasyon", "Automação", "Automatización", "Автоматизация", "自动化"] },
+  { at: AUTOMATION_UNLOCK_ASCENSION, label: ["Full automation", "Tam otomasyon", "Automação completa", "Automatización completa", "Полная автоматизация", "完整自动化"] },
   { at: PARAGON_LAB_UNLOCK_ASCENSION, label: ["Paragon Lab", "Paragon Laboratuvarı", "Laboratório Paragon", "Laboratorio Paragon", "Лаборатория Paragon", "Paragon 实验室"] },
   { at: 25, label: ["Paragon II modules", "Paragon II modülleri", "Módulos Paragon II", "Módulos Paragon II", "Модули Paragon II", "Paragon II 模块"] },
-  { at: CHALLENGE_UNLOCK_ASCENSION, label: ["Challenges", "Meydan Okumalar", "Desafios", "Desafíos", "Испытания", "挑战"] },
+  { at: 30, label: ["Last challenge", "Son meydan okuma", "Último desafio", "Último desafío", "Последнее испытание", "最后一个挑战"] },
   { at: 35, label: ["Paragon III: boss damage", "Paragon III: boss hasarı", "Paragon III: dano em chefes", "Paragon III: daño a jefes", "Paragon III: урон по боссам", "Paragon III：首领伤害"] },
   { at: 40, label: ["Overclock upgrades", "Hız aşırtma yükseltmeleri", "Melhorias de Overclock", "Mejoras de Overclock", "Разгонные улучшения", "超频升级"] },
   { at: 45, label: ["Core Signal boss", "Çekirdek Sinyali bossu", "Chefe Sinal do Núcleo", "Jefe Señal del Núcleo", "Босс: Сигнал Ядра", "核心信号首领"] },

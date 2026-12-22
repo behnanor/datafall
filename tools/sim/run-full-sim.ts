@@ -24,6 +24,11 @@ import {
   type BossVariant,
 } from '../../client/src/lib/bossVariants';
 
+import {
+  SKILLS, getSkillStatus, getSkillRunMods, getDataInterest, getReplicationTarget, getCascadeTarget, CHAIN_REACTION_SECONDS,
+  LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, FINAL_SPRINT_THRESHOLD, type SkillId, type SkillPath,
+} from '../../client/src/lib/skillTree';
+
 // What-if knobs for tuning: ABYSSMULT (Abyss Core cost growth), ABYSSPCT (its % per level), BOONPCT (Surge/Deep Ledger %).
 if (process.env.ABYSSMULT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.costMultiplier = Number(process.env.ABYSSMULT);
 if (process.env.ABYSSPCT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.effect.value = Number(process.env.ABYSSPCT);
@@ -34,7 +39,17 @@ const stopAsc = Number(process.argv[3] || 50);
 // PREMERGE=1 approximates v1.04 before PRs #8-#12: no protocols/events/contract share, no Paragon III/Abyss Core/boons.
 if (process.env.PREMERGE) { process.env.PROTO = '0'; process.env.EVENTS = '0'; process.env.CONTRACTS = '0'; }
 const OPT = { proto: env('PROTO'), events: env('EVENTS'), contracts: env('CONTRACTS'), paragon: env('PARAGON'), bosses: env('BOSSES') };
-const CLICKS_PER_S = Number(process.env.CPS) || (mode === 'active' ? 5 : mode === 'casual' ? 2 : 0.5);
+// SKILLS=clicker|automation|miner: v1.05 Skill Tree build (that path first, then SKILLS2 or the next path). Default: no skills.
+const BUILD = (process.env.SKILLS ?? '') as SkillPath | '';
+const PATH_ORDER: SkillPath[] = BUILD
+  ? Array.from(new Set([BUILD, ...(process.env.SKILLS2 ? [process.env.SKILLS2 as SkillPath] : []), 'miner' as const, 'automation' as const, 'clicker' as const]))
+  : [];
+const learnedAt = (ascensions: number): SkillId[] => {
+  const state = { learned: [] as SkillId[], resetAt: null };
+  for (const path of PATH_ORDER) for (const s of SKILLS) if (s.path === path && getSkillStatus(state, ascensions, s.id) === 'available') state.learned.push(s.id);
+  return state.learned;
+};
+const CLICKS_PER_S = process.env.CPS ? Number(process.env.CPS) : (mode === 'active' ? 5 : mode === 'casual' ? 2 : 0.5);
 // Clicks per second a player of this kind manages in a boss fight (short burst), and how many weak spots they hit.
 const FIGHT_CPS = mode === 'active' ? 8 : mode === 'casual' ? 6 : 4;
 const WEAK_HIT = mode === 'active' ? 0.7 : mode === 'casual' ? 0.5 : 0.3;
@@ -92,14 +107,38 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   let contractSetsLeft = OPT.contracts ? CONTRACT_SETS : 0, nextContractAt = 30, cCrypto = 0, cPrestige = 0;
   let mods = baseMods;
   let rates = { data: 0, credits: 0, crypto: 0 };
+  const skills = learnedAt(asc);
+  let sprint = false, warpClicks = 0;
+  const critChance = Math.min(1, 0.05 + prestige.find(p => p.id === 'p_crit')!.count * 0.01 + pb.critChanceBonus);
   const recompute = () => {
-    mods = combineRunMods(proto, evMods);
+    // Autopilot needs hands off the core, so the sim only counts it for players who (almost) never click.
+    mods = combineRunMods(proto, evMods, getSkillRunMods(skills, { upgrades: ups, autopilot: CLICKS_PER_S < 0.05, sprint }));
     rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto });
   };
   recompute();
   const clickValue = () => (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost * mods.click;
   while (crypto < need && t < 200 * 3600) {
     data += rates.data + CLICKS_PER_S * clickValue(); credits += rates.credits; crypto += rates.crypto; t++;
+    if (skills.length) {
+      data += getDataInterest(skills, data, rates.data);
+      if (skills.includes('live_wire')) data += CLICKS_PER_S * LIVE_WIRE_SECONDS * rates.data;
+      if (skills.includes('chain_reaction')) {
+        // Expected value: a random owned machine, so each resource gets its rate / number of owned machines.
+        const owned = ups.filter(u => u.effect.type === 'production' && u.count > 0).length;
+        const perMachine = owned ? Math.min(1, CLICKS_PER_S * critChance) * CHAIN_REACTION_SECONDS / owned : 0;
+        data += rates.data * perMachine; crypto += rates.crypto * perMachine;
+      }
+      if (skills.includes('time_breaker') && (warpClicks += CLICKS_PER_S) >= TIME_BREAKER_CLICKS + CLICKS_PER_S * 7) {
+        warpClicks = 0;
+        const sec = TIME_BREAKER_MAX_SECONDS * 0.9;
+        data += rates.data * sec; credits += rates.credits * sec; crypto += rates.crypto * sec;
+      }
+      if (skills.includes('self_replication') && t % (SELF_REPLICATION_MS / 1000) === 0) {
+        const target = getReplicationTarget(ups);
+        if (target) { target.count++; recompute(); }
+      }
+      if (!sprint && skills.includes('final_sprint') && crypto >= need * FINAL_SPRINT_THRESHOLD) { sprint = true; recompute(); }
+    }
     // ---- contracts ----
     if (contractSetsLeft > 0 && t >= nextContractAt) {
       contractSetsLeft--; nextContractAt = t + 60;
@@ -160,6 +199,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
       if (credits < cr) { data -= (cr - credits) * dataPerNode; credits = cr; }
       credits -= cr; data -= best.c.data || 0;
       best.u.count++;
+      if (skills.includes('cascade_build')) { const below = getCascadeTarget(ups, best.u.id); if (below) below.count++; }
       const gap = t - lastBuy; if (gap > longestGap) { longestGap = gap; gapAt = lastBuy; }
       lastBuy = t;
       recompute();

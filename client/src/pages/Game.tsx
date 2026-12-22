@@ -23,6 +23,8 @@ import { useStableCallback } from '@/lib/useStableCallback';
 import { FloatingPickup } from '@/components/game/FloatingPickup';
 import { TutorialPanel } from '@/components/game/TutorialPanel';
 import { NetworkEventBanner, RunProtocolPicker, RunProtocolChip } from '@/components/game/RunVarietyHud';
+import { SkillHud, SkillProcLayer, SkillTreeDialog } from '@/components/game/SkillTree';
+import { hasLearnableSkill } from '@/lib/skillTree';
 import { CSSCharacter } from '@/components/game/CyberpunkRoom';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
 import { toast } from '@/hooks/use-toast';
@@ -115,6 +117,7 @@ export default function GamePage() {
   const [isCryptoRelicShopOpen, setIsCryptoRelicShopOpen] = useState(false);
   const [isBlackMarketOpen, setIsBlackMarketOpen] = useState(false);
   const [isParagonLabOpen, setIsParagonLabOpen] = useState(false);
+  const [isSkillTreeOpen, setIsSkillTreeOpen] = useState(false);
   const [leaderboardEntries, setLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
@@ -168,6 +171,7 @@ export default function GamePage() {
       getActivePet, getActiveAscensionPet, getActiveClickEffect, getActiveLootBoxSkin, getActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, 
       clearOfflineProgress, contracts, refreshContracts, updateContractProgress, 
       networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol,
+      skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive,
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, 
@@ -378,6 +382,12 @@ export default function GamePage() {
     playSound('buy_black');
     startTransition(() => setIsParagonLabOpen(true));
   }, [playSound]);
+
+  const handleOpenSkillTree = useCallback(() => {
+    playSound('prestige_realm');
+    startTransition(() => setIsSkillTreeOpen(true));
+  }, [playSound]);
+  const canLearnSkill = hasLearnableSkill(skillTree, stats.totalAscensions);
 
   const handleClearAchievementToast = useCallback(() => {
     setAchievementUnlocked(false);
@@ -1913,7 +1923,8 @@ export default function GamePage() {
   // Esc toggles the settings modal (open/close).
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.repeat) return;
+      // defaultPrevented: a window just closed itself with this Esc, so don't open Settings on top.
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
 
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -1922,7 +1933,7 @@ export default function GamePage() {
       }
 
       // If another modal is open, let that modal handle Esc instead.
-      if (!isSettingsOpen && (isPrestigeOpen || isAchievementsOpen || isStatsOpen || isCosmeticsOpen || isCryptoRelicShopOpen || isBlackMarketOpen || isParagonLabOpen || isBossEncounterActive)) {
+      if (!isSettingsOpen && (isPrestigeOpen || isAchievementsOpen || isStatsOpen || isCosmeticsOpen || isCryptoRelicShopOpen || isBlackMarketOpen || isParagonLabOpen || isSkillTreeOpen || isBossEncounterActive)) {
         return;
       }
 
@@ -1932,7 +1943,7 @@ export default function GamePage() {
 
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isSettingsOpen, isPrestigeOpen, isAchievementsOpen, isStatsOpen, isCosmeticsOpen, isCryptoRelicShopOpen, isBlackMarketOpen, isParagonLabOpen, isBossEncounterActive]);
+  }, [isSettingsOpen, isPrestigeOpen, isAchievementsOpen, isStatsOpen, isCosmeticsOpen, isCryptoRelicShopOpen, isBlackMarketOpen, isParagonLabOpen, isSkillTreeOpen, isBossEncounterActive]);
 
   return (
     <div className={`h-screen w-screen bg-background flex overflow-hidden text-foreground selection:bg-primary/30 relative cyberpunk-cursor cyberpunk-cursor--glow-${cursorGlowTier}`}>
@@ -1982,6 +1993,16 @@ export default function GamePage() {
           />
         </Suspense>
       )}
+
+      <SkillTreeDialog
+        open={isSkillTreeOpen}
+        onOpenChange={setIsSkillTreeOpen}
+        state={skillTree}
+        ascensions={stats.totalAscensions}
+        language={language}
+        onLearn={learnSkill}
+        onReset={resetSkills}
+      />
 
       {/* Crypto Relic Shop Modal */}
       {isCryptoRelicShopOpen && (
@@ -2288,6 +2309,8 @@ export default function GamePage() {
             cryptoRelicUnlockRequirement={CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION}
             onOpenBlackMarket={handleOpenBlackMarket}
             blackMarketUnlockRequirement={BLACK_MARKET_UNLOCK_ASCENSION}
+            onOpenSkillTree={handleOpenSkillTree}
+            canLearnSkill={canLearnSkill}
             onOpenParagonLab={handleOpenParagonLab}
             paragonLabUnlocked={isParagonLabUnlocked}
             paragonLabUnlockRequirement={PARAGON_LAB_UNLOCK_ASCENSION}
@@ -2484,6 +2507,18 @@ export default function GamePage() {
       {!isBossEncounterActive && !showDemoEnd && (
         <RunProtocolChip state={runProtocol} language={language} onOpenPicker={() => setProtocolPickerDismissed(false)} shiftX={playAreaShiftX} />
       )}
+      {!isBossEncounterActive && !showDemoEnd && (
+        <SkillHud
+          state={skillTree}
+          canLearn={canLearnSkill}
+          language={language}
+          autopilotActive={autopilotActive}
+          finalSprintActive={finalSprintActive}
+          onOpen={handleOpenSkillTree}
+          shiftX={playAreaShiftX}
+        />
+      )}
+      <SkillProcLayer hidden={isBossEncounterActive} />
       <RunProtocolPicker
         open={runProtocol.pending && !protocolPickerDismissed && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && whatsNew.seenVersion === WHATS_NEW_VERSION}
         offer={runProtocol.offer}

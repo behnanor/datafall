@@ -1,6 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
+import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
 import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -4417,11 +4418,13 @@ export interface SaveData {
   whatsNew?: WhatsNewState;
   // v1.04 run variety (optional, older saves load without it).
   runProtocol?: RunProtocolState;
+  // v1.05 skill tree (optional, older saves load without it).
+  skillTree?: SkillTreeState;
 }
 
 // v1.03: returning players (saves from before v1.03) see a one-time "What's new" screen and get one loot box.
-// v1.04: bumped so v1.03 players see the v1.04 notes once (text in lib/whatsNew.ts).
-export const WHATS_NEW_VERSION = '1.04';
+// Bumped each release so returning players see the new notes once (text in lib/whatsNew.ts).
+export const WHATS_NEW_VERSION = '1.05';
 export interface WhatsNewState {
   seenVersion: string;
   giftClaimed: boolean;
@@ -5113,11 +5116,23 @@ export const useGame = () => {
   const [networkEvent, setNetworkEvent] = useState<ActiveNetworkEvent | null>(null);
   const networkEventRef = useRef<ActiveNetworkEvent | null>(null);
   networkEventRef.current = networkEvent;
-  // Multipliers from the run's protocol and the running event, applied to production, clicks and selling.
+  // v1.05 skill tree: learned skills (saved), plus the two live conditions some skills wait for.
+  const [skillTree, setSkillTree] = useState<SkillTreeState>(INITIAL_SKILL_TREE);
+  const learnedSkillsRef = useRef<SkillId[]>(skillTree.learned);
+  learnedSkillsRef.current = skillTree.learned;
+  const [autopilotActive, setAutopilotActive] = useState(false);
+  const finalSprintActive = skillTree.learned.includes('final_sprint')
+    && resources.crypto.amount >= getAscensionCost(stats.totalAscensions) * FINAL_SPRINT_THRESHOLD;
+  const skillMods = useMemo(
+    () => getSkillRunMods(skillTree.learned, { upgrades, autopilot: autopilotActive, sprint: finalSprintActive }),
+    [skillTree.learned, upgrades, autopilotActive, finalSprintActive],
+  );
+  // Multipliers from the run's protocol, the running event and the skill tree, applied to production, clicks and selling.
   const runMods = useMemo<RunMods>(() => combineRunMods(
     getRunProtocol(runProtocol.active)?.mods,
     networkEvent?.phase === 'active' ? networkEvent.mods : null,
-  ), [networkEvent, runProtocol.active]);
+    skillMods,
+  ), [networkEvent, runProtocol.active, skillMods]);
 
   useEffect(() => {
     statsRef.current = stats;
@@ -5275,6 +5290,14 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
                 buildEffectiveMachineLayout(offlineUpgrades, migrateRoomLayout(base.roomLayout).machinePositions)
               )
             : null;
+          // Skill tree: being away counts as Autopilot, and Final Sprint stays on if it was already reached.
+          const offlineAscensions = Number(baseStats.totalAscensions ?? 0);
+          const offlineSkills = migrateSkillTree(base.skillTree, offlineAscensions).learned;
+          const offlineSkillMods = getSkillRunMods(offlineSkills, {
+            upgrades: offlineUpgrades,
+            autopilot: true,
+            sprint: (baseResources.crypto?.amount ?? 0) >= getAscensionCost(offlineAscensions) * FINAL_SPRINT_THRESHOLD,
+          });
           const rates = computeProductionRates({
             upgrades: offlineUpgrades,
             prestigeUpgrades: offlinePrestigeUpgrades,
@@ -5284,9 +5307,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
             paragonCryptoMultiplier: offlineParagon.cryptoMultiplier,
             adjacencyProductionBoost: offlineAdjacency ? offlineAdjacency.productionBoostPercent / 100 : 0,
             adjacencyCryptoBoost: offlineAdjacency ? offlineAdjacency.cryptoBoostPercent / 100 : 0,
-            runDataMultiplier: getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.data ?? 1,
-            runCryptoMultiplier: getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.crypto ?? 1,
+            runDataMultiplier: (getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.data ?? 1) * offlineSkillMods.data,
+            runCryptoMultiplier: (getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.crypto ?? 1) * offlineSkillMods.crypto,
           });
+          rates.data += getDataInterest(offlineSkills, baseResources.data?.amount ?? 0, rates.data);
 
           // Offline earns 50% of the online rate, plus Passive Matrix (offline_boost) on top.
           let offlineMultiplier = 0.5;
@@ -5344,6 +5368,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       setRunProtocol(base.runProtocol === undefined && savedAscensions >= RUN_PROTOCOL_UNLOCK_ASCENSION && !IS_DEMO_BUILD
         ? { ...INITIAL_RUN_PROTOCOL, offer: rollProtocolOffer(savedAscensions, null), pending: true }
         : migrateRunProtocol(base.runProtocol));
+      setSkillTree(migrateSkillTree(base.skillTree, savedAscensions));
     }
     // A save from before v1.03 (with real progress) is a returning player: show What's new + gift once.
     {
@@ -6220,7 +6245,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     setTimeWarpFeedback(null);
   }, []);
 
-  const startTimeWarpMiniGame = useCallback((maxSeconds?: number, options?: { replaceActive?: boolean }) => {
+  const startTimeWarpMiniGame = useCallback((maxSeconds?: number, options?: { replaceActive?: boolean; keepCooldown?: boolean }) => {
     const replaceActive = !!options?.replaceActive;
     if (activeTimeWarpMiniGameRef.current && !replaceActive) return false;
 
@@ -6258,8 +6283,11 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
     activeTimeWarpMiniGameRef.current = minigameState;
     setActiveTimeWarpMiniGame(minigameState);
-    timeWarpCooldownUntilRef.current = now + getRandomizedTimeWarpCooldownMs(activePickupBoosts.timeWarpCooldownMs);
-    timeWarpPityThresholdRef.current = rollTimeWarpPityThreshold();
+    // Time Breaker warps are small, so they must not push back the next (much bigger) pickup Time Warp.
+    if (!options?.keepCooldown) {
+      timeWarpCooldownUntilRef.current = now + getRandomizedTimeWarpCooldownMs(activePickupBoosts.timeWarpCooldownMs);
+      timeWarpPityThresholdRef.current = rollTimeWarpPityThreshold();
+    }
     playSound('timewarp_open');
     return true;
   }, [activePickupBoosts.timeWarpCooldownMs, activePickupBoosts.timeWarpSeconds, playSound, activeParagonBonuses.timeWarpPowerMultiplier]);
@@ -6338,9 +6366,13 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     runCryptoMultiplier: runMods.crypto,
   }), [upgrades, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
 
+  const dataAmountRef = useRef(resources.data.amount);
+  dataAmountRef.current = resources.data.amount;
   useEffect(() => {
-    const rates = productionRates;
+    const baseRates = productionRates;
     const interval = setInterval(() => {
+      // Skill tree: Data Interest depends on the unspent data, so it is added per tick.
+      const rates = { ...baseRates, data: baseRates.data + getDataInterest(learnedSkillsRef.current, dataAmountRef.current, baseRates.data) };
       const now = Date.now();
       const delta = (now - lastTick.current) / 1000;
       lastTick.current = now;
@@ -6931,6 +6963,41 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     return { value: finalValue, isCrit };
   }, [clickTuning, cosmetics.blackMarketClickOverflowPurchased, critBoostEndTime]);
 
+  // ---- v1.05 skill tree: click skills (Live Wire, Chain Reaction, Time Breaker) and Autopilot ----
+  // Live Wire is added on top of the click (crits and click boosts don't multiply it).
+  const liveWireBonus = skillTree.learned.includes('live_wire') ? productionRates.data * LIVE_WIRE_SECONDS : 0;
+  const lastCoreClickAtRef = useRef<number>(Date.now());
+  const lastChainReactionAtRef = useRef<number>(0);
+  const skillCritRef = useRef<() => void>(() => {});
+  skillCritRef.current = () => {
+    if (!skillTree.learned.includes('chain_reaction')) return;
+    const now = Date.now();
+    if (now - lastChainReactionAtRef.current < CHAIN_REACTION_COOLDOWN_MS) return;
+    const machines = upgrades.filter(u => u.count > 0 && u.effect.type === 'production' && (u.effect.resource === 'data' || u.effect.resource === 'crypto'));
+    if (machines.length === 0) return;
+    lastChainReactionAtRef.current = now;
+    const machine = machines[Math.floor(Math.random() * machines.length)];
+    const resource = machine.effect.resource as 'data' | 'crypto';
+    let perSecond = 0;
+    for (let i = 1; i <= machine.count; i++) perSecond += getEffectiveValue({ ...machine, count: i });
+    const gain = perSecond * (resource === 'crypto' ? productionMultipliers.crypto : productionMultipliers.data) * CHAIN_REACTION_SECONDS;
+    setResources(prev => ({ ...prev, [resource]: { ...prev[resource], amount: prev[resource].amount + gain } }));
+    setStats(s => (resource === 'crypto'
+      ? { ...s, totalCryptoMined: s.totalCryptoMined + gain }
+      : { ...s, totalDataCollected: s.totalDataCollected + gain }));
+    emitSkillProc({ upgradeId: machine.id, text: `+${formatNumber(gain)}`, color: resource === 'crypto' ? '#fbbf24' : '#f472b6' });
+  };
+  const skillManualClickRef = useRef<() => void>(() => {});
+  skillManualClickRef.current = () => {
+    lastCoreClickAtRef.current = Date.now();
+    if (autopilotActive) setAutopilotActive(false);
+    if (!skillTree.learned.includes('time_breaker')) return;
+    const clicks = Math.min(TIME_BREAKER_CLICKS, getTimeBreakerClicks() + 1);
+    // If another Time Warp is open, the counter stays full and the next click opens the small one.
+    const opened = clicks >= TIME_BREAKER_CLICKS && startTimeWarpMiniGame(TIME_BREAKER_MAX_SECONDS, { keepCooldown: true });
+    setTimeBreakerClicks(opened ? 0 : clicks);
+  };
+
   const clickResource = useCallback((type: ResourceType, x?: number, y?: number, options?: { timestamp?: number; source?: 'manual' | 'autoclick' }) => {
     const now = options?.timestamp ?? Date.now();
     const source = options?.source ?? 'manual';
@@ -6944,8 +7011,11 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     if (challengesRef.current.active === 'no_clicks') return { value: 0, isCrit: false };
     lastClickTimeRef.current = now;
 
-    const { value: finalValue, isCrit } = getClickOutcome(now);
+    const { value: clickValue, isCrit } = getClickOutcome(now);
+    const finalValue = clickValue + (type === 'data' ? liveWireBonus : 0);
     if (source === 'manual') networkEventClickRef.current();
+    if (source === 'manual') skillManualClickRef.current();
+    if (isCrit) skillCritRef.current();
 
     if (source === 'manual') noteManualClickForSound(now);
     playSound(isCrit ? 'crit' : 'click');
@@ -6982,8 +7052,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         pickupType === 'crit'
           ? 0
           : pickupType === 'credits'
-            ? getScaledNodeFloaterValue(Math.floor(finalValue * 0.1), 'click')
-            : Math.floor(finalValue * 0.1);
+            ? getScaledNodeFloaterValue(Math.floor(clickValue * 0.1), 'click')
+            : Math.floor(clickValue * 0.1);
       const id = `${Date.now()}-${Math.random()}`;
       const speedMultiplier = getFloatingPickupSpeedMultiplier(stats.totalAscensions);
       setFloatingPickups(prev => {
@@ -6998,7 +7068,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     }
 
     return { value: finalValue, isCrit };
-  }, [checkAchievements, clickTuning.dropChance, getClickOutcome, getScaledNodeFloaterValue, noteManualClickForSound, playSound, queueContractProgress, resources.data.perSecond, scheduleFloatingPickupRemoval, clearFloatingPickupRemovalTimeout, stats.totalAscensions]);
+  }, [checkAchievements, clickTuning.dropChance, getClickOutcome, getScaledNodeFloaterValue, noteManualClickForSound, playSound, queueContractProgress, resources.data.perSecond, scheduleFloatingPickupRemoval, clearFloatingPickupRemovalTimeout, stats.totalAscensions, liveWireBonus]);
 
   const clickResourceBurst = useCallback((type: ResourceType, count: number, options?: { timestamp?: number; source?: 'manual' | 'autoclick'; intervalMs?: number }) => {
     if (count <= 0) {
@@ -7027,7 +7097,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       lastClickTimeRef.current = simulatedTimestamp;
       const { value, isCrit } = getClickOutcome(simulatedTimestamp);
       processedClicks += 1;
-      totalValue += value;
+      totalValue += value + (type === 'data' ? liveWireBonus : 0);
       critCount += isCrit ? 1 : 0;
     }
 
@@ -7036,6 +7106,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     }
 
     playSound(critCount > 0 ? 'crit' : 'click');
+    if (critCount > 0) skillCritRef.current();
 
     setResources(prev => {
       const res = prev[type];
@@ -7069,7 +7140,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       hadCrit: critCount > 0,
       critCount,
     };
-  }, [checkAchievements, getClickOutcome, playSound, queueContractProgress, resources.data.perSecond]);
+  }, [checkAchievements, getClickOutcome, playSound, queueContractProgress, resources.data.perSecond, liveWireBonus]);
 
   const sellResource = useCallback((type: ResourceType, amount: number) => {
      // Calculate sell boost from prestige upgrades
@@ -7131,6 +7202,25 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         return next;
     });
   }, [playSound, checkAchievements, resources.data.perSecond, prestigeUpgrades, activeParagonBonuses.nodeConversionDataCost, runMods.sell]);
+
+  // Skill tree (Self-Replication, Cascade Build): levels that cost nothing and don't count as purchases.
+  const grantFreeLevels = useCallback((upgradeId: string, levels: number, color: string) => {
+    const current = upgradesRef.current.find(u => u.id === upgradeId);
+    if (!current || levels <= 0) return;
+    setUpgrades(prev => prev.map(u => {
+      if (u.id !== upgradeId) return u;
+      const count = u.count + levels;
+      const cost: Partial<Record<ResourceType, number>> = {};
+      for (const [key, val] of Object.entries(u.baseCost) as Array<[ResourceType, number]>) {
+        cost[key] = Math.floor((val || 0) * Math.pow(u.costMultiplier, count));
+      }
+      return { ...u, count, cost };
+    }));
+    const interval = getCheckpointInterval(current.category);
+    const passed = Math.floor((current.count + levels) / interval) - Math.floor(current.count / interval);
+    if (passed > 0) setStats(s => ({ ...s, checkpointsMilestones: s.checkpointsMilestones + passed }));
+    emitSkillProc({ upgradeId, text: `+${levels}`, color });
+  }, []);
 
   const buyUpgrade = useCallback((upgradeId: string, quantity: number = 1, options?: { silent?: boolean }) => {
     let totalBought = 0;
@@ -7264,6 +7354,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
           }
           return u;
         }));
+        if (learnedSkillsRef.current.includes('cascade_build')) {
+          const below = getCascadeTarget(upgradesRef.current, upgradeId);
+          if (below) grantFreeLevels(below.id, totalBought, '#34d399');
+        }
         
         // Track upgrades purchased
         setStats(s => {
@@ -7288,7 +7382,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       }
       return nextRes;
     });
-  }, [playSound, unlockAchievement, checkAchievements, resources.data.perSecond, language, t]); 
+  }, [playSound, unlockAchievement, checkAchievements, resources.data.perSecond, language, t, grantFreeLevels]); 
 
   const getUpgradePreview = (upgrade: Upgrade): string => {
     // Path unlock upgrades are single-purchase unlocks
@@ -8146,6 +8240,7 @@ useEffect(() => {
     finale,
     whatsNew,
     runProtocol,
+    skillTree,
     version: 3,
     lastSaveTimestamp: Date.now(),
   });
@@ -9403,6 +9498,56 @@ useEffect(() => {
     });
   }, []);
 
+  // ---- v1.05 skill tree ----
+  const learnSkill = useCallback((id: SkillId) => {
+    if (getSkillStatus(skillTree, stats.totalAscensions, id) !== 'available') return;
+    setSkillTree(prev => (getSkillStatus(prev, stats.totalAscensions, id) === 'available' ? { ...prev, learned: [...prev.learned, id] } : prev));
+    if (id === 'autopilot') lastCoreClickAtRef.current = Date.now();
+    playSound('shop_unlock');
+  }, [skillTree, stats.totalAscensions, playSound]);
+
+  // Gives every point back. Free, once per run, so builds are easy to try but not swapped mid-run all the time.
+  const resetSkills = useCallback(() => {
+    if (!canResetSkills(skillTree, stats.totalAscensions)) return;
+    setSkillTree({ learned: [], resetAt: stats.totalAscensions });
+    setTimeBreakerClicks(0);
+    playSound('sell');
+  }, [skillTree, stats.totalAscensions, playSound]);
+
+  // Once a second: Autopilot switches on after a pause, Self-Replication builds its free level.
+  // The free levels follow the clock, so a throttled background window still gets all of them.
+  const lastReplicationAtRef = useRef<number>(Date.now());
+  const skillTickRef = useRef<() => void>(() => {});
+  skillTickRef.current = () => {
+    if (!loadReadyRef.current) return;
+    const now = Date.now();
+    const idle = skillTree.learned.includes('autopilot') && now - lastCoreClickAtRef.current >= AUTOPILOT_DELAY_MS;
+    if (idle !== autopilotActive) setAutopilotActive(idle);
+    const target = skillTree.learned.includes('self_replication') ? getReplicationTarget(upgrades) : null;
+    if (!target) { lastReplicationAtRef.current = now; return; }
+    if (now - lastReplicationAtRef.current < SELF_REPLICATION_MS) return;
+    lastReplicationAtRef.current += SELF_REPLICATION_MS;
+    grantFreeLevels(target.id, 1, '#34d399');
+  };
+  useEffect(() => {
+    const intervalId = setInterval(() => skillTickRef.current(), 1000);
+    return () => clearInterval(intervalId);
+  }, []);
+
+  // Say so when Final Sprint kicks in (not when a save loads with it already on).
+  const prevFinalSprintRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!loadReady) return;
+    if (prevFinalSprintRef.current === false && finalSprintActive) {
+      setLastUpgradeInfo({
+        name: pick6(language, getSkill('final_sprint').name),
+        effect: `${pick6(language, SKILL_TREE_UI.sprintOn)} x${FINAL_SPRINT_MULTIPLIER}`,
+      });
+      playSound('celebrate');
+    }
+    prevFinalSprintRef.current = finalSprintActive;
+  }, [loadReady, finalSprintActive, language, playSound]);
+
   // Restart the current run (prestige, cosmetics and stats are kept) to enter or leave a challenge.
   const restartRunForChallenge = useCallback(() => {
     setResources(prev => ({
@@ -9626,6 +9771,7 @@ useEffect(() => {
     setAchievements(ACHIEVEMENTS);
     setStats(INITIAL_STATS);
     setCosmetics(INITIAL_COSMETICS);
+    setSkillTree(INITIAL_SKILL_TREE);
     setElapsedTime(0);
     timeWarpCooldownUntilRef.current = 0;
     clearComboSpawnTimeouts();
@@ -9722,6 +9868,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive };
 };
 

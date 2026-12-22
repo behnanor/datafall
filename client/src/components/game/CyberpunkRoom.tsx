@@ -4291,6 +4291,7 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                     return (
                       <motion.div
                         key={`${machine.upgradeId}-${stackIndex}`}
+                        data-machine-id={machine.upgradeId}
                         className="absolute"
                         onPointerDown={
                           editMode && isTopLayer ? (event) => beginMachineDrag(event, machine.upgradeId) : undefined

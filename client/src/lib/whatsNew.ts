@@ -15,6 +15,20 @@ export type WhatsNewRelease = { version: string; title: L6; entries: WhatsNewEnt
 
 export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    version: "1.05",
+    title: ["Choose Your Build", "Tarzını Seç", "Escolha Seu Estilo", "Elige Tu Estilo", "Выбери свой стиль", "选择你的流派"],
+    entries: [
+      { id: "skill-tree", area: "content", text: [
+        "Skill Tree: from ascension 1, spend Skill Points on Clicker, Automation or Miner skills that change how a run plays. One free reset per run.",
+        "Yetenek Ağacı: 1. yükselişten itibaren Yetenek Puanlarını Tıklayıcı, Otomasyon ya da Madenci yeteneklerine harca; her biri oynanışı değiştirir. Her turda bir ücretsiz sıfırlama var.",
+        "Árvore de Habilidades: a partir da ascensão 1, gaste Pontos de Habilidade em Clicador, Automação ou Minerador e mude o jeito de jogar. Uma redefinição grátis por rodada.",
+        "Árbol de Habilidades: desde la ascensión 1, gasta Puntos de Habilidad en Clicador, Automatización o Minero y cambia cómo juegas. Un reinicio gratis por partida.",
+        "Дерево навыков: с 1-го вознесения тратьте очки на навыки Кликера, Автоматизации или Майнера, меняющие ход забега. Один бесплатный сброс за забег.",
+        "技能树：从第 1 次飞升起，把技能点投入点击流、自动化或矿工技能，改变每轮的玩法。每轮可免费重置一次。",
+      ] },
+    ],
+  },
+  {
     version: "1.04",
     title: ["Fairer, clearer, smoother", "Daha adil, daha net, daha akıcı", "Mais justo, mais claro, mais fluido", "Más justo, más claro, más fluido", "Честнее, понятнее, плавнее", "更公平、更清晰、更流畅"],
     entries: [

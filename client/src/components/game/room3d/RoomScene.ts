@@ -27,6 +27,7 @@ const PARTICLES = 700;
 const BLOOM_LEVELS = 5;
 const BLOOM_GAIN = 0.52;
 const HAZE_GAIN = 0.14;
+const CLOCK_LIMIT = 4 * 3600;
 const HAZE_INTERVAL = 0.1;
 const LAYER_MIRRORED = 1;
 
@@ -512,10 +513,27 @@ export class RoomScene {
     (this.hazeMaterial.uniforms.uOffset.value as Vector2).set(this.panX / this.height, -this.panY / this.height);
   }
 
+  /**
+   * Shader times are 32-bit floats: after a night of idling, small steps would get lost and the motion would stutter.
+   * Every few hours the clock goes back, together with every stored start time.
+   */
+  private rewindClock() {
+    this.time.value -= CLOCK_LIMIT;
+    this.character.start -= CLOCK_LIMIT;
+    this.lastHaze = -1;
+    this.known.forEach(known => { known.spawns = known.spawns.map(spawn => spawn - CLOCK_LIMIT); });
+    this.holograms.forEach(hologram => { hologram.uniforms.uSpawn.value -= CLOCK_LIMIT; });
+    const info = this.towers.getAttribute('aInfo') as InstancedBufferAttribute;
+    for (let i = 0; i < info.count; i++) info.setZ(i, info.getZ(i) - CLOCK_LIMIT);
+    info.needsUpdate = true;
+    this.sky.shiftClock(-CLOCK_LIMIT);
+  }
+
   render(nowSeconds: number) {
     const dt = Math.min(0.1, Math.max(0, nowSeconds - (this.lastRender || nowSeconds)));
     this.lastRender = nowSeconds;
     this.time.value += dt;
+    if (this.time.value > CLOCK_LIMIT) this.rewindClock();
     const t = this.time.value;
     this.updateView();
 

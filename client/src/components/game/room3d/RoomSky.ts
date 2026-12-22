@@ -211,6 +211,14 @@ export class RoomSky {
     this.nextShipAt = this.time.value + seconds;
   }
 
+  /** Keeps ships on course when the scene clock is set back. */
+  shiftClock(seconds: number) {
+    this.nextShipAt += seconds;
+    const flight = this.ships.geometry.getAttribute('aFlight') as InstancedBufferAttribute;
+    for (let i = 0; i < flight.count; i++) flight.setX(i, flight.getX(i) + seconds);
+    flight.needsUpdate = true;
+  }
+
   update() {
     if (this.ascension < 0 || this.time.value < this.nextShipAt) return;
     const ship = createSpaceship(this.ascension);

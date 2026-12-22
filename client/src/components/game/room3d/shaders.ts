@@ -258,7 +258,7 @@ out vec4 outColor;
 float packet(float along, float id, float dir) {
   float speed = 0.05 + 0.06 * hash1(id * 3.7);
   float t = fract(dir * along / uSize - uTime * speed + hash1(id + 0.3));
-  return pow(t, 26.0) * step(0.35, hash1(id * 1.9 + floor(dir * along / uSize - uTime * speed + hash1(id + 0.3))));
+  return pow(t, 15.0) * step(0.35, hash1(id * 1.9 + floor(dir * along / uSize - uTime * speed + hash1(id + 0.3))));
 }
 
 void main() {
@@ -319,7 +319,7 @@ void main() {
   float gz = (1.0 - smoothstep(0.012, 0.012 + aa, abs(p.y - round(p.y))));
   float data = gx * packet(p.y, round(p.x), 1.0) + gz * packet(p.x, round(p.y) + 20.0, -1.0);
   vec3 local = uGrid + pool * 0.8;
-  c += uGrid * grid * 0.42 + pool * grid * 0.45 + local * data * 2.4;
+  c += uGrid * grid * 0.42 + pool * grid * 0.45 + local * data * 1.25;
 
   // Bright border
   float border = min(min(p.x, uSize - p.x), min(p.y, uSize - p.y));

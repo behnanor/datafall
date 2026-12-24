@@ -3,6 +3,9 @@
 
 export const MAX_MACHINES = 16;
 export const MAX_RIPPLES = 6;
+// Room Grid (lib/roomGrid.ts): cables between linked machines and the Core tap tiles, drawn into the floor.
+export const MAX_GRID_LINKS = 24;
+export const MAX_CORE_TAPS = 3;
 
 const common = /* glsl */ `
 #define N_LIGHTS ${MAX_MACHINES}
@@ -62,6 +65,7 @@ ${common}
 ${lights}
 uniform float uTime;
 uniform float uFlash[N_LIGHTS];
+uniform float uHeat[N_LIGHTS];      // Room Grid: 1 = overheated (red flicker)
 uniform float uMirror;
 in vec3 vLocal;
 in vec3 vNormalW;
@@ -220,6 +224,13 @@ void main() {
   emit += vColor * (core * (0.95 + 0.10 * tier) + halo * 0.16) * frame;
 
   emit *= 1.0 + uFlash[self] * 1.3;
+  float hot = uHeat[self];
+  if (hot > 0.0) {
+    // Overheated: the neon turns red and stutters, like a tube about to fail.
+    float flick = 0.55 + 0.45 * step(0.35, fract(sin(floor(uTime * 9.0) + seed * 40.0) * 43758.5453));
+    float lum = dot(emit, vec3(0.3, 0.5, 0.2));
+    emit = mix(emit, vec3(1.0, 0.16, 0.07) * (lum * 1.6 + core * 0.9 + halo * 0.3), hot * 0.85) * mix(1.0, flick, hot);
+  }
   vec3 c = lit + emit;
   if (uMirror > 0.5) c *= exp(-vWorld.y * 0.75);
   outColor = vec4(c, 1.0);
@@ -251,6 +262,11 @@ uniform vec3 uRippleColor[N_RIPPLES];
 uniform vec3 uCharacter;            // x, z, strength
 uniform vec3 uCharacterColor;
 uniform vec3 uTarget;               // drop preview: column, row, state (0 off, 1 free, 2 blocked)
+uniform vec4 uLinks[${MAX_GRID_LINKS}];    // Room Grid cables: x1, z1, x2, z2 (tile centres)
+uniform vec2 uLinkInfo[${MAX_GRID_LINKS}]; // family (0 data, 1 crypto), live (0 or 1)
+uniform int uLinkCount;
+uniform vec3 uTaps[${MAX_CORE_TAPS}];      // Core taps: x, z of the tile centre, on (0 or 1)
+uniform float uGridShow;            // 0 off, 1 normal, ~1.6 while arranging
 in vec3 vWorld;
 in vec3 vNormalW;
 out vec4 outColor;
@@ -341,12 +357,73 @@ void main() {
   c += uCharacterColor * uCharacter.z * 0.30 * exp(-cd * cd * 2.6);
   c *= 1.0 - 0.6 * uCharacter.z * exp(-cd * cd * 40.0);
 
+  // Room Grid: Core taps are cracked tiles that pulse amber; linked machines are joined by a cable of their colour
+  // with light running along it. Overheated ends make the cable dim and red.
+  if (uGridShow > 0.0) {
+    for (int i = 0; i < ${MAX_CORE_TAPS}; i++) {
+      if (uTaps[i].z < 0.5) continue;
+      vec2 d = p - uTaps[i].xy;
+      float edge = max(abs(d.x), abs(d.y));
+      if (edge > 0.5) continue;
+      float r = length(d);
+      float pulse = 0.75 + 0.25 * sin(uTime * 2.3 + float(i) * 2.1);
+      float rimOff = (0.44 - edge) * 22.0;
+      float rim = exp(-rimOff * rimOff);
+      float a = atan(d.y, d.x);
+      float zig = abs(sin(a * 2.5 + sin(r * 17.0 + float(i)) * 0.55 + float(i)));
+      float crack = (1.0 - smoothstep(0.0, 0.05 + aa * 2.0, zig * r)) * smoothstep(0.46, 0.30, r) * smoothstep(0.03, 0.08, r);
+      vec3 amber = vec3(1.0, 0.62, 0.16);
+      c += amber * (rim * 0.75 + crack * 1.6 + 0.45 * exp(-r * r * 14.0)) * pulse * min(uGridShow, 1.3);
+    }
+    for (int i = 0; i < ${MAX_GRID_LINKS}; i++) {
+      if (i >= uLinkCount) break;
+      vec2 a = uLinks[i].xy;
+      vec2 b = uLinks[i].zw;
+      vec2 ab = b - a;
+      float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+      float d = distance(p, a + ab * t);
+      if (d > 0.3) continue;
+      bool crypto = uLinkInfo[i].x > 0.5;
+      bool live = uLinkInfo[i].y > 0.5;
+      vec3 col = crypto ? vec3(1.0, 0.30, 0.22) : vec3(0.15, 0.85, 1.0);
+      float cable = 1.0 - smoothstep(0.035, 0.035 + aa * 1.5, d);
+      float glow = exp(-d * 16.0);
+      float run = fract(t * 1.5 - uTime * 0.9 + float(i) * 0.37);
+      float spark = run * run * run * run * run * run * cable;
+      float gain = live ? 1.0 : 0.25;
+      c += col * (cable * 0.9 + glow * 0.35 + spark * 2.2 * (live ? 1.0 : 0.0)) * gain * min(uGridShow, 1.3);
+    }
+  }
+
   if (uTarget.z > 0.5 && cell == uTarget.xy) {
     vec3 t = uTarget.z > 1.5 ? vec3(0.95, 0.22, 0.25) : vec3(0.13, 0.83, 0.93);
     c += t * (0.35 + 0.9 * (1.0 - smoothstep(0.03, 0.07, line)));
   }
 
   outColor = vec4(c, 1.0);
+}`;
+
+// ---------------------------------------------------------------- Room Grid bridges and tap rings (additive)
+export const gridVert = /* glsl */ `
+out vec3 vPos;
+void main() {
+  vPos = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+export const gridFrag = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform vec3 uColor;
+uniform float uGain;
+in vec3 vPos;
+out vec4 outColor;
+void main() {
+  // Light running along the bridge (local z), a slow pulse on the rings.
+  float run = fract(vPos.z * 1.6 - uTime * 0.9);
+  float spark = run * run * run * run * run * run;
+  float pulse = 0.8 + 0.2 * sin(uTime * 2.3);
+  outColor = vec4(uColor * (0.9 * pulse + 1.6 * spark) * uGain, 0.0);
 }`;
 
 // ---------------------------------------------------------------- holograms on top of the towers

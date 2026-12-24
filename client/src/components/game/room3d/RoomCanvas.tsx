@@ -6,11 +6,16 @@ import {
   VARIANT_COLORS, getSkinnedMachineColors, resolveRoomMachines,
   type MachineColorSkin, type MachinePosition, type MachineVariant,
 } from '../roomLayout';
-import { RoomScene, type RoomTheme } from './RoomScene';
+import { RoomScene, type RoomGridView, type RoomTheme } from './RoomScene';
+import type { RoomGridState } from '@/lib/roomGrid';
 
 interface RoomCanvasProps {
   upgrades: any[];
   machinePositions: MachinePosition[];
+  /** v1.05 Room Grid: cables, Core taps and overheated towers. */
+  roomGrid?: RoomGridState;
+  /** Arrange Room is open: the grid glows brighter. */
+  editMode?: boolean;
   machineColorSkin?: MachineColorSkin;
   themeColors: RoomTheme;
   characterColor: string;
@@ -27,7 +32,7 @@ interface RoomCanvasProps {
 }
 
 export default function RoomCanvas({
-  upgrades, machinePositions, machineColorSkin, themeColors, characterColor, ascensionLevel, reduceSceneGlow, zoom, panX, panY,
+  upgrades, machinePositions, roomGrid, editMode = false, machineColorSkin, themeColors, characterColor, ascensionLevel, reduceSceneGlow, zoom, panX, panY,
   followRef, onReady, onUnavailable,
 }: RoomCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -125,6 +130,14 @@ export default function RoomCanvas({
     };
   }, [followRef]);
 
+  const gridView = useMemo((): RoomGridView | null => (roomGrid?.enabled
+    ? { links: roomGrid.links, taps: roomGrid.taps, hot: roomGrid.machines.filter(m => m.overheated).map(m => m.upgradeId) }
+    : null), [roomGrid]);
+  const gridKey = gridView ? JSON.stringify(gridView) : '';
+  useEffect(() => {
+    sceneRef.current?.setGrid(gridView, editMode ? 1.6 : 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gridKey, editMode, machinesKey]);
   useEffect(() => { sceneRef.current?.setTheme(themeColors); }, [themeColors]);
   useEffect(() => { sceneRef.current?.setAscension(ascensionLevel); }, [ascensionLevel]);
   useEffect(() => { sceneRef.current?.setReduced(reduceSceneGlow); }, [reduceSceneGlow]);

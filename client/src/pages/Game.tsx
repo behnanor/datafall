@@ -25,8 +25,12 @@ import { useStableCallback } from '@/lib/useStableCallback';
 import { FloatingPickup } from '@/components/game/FloatingPickup';
 import { TutorialPanel } from '@/components/game/TutorialPanel';
 import { OpeningScene } from '@/components/game/OpeningScene';
-import { STORY_FLOW_ENABLED } from '@/lib/story';
 import { getSkipOpening } from '@/lib/openingPrefs';
+import { QuestPanel } from '@/components/game/QuestPanel';
+import { ASCENSION_MILESTONES } from '@/components/game/NextGoal';
+import { STORY_FLOW_ENABLED, getBreachLabel } from '@/lib/story';
+import { getPanelReveal, getTeaser, makeQuestSnapshot } from '@/lib/quests';
+import { useQuestBoard } from '@/lib/useQuestBoard';
 import { NetworkEventBanner, RunProtocolPicker, RunProtocolChip } from '@/components/game/RunVarietyHud';
 import { SkillHud, SkillProcLayer, SkillTreeDialog } from '@/components/game/SkillTree';
 import { hasLearnableSkill } from '@/lib/skillTree';
@@ -177,11 +181,11 @@ export default function GamePage() {
       getActivePet, getActiveAscensionPet, getActiveClickEffect, getActiveLootBoxSkin, getActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, 
       clearOfflineProgress, contracts, refreshContracts, updateContractProgress, 
       networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, firstCacheLoot, clearFirstCacheLoot,
-      skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive,
+      skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, completeQuests,
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
-      story, markOpeningDone, replayStory,
+      markOpeningDone, replayStory,
       resetGame, setFullscreen, setWindowed, 
       saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
     } = useGame();
@@ -250,10 +254,12 @@ export default function GamePage() {
   // Auto-open left panel when player reaches 100 total data
   // or buys the first upgrade from the right panel (if not manually closed).
   useEffect(() => {
-    if ((stats.totalDataCollected >= 100 || stats.totalUpgradesPurchased >= 1) && !userClosedLeftPanel) {
+    // v1.05 new flow: the quest panel lives here, so it opens as soon as the opening is done.
+    const questsShown = STORY_FLOW_ENABLED && story.openingDone;
+    if ((stats.totalDataCollected >= 100 || stats.totalUpgradesPurchased >= 1 || questsShown) && !userClosedLeftPanel) {
       setLeftPanelOpen(true);
     }
-  }, [stats.totalDataCollected, stats.totalUpgradesPurchased, userClosedLeftPanel]);
+  }, [stats.totalDataCollected, stats.totalUpgradesPurchased, userClosedLeftPanel, story.openingDone]);
 
   // v1.05 new flow: the opening scene plays once on a brand new save (and again from Settings > Story).
   // While it is up, pickups and Network Events wait (setPickupSpawningPaused also holds the event timer),
@@ -1717,9 +1723,40 @@ export default function GamePage() {
     equipCosmetic,
   ]);
 
+  // v1.05 new flow: with the story flow on, the quest system replaces the old tutorial. The old tutorial then
+  // never starts, never ticks objectives and never pays its rewards.
+  const tutorialOff = tutorial.skipped || STORY_FLOW_ENABLED;
+  const questsOn = STORY_FLOW_ENABLED && story.openingDone;
+  const { board: questBoard, flash: questFlash, layerCost } = useQuestBoard({
+    enabled: questsOn,
+    language,
+    story,
+    resources,
+    upgrades,
+    totalAscensions: stats.totalAscensions,
+    totalClicks: stats.totalClicks,
+    completeQuests,
+    onQuestDone: () => playSound('job_claim'),
+  });
+  const questTeaser = useMemo(
+    () => (questsOn ? getTeaser(stats.totalAscensions, ASCENSION_MILESTONES.map(m => m.at), language) : null),
+    [questsOn, stats.totalAscensions, language],
+  );
+  const questReveal = useMemo(
+    () => getPanelReveal(makeQuestSnapshot({ resources, upgrades, totalAscensions: stats.totalAscensions, totalClicks: stats.totalClicks, layerCost }), story.questsDone, resources.prestige.amount),
+    // Only the thresholds matter; recompute when a quest completes or the run changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [story.questsDone, stats.totalAscensions, resources.credits.amount > 0, resources.prestige.amount > 0],
+  );
+
   // Compute current tutorial highlight hint based on active objectives
   const tutorialHighlight = useMemo(() => {
-    if (tutorial.skipped || isTutorialComplete) return null;
+    if (STORY_FLOW_ENABLED) {
+      // Quest system: only the active quest points at something (player review: one guide).
+      const target = questsOn ? questBoard.active?.def.target ?? null : null;
+      return target === 'click_tab' ? 'click_tab' : target;
+    }
+    if (tutorialOff || isTutorialComplete) return null;
     if (!currentTutorialPhase) return null;
     
     // Find first incomplete objective
@@ -1756,7 +1793,7 @@ export default function GamePage() {
     if (phaseLabel.includes('ascension') || objLabel.includes('ascend')) return 'ascend_button';
 
     return null;
-  }, [tutorial, isTutorialComplete, currentTutorialPhase]);
+  }, [tutorial, tutorialOff, isTutorialComplete, currentTutorialPhase, questsOn, questBoard.active]);
 
   // Find the first affordable upgrade for bulk buying
   const getAffordableUpgrade = (quantity: number) => {
@@ -1828,15 +1865,15 @@ export default function GamePage() {
 
   // Wrapped clickResource to track tutorial
   const handleCoreClick = useCallback((resource: ResourceType, meta?: { timestamp?: number; source?: 'manual' | 'autoclick' }) => {
-    if (!tutorial.started && !tutorial.skipped && !isTutorialComplete) {
+    if (!tutorial.started && !tutorialOff && !isTutorialComplete) {
       startTutorial();
     }
     const result = clickResource(resource, undefined, undefined, meta);
-    if (!tutorial.skipped && !isTutorialComplete) {
+    if (!tutorialOff && !isTutorialComplete) {
       completeTutorialObjective('click_core');
     }
     return result;
-  }, [clickResource, tutorial.started, tutorial.skipped, isTutorialComplete, startTutorial, completeTutorialObjective]);
+  }, [clickResource, tutorial.started, tutorialOff, isTutorialComplete, startTutorial, completeTutorialObjective]);
 
   const handleCoreAutoClickBurst = useCallback((
     resource: ResourceType,
@@ -1872,27 +1909,27 @@ export default function GamePage() {
   // Wrapped sellResource to track tutorial
   const handleSellResource = useCallback((from: ResourceType, amount: number) => {
     sellResource(from, amount);
-    if (!tutorial.skipped && !isTutorialComplete && from === 'data') {
+    if (!tutorialOff && !isTutorialComplete && from === 'data') {
       completeTutorialObjective('convert_data');
     }
-  }, [sellResource, tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [sellResource, tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   // Wrapped sellAllResource to track tutorial when using ALL convert button
   const handleSellAllResource = useCallback((type: ResourceType) => {
     sellAllResource(type);
-    if (!tutorial.skipped && !isTutorialComplete && type === 'data') {
+    if (!tutorialOff && !isTutorialComplete && type === 'data') {
       completeTutorialObjective('convert_data');
     }
-  }, [sellAllResource, tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [sellAllResource, tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   // The tutorial ends by opening the Ascend window; show its reward after that window closes,
   // not stacked on top of it.
   const [isAscendDialogOpen, setIsAscendDialogOpen] = useState(false);
   const handleAscendTutorialStep = useCallback(() => {
-    if (!tutorial.skipped && !isTutorialComplete) {
+    if (!tutorialOff && !isTutorialComplete) {
       completeTutorialObjective('open_ascend');
     }
-  }, [tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   // Wrapped claimContractReward to track tutorial
   const handleClaimContract = useCallback((contractId: string) => {
@@ -1907,7 +1944,7 @@ export default function GamePage() {
 
   // Tutorial objective tracking
   useEffect(() => {
-    if (tutorial.skipped || isTutorialComplete) return;
+    if (tutorialOff || isTutorialComplete) return;
 
     // Core-loop purchases (v1.04 tutorial order): miner -> Click tab -> click upgrade -> Mining.
     const owned = (id: string) => (upgrades.find(u => u.id === id)?.count ?? 0) > 0;
@@ -1918,20 +1955,20 @@ export default function GamePage() {
       completeTutorialObjective('buy_click_upgrade');
     }
     if (owned('unlock_crypto_mining')) completeTutorialObjective('unlock_mining');
-  }, [upgrades, tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [upgrades, tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   // Track mining segment and crypto gain for tutorial
   useEffect(() => {
-    if (activeUpgradeTab === 'crypto_mining' && !tutorial.skipped && !isTutorialComplete) {
+    if (activeUpgradeTab === 'crypto_mining' && !tutorialOff && !isTutorialComplete) {
       completeTutorialObjective('open_mining_tab');
     }
-  }, [activeUpgradeTab, tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [activeUpgradeTab, tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   useEffect(() => {
-    if (stats.totalCryptoMined > 0 && !tutorial.skipped && !isTutorialComplete) {
+    if (stats.totalCryptoMined > 0 && !tutorialOff && !isTutorialComplete) {
       completeTutorialObjective('earn_crypto');
     }
-  }, [stats.totalCryptoMined, tutorial.skipped, isTutorialComplete, completeTutorialObjective]);
+  }, [stats.totalCryptoMined, tutorialOff, isTutorialComplete, completeTutorialObjective]);
 
   // Esc toggles the settings modal (open/close).
   useEffect(() => {
@@ -2336,6 +2373,20 @@ export default function GamePage() {
             leaderboardMyRank={leaderboardMyRank}
             onRefreshLeaderboard={handleRefreshLeaderboardPanel}
             onOpenLeaderboard={handleOpenLeaderboard}
+            questPanel={questsOn ? (
+              <QuestPanel
+                language={language}
+                board={questBoard}
+                totalAscensions={stats.totalAscensions}
+                finaleCompleted={finale.completed}
+                crypto={resources.crypto.amount}
+                cryptoPerSecond={resources.crypto.perSecond}
+                layerCost={layerCost}
+                teaser={questTeaser}
+                flash={questFlash}
+              />
+            ) : undefined}
+            storyFlow={STORY_FLOW_ENABLED ? { breachLabel: getBreachLabel(language), reveal: questReveal } : null}
           />
         </div>
       </motion.div>
@@ -2510,6 +2561,7 @@ export default function GamePage() {
             tutorialHighlight={tutorialHighlight}
             activeUpgradeTab={activeUpgradeTab}
             onSetActiveUpgradeTab={setActiveUpgradeTab}
+            storyFlow={STORY_FLOW_ENABLED}
           />
         </div>
       </motion.div>
@@ -2542,14 +2594,14 @@ export default function GamePage() {
         onLater={() => setProtocolPickerDismissed(true)}
       />
 
-      {/* Tutorial Panel */}
-      <TutorialPanel
+      {/* Tutorial Panel (old flow only; the quest panel replaces it) */}
+      {!STORY_FLOW_ENABLED && <TutorialPanel
         currentPhase={currentTutorialPhase}
         tutorial={tutorial}
         onSkip={skipTutorial}
         onStart={startTutorial}
         isTutorialComplete={isTutorialComplete}
-      />
+      />}
 
       {openingActive && (
         <OpeningScene

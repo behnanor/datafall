@@ -33,6 +33,8 @@ interface UpgradePanelProps {
   tutorialHighlight?: string | null;
   activeUpgradeTab?: string;
   onSetActiveUpgradeTab?: (tab: string) => void;
+  /** v1.05 new flow: locked tabs are hidden (not shown with a lock) and the Jobs tab is gone (side quests replace it). */
+  storyFlow?: boolean;
 }
 
 type BuyMode = '1x' | '10x' | '100x' | 'MAX';
@@ -314,7 +316,12 @@ const UpgradeList = memo(({ category, upgrades, resources, onBuy, getUpgradePrev
 
 UpgradeList.displayName = 'UpgradeList';
 
-export const UpgradePanel = memo(function UpgradePanel({ upgrades, resources, onBuy, playSound, getUpgradePreview, getBulkProductionGain, productionMultipliers, autoSellRate, selectedBulkOption, onBulkOptionChange, contracts, onClaimContractReward, onRefreshContracts, totalCritChance = 0, ascensionLevel = 0, tutorialHighlight, activeUpgradeTab = 'fabrication', onSetActiveUpgradeTab }: UpgradePanelProps) {
+export const UpgradePanel = memo(function UpgradePanel({ upgrades: allUpgrades, resources, onBuy, playSound, getUpgradePreview, getBulkProductionGain, productionMultipliers, autoSellRate, selectedBulkOption, onBulkOptionChange, contracts, onClaimContractReward, onRefreshContracts, totalCritChance = 0, ascensionLevel = 0, tutorialHighlight, activeUpgradeTab = 'fabrication', onSetActiveUpgradeTab, storyFlow = false }: UpgradePanelProps) {
+  // v1.05 new flow: the Click and Mining tabs open by themselves (lib/firstHour.ts), so their unlock cards are not sold.
+  const upgrades = useMemo(
+    () => (storyFlow ? allUpgrades.filter(u => !(u.effect.type === 'unlock' && u.count === 0)) : allUpgrades),
+    [allUpgrades, storyFlow],
+  );
   const { t, language } = useI18n();
   const buyMode: BuyMode = selectedBulkOption === 1 ? '1x' : selectedBulkOption === 10 ? '10x' : selectedBulkOption === 100 ? '100x' : 'MAX';
   const clickUnlocked = (upgrades.find(u => u.id === 'unlock_click_upgrades')?.count ?? 0) > 0;
@@ -352,9 +359,9 @@ export const UpgradePanel = memo(function UpgradePanel({ upgrades, resources, on
 
   const tabs: { id: string; label: string; accent: string; locked: boolean; hidden?: boolean; badge: number; highlighted: boolean }[] = [
     { id: 'fabrication', label: t('upgradePanel.factory'), accent: 'df-c-cyan', locked: false, badge: 0, highlighted: false },
-    { id: 'click_upgrades', label: t('upgradePanel.click'), accent: 'df-c-amber', locked: !clickUnlocked, badge: 0, highlighted: false },
-    { id: 'crypto_mining', label: t('upgradePanel.mining'), accent: 'df-c-red', locked: !cryptoMiningUnlocked, badge: 0, highlighted: tutorialHighlight === 'crypto_tab' },
-    { id: 'contracts', label: t('upgradePanel.jobs'), accent: 'df-c-green', locked: !jobsUnlocked, badge: completedContracts, highlighted: tutorialHighlight === 'contracts' },
+    { id: 'click_upgrades', label: t('upgradePanel.click'), accent: 'df-c-amber', locked: !clickUnlocked, hidden: storyFlow && !clickUnlocked, badge: 0, highlighted: tutorialHighlight === 'click_tab' },
+    { id: 'crypto_mining', label: t('upgradePanel.mining'), accent: 'df-c-red', locked: !cryptoMiningUnlocked, hidden: storyFlow && !cryptoMiningUnlocked, badge: 0, highlighted: tutorialHighlight === 'crypto_tab' },
+    { id: 'contracts', label: t('upgradePanel.jobs'), accent: 'df-c-green', locked: !jobsUnlocked, hidden: storyFlow, badge: completedContracts, highlighted: tutorialHighlight === 'contracts' },
   ];
 
   return (

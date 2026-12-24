@@ -34,6 +34,9 @@ export const QUEST_TEXT = {
   sideSignal: ["Reach ARIA's cache: fill half the layer", "ARIA'nın deposuna ulaş: katmanın yarısını doldur", "Alcance o cache da ARIA: encha metade da camada", "Llega al caché de ARIA: llena la mitad de la capa", "Доберись до тайника ARIA: заполни слой наполовину", "抵达 ARIA 的缓存：填满半层"],
   sideHalfway: ["Fill half the layer", "Katmanın yarısını doldur", "Encha metade da camada", "Llena la mitad de la capa", "Заполни слой наполовину", "填满半层"],
   // Panel labels.
+  // Depth 50/50 before the finale: point at the finale button instead of "fill another layer".
+  ariaCore: ["We're at the Core. This is what we came down for. Breach it when you're ready.", "Çekirdeğe vardık. Bunun için indik. Hazır olunca sız.", "Chegamos ao Núcleo. Foi por isso que descemos. Invada quando estiver pronto.", "Llegamos al Núcleo. Para esto bajamos. Rómpelo cuando estés listo.", "Мы у Ядра. Ради этого мы спускались. Взламывай, когда будешь готов.", "我们到核心了。我们就是为此而下来的。准备好就突破它。"],
+  coreGoal: ["Press BREACH THE CORE (left panel)", "ÇEKİRDEĞE SIZ'a bas (sol panel)", "Aperte INVADIR O NÚCLEO (painel esquerdo)", "Pulsa ROMPER EL NÚCLEO (panel izquierdo)", "Нажми «ВЗЛОМАТЬ ЯДРО» (левая панель)", "点击「突破核心」（左侧面板）"],
   layerReady: ["Layer open. BREACH!", "Katman açık. KIR!", "Camada aberta. ROMPER!", "Capa abierta. ¡ROMPER!", "Слой открыт. ПРОБИТЬ!", "层已打开。突破！"],
   ariaReady: ["It's open. Hit BREACH and we go deeper.", "Açıldı. KIR'a bas, daha derine inelim.", "Abriu. Aperte ROMPER e vamos mais fundo.", "Está abierta. Pulsa ROMPER y bajamos más.", "Открыто. Жми «ПРОБИТЬ» — и вглубь.", "开了。点「突破」，我们往下走。"],
   sideTitle: ["Side goals", "Yan hedefler", "Metas extras", "Objetivos extra", "Доп. цели", "支线目标"],

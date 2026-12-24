@@ -2583,7 +2583,10 @@ export default function GamePage() {
                 teaser={questTeaser}
                 flash={questFlash}
               />
+            ) : sandboxRun ? (
+              <p className="text-[13px] text-amber-200" data-testid="sandbox-no-breach">{pick6(language, WEEKLY_UI.noBreach)}</p>
             ) : undefined}
+            breachBlocked={!!sandboxRun}
             storyFlow={STORY_FLOW_ENABLED ? { breachLabel: getBreachLabel(language), reveal: questReveal } : null}
           />
         </div>

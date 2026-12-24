@@ -113,15 +113,22 @@ export const QuestPanel = memo(function QuestPanel({ language, board, totalAscen
       </div>
       {pos.kind !== "abyss" && <ChapterTrack pos={pos} language={language} />}
 
-      <AriaLine text={ready ? pick6(language, QUEST_TEXT.ariaReady) : active ? getQuestAria(active, language) : null} />
+      <AriaLine text={pos.kind === "core" ? pick6(language, QUEST_TEXT.ariaCore) : ready ? pick6(language, QUEST_TEXT.ariaReady) : active ? getQuestAria(active, language) : null} />
 
-      {active && !ready && (
+      {pos.kind === "core" && (
+        <div className="flex items-center gap-1.5" data-testid="quest-core">
+          <Target className="h-3.5 w-3.5 shrink-0 text-orange-300" />
+          <span className="text-[14px] font-semibold text-orange-200">{pick6(language, QUEST_TEXT.coreGoal)}</span>
+        </div>
+      )}
+
+      {active && !ready && pos.kind !== "core" && (
         <div className="space-y-1" data-testid="quest-active" data-quest-id={active.def.id}>
           <div className="flex items-center gap-1.5">
             <Target className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
             <span className="text-[14px] font-semibold text-white">{getQuestText(active.def, language)}</span>
             {activeProgress && !active.def.id.endsWith("_breach") && (
-              <span className="ml-auto shrink-0 text-[12px] tabular-nums text-cyan-200/80">{formatNumber(Math.floor(activeProgress[0]))}/{formatNumber(activeProgress[1])}</span>
+              <span className="ml-auto shrink-0 text-[12px] tabular-nums text-cyan-200/80">{formatNumber(Math.floor(activeProgress[0]))}/{formatNumber(Math.ceil(activeProgress[1]))}</span>
             )}
           </div>
           {rewardText(active.reward, language) && (
@@ -145,7 +152,7 @@ export const QuestPanel = memo(function QuestPanel({ language, board, totalAscen
           {board.side.map(v => (
             <li key={v.def.id} className="flex items-center justify-between gap-2 text-[12px] text-slate-300">
               <span className="truncate">◇ {getQuestText(v.def, language)}</span>
-              <span className="shrink-0 tabular-nums text-slate-400">{v.progress ? `${formatNumber(Math.floor(v.progress[0]))}/${formatNumber(v.progress[1])}` : ""}</span>
+              <span className="shrink-0 tabular-nums text-slate-400">{v.progress ? `${formatNumber(Math.floor(v.progress[0]))}/${formatNumber(Math.ceil(v.progress[1]))}` : ""}</span>
             </li>
           ))}
         </ul>

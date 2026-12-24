@@ -50,7 +50,8 @@ export const formatNumber = (num: number): string => {
   let tier = rawTier;
   let scaled = num / Math.pow(1000, tier);
   // 999.6B would round to "1000B": show it as the next unit (1T) instead.
-  if (Math.abs(scaled) >= 999.5 && tier + 1 < suffixes.length) {
+  if (Math.abs(scaled) >= 999.5) {
+    if (tier + 1 >= suffixes.length) return num.toExponential(2).replace('e+', 'e');
     tier += 1;
     scaled = num / Math.pow(1000, tier);
   }
@@ -7446,12 +7447,14 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
               playSound('checkpoint');
               // Game feel: big "CHECKPOINT!" banner (JuiceBanners in Game.tsx) instead of only the small toast.
               if (!options?.silent) {
-                emitJuiceBanner({
-                  kind: 'checkpoint',
+                const banner = {
+                  kind: 'checkpoint' as const,
                   upgradeName: localizeUpgradeText(u, language).name,
                   level: newCheckpoints * interval,
                   multiplier: getCheckpointMultiplier(newCount, u.category),
-                });
+                };
+                // Not inside this state update: React warns when another component's state changes during render.
+                queueMicrotask(() => emitJuiceBanner(banner));
               }
               // Unlock checkpoint achievement
               unlockAchievement('checkpoint_hit');

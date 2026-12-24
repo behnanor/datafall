@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Target } from "lucide-react";
+import { CheckCircle2, Copy, Crown, KeyRound, ScanLine, Shield, Target, type LucideIcon } from "lucide-react";
 import { formatNumber } from "@/lib/useGame";
 import type { Language } from "@/lib/i18n";
 import { pick6, getBossVariant, BOSS_MODIFIERS } from "@/lib/bossVariants";
-import { formatDepth, getStoryPosition, getTargetName } from "@/lib/story";
+import { CHAPTERS, LAYER_COUNT, formatDepth, getChapterBossName, getStoryPosition, getTargetName, type StoryPosition } from "@/lib/story";
 import { getQuestAria, getQuestText, type QuestBoard, type QuestReward } from "@/lib/quests";
 import { QUEST_TEXT } from "@/lib/questText";
 import { getResourceLabel } from "@/lib/gameText";
@@ -35,6 +35,40 @@ const rewardText = (r: QuestReward | null | undefined, language: Language): stri
   if (r.crypto) parts.push(part(r.crypto, "crypto"));
   return parts.join(" · ");
 };
+
+// v1.05: the five chapter bosses on a line under the depth label, so the descent has visible landmarks.
+// One icon per fight style (bossFights.ts CHAPTER_FIGHT_STYLES): relays, cipher, purge, mirror, the Architect.
+const CHAPTER_BOSS_ICONS: LucideIcon[] = [Shield, KeyRound, ScanLine, Copy, Crown];
+const BEATEN_LABEL: [string, string, string, string, string, string] = ["beaten", "yenildi", "derrotado", "derrotado", "побеждён", "已击败"];
+
+function ChapterTrack({ pos, language }: { pos: StoryPosition; language: Language }) {
+  const broken = pos.layersBroken;
+  const nextIndex = pos.kind === "layer" ? pos.chapter.number - 1 : -1;
+  return (
+    <div className="relative mx-3 mt-1 h-6" data-testid="chapter-track">
+      <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded bg-violet-300/15" />
+      <div className="absolute left-0 top-1/2 h-[2px] -translate-y-1/2 rounded bg-violet-300/70" style={{ width: `${Math.min(100, (broken / LAYER_COUNT) * 100)}%` }} />
+      {CHAPTERS.map((chapter, i) => {
+        const Icon = CHAPTER_BOSS_ICONS[i];
+        const beaten = broken >= chapter.lastLayer;
+        const next = i === nextIndex;
+        const name = getChapterBossName(chapter, language);
+        return (
+          <div
+            key={chapter.number}
+            className={`absolute top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border ${beaten ? "border-emerald-300/70 bg-emerald-500/20 text-emerald-200" : next ? "border-fuchsia-300 bg-fuchsia-500/25 text-fuchsia-100 shadow-[0_0_8px_rgba(232,121,249,0.6)]" : "border-slate-500/50 bg-slate-900/80 text-slate-500"}`}
+            style={{ left: `${(chapter.lastLayer / LAYER_COUNT) * 100}%` }}
+            title={`${chapter.lastLayer}: ${name}${beaten ? ` (${pick6(language, BEATEN_LABEL)})` : ""}`}
+            data-testid={`chapter-boss-${chapter.number}`}
+            data-state={beaten ? "beaten" : next ? "next" : "locked"}
+          >
+            <Icon className="h-3.5 w-3.5" />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export interface QuestFlash { text: string; reward: QuestReward }
 
@@ -77,6 +111,7 @@ export const QuestPanel = memo(function QuestPanel({ language, board, totalAscen
         <span className="font-display text-[13px] font-bold tracking-wider text-violet-200" data-testid="depth-label">{formatDepth(pos, language)}</span>
         <span className="truncate text-[12px] text-violet-200/70" data-testid="layer-name">{getTargetName(pos, language)}</span>
       </div>
+      {pos.kind !== "abyss" && <ChapterTrack pos={pos} language={language} />}
 
       <AriaLine text={ready ? pick6(language, QUEST_TEXT.ariaReady) : active ? getQuestAria(active, language) : null} />
 

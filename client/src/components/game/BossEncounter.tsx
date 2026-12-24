@@ -10,6 +10,9 @@ import { BREACH_CLAIM_BUTTON } from "@/lib/storyText";
 import { AriaLine } from "./AriaLine";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
 import { getBossArt, getUiIcon } from '@/lib/uiArt';
+import { AUTO_FIGHT_TICK_MS, AUTO_FIGHT_TIME_SHARE, AUTO_FIGHT_UNLOCK_ASCENSION, CIPHER_CLICK_MULTIPLIER, CIPHER_BURST_CLICKS, getFightStyle, isStyleIntroFight, MIRROR_EXPOSED_MULTIPLIER, PURGE_TIME_PENALTY_S, readAutoFight, RELAY_EXPOSED_MULTIPLIER, STYLE_BONUS_SECONDS, styleUsesBreach, styleUsesWeakSpots, writeAutoFight } from '@/lib/bossFights';
+import { FIGHT_STYLE_TEXT, FIGHT_TEXT } from '@/lib/bossFightText';
+import { useBossMechanic } from './useBossMechanic';
 
 interface BossEncounterProps {
   isOpen: boolean;
@@ -143,7 +146,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const [timeLeft, setTimeLeft] = useState(20);
   const [clicks, setClicks] = useState(0);
   const [damageFlash, setDamageFlash] = useState(false);
-  const [hitEffects, setHitEffects] = useState<{ id: number; x: number; y: number; isWeakSpot: boolean; isOverclocked: boolean }[]>([]);
+  const [hitEffects, setHitEffects] = useState<{ id: number; x: number; y: number; isWeakSpot: boolean; isOverclocked: boolean; label?: string }[]>([]);
   const [damagePerClick, setDamagePerClick] = useState(1);
   const [weakSpots, setWeakSpots] = useState<WeakSpot[]>([]);
   const [battleNow, setBattleNow] = useState(Date.now());
@@ -174,7 +177,14 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const powerMultiplier = (kind === "normal" || kind === "signal" ? getBossPowerMultiplier(permanentClickPercent) : 1) * Math.max(1, bossDamageMultiplier);
   const [retriesLeft, setRetriesLeft] = useState(BOSS_RETRIES_PER_FIGHT);
   const toggleAssist = () => setAssistOn(prev => { writeBossAssist(!prev); return !prev; });
-  const timeLimit = Math.round(currentBoss.timeLimit * (mods.has("swift") ? 0.8 : 1) * (assistActive ? BOSS_ASSIST_TIME_MULTIPLIER : 1)) + Math.max(0, Math.floor(bonusTimeSeconds));
+  // v1.05: every chapter boss brings a new fight style (lib/bossFights.ts); "let the machines fight" skips the clicking.
+  const fightStyle = getFightStyle(ascensionLevel, kind);
+  const autoAllowed = kind === "normal" && ascensionLevel >= AUTO_FIGHT_UNLOCK_ASCENSION;
+  const [autoOn, setAutoOn] = useState<boolean>(() => readAutoFight());
+  const autoActive = autoAllowed && autoOn;
+  const toggleAuto = () => setAutoOn(prev => { writeAutoFight(!prev); return !prev; });
+  const styleSeconds = autoActive ? 0 : STYLE_BONUS_SECONDS[fightStyle];
+  const timeLimit = Math.round(currentBoss.timeLimit * (mods.has("swift") ? 0.8 : 1) * (assistActive ? BOSS_ASSIST_TIME_MULTIPLIER : 1)) + Math.max(0, Math.floor(bonusTimeSeconds)) + styleSeconds;
   const echoTier = kind === "echo" ? Math.max(1, Math.floor((variant?.depth ?? 10) / 10)) : 0;
   // v1.04: deeper Core Echoes carry a tier number (CORE ECHO II, III, ...).
   // v1.05 new flow: regular fights are told as breaking a layer; the fight that ends a chapter gets a tag and an
@@ -209,6 +219,42 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     () => Math.max(75, Math.round(calculateBossHealth() * (assistActive ? BOSS_ASSIST_HP_MULTIPLIER : 1))),
     [calculateBossHealth, assistActive],
   );
+
+  // v1.05 fight styles: damage from a mechanic burst (cipher code) or from the machines. Pierces shields like a weak spot.
+  const dealDirectDamage = useCallback((amount: number, xPercent: number, yPercent: number, label?: string, quiet = false) => {
+    const rect = battleAreaRef.current?.getBoundingClientRect();
+    if (rect) {
+      hitIdRef.current += 1;
+      const id = hitIdRef.current;
+      setHitEffects(prev => [...prev.slice(-10), { id, x: rect.width * xPercent / 100, y: rect.height * yPercent / 100, isWeakSpot: !quiet, isOverclocked: quiet, label }]);
+    }
+    if (!quiet) shakeElement(battleAreaRef.current, 1.2);
+    setBossHealth(prev => {
+      if (prev <= 0) return prev;
+      const next = prev - amount;
+      if (next <= 0) {
+        setPhase('victory');
+        return 0;
+      }
+      return next;
+    });
+  }, []);
+  const mechanic = useBossMechanic({
+    style: fightStyle,
+    active: phase === 'battle' && !autoActive,
+    ascensionLevel,
+    hpFraction: maxHealth > 0 ? bossHealth / maxHealth : 1,
+    damagePerClick,
+    language,
+    dealDamage: (amount, x, y) => dealDirectDamage(amount, x, y, pick6(language, FIGHT_TEXT.cipherBurst)),
+    takeTime: (seconds) => setTimeLeft(t => Math.max(1, t - seconds)),
+    playSound,
+    late: !isChapterBossAscension(ascensionLevel),
+  });
+  const mechanicRef = useRef(mechanic);
+  mechanicRef.current = mechanic;
+  const weakSpotsOn = !autoActive && styleUsesWeakSpots(mechanic.current);
+  const breachOn = !autoActive && styleUsesBreach(fightStyle);
 
   const showBreachFeedback = useCallback((result: 'success' | 'fail') => {
     if (breachFeedbackTimeoutRef.current) {
@@ -256,6 +302,11 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   // Spawn weak spots periodically and clean up expired ones
   useEffect(() => {
     if (phase !== 'battle') return;
+    if (!weakSpotsOn) {
+      setWeakSpots([]);
+      weakSpotsRef.current = [];
+      return;
+    }
     
     // Spawn first weak spot immediately
     generateWeakSpot();
@@ -274,7 +325,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, generateWeakSpot, isFinale, weakSpotLifetimeMs, variant]);
+  }, [phase, generateWeakSpot, isFinale, weakSpotLifetimeMs, variant, weakSpotsOn]);
 
   // Regenerating modifier: heals a share of max HP every second.
   useEffect(() => {
@@ -359,7 +410,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   }, [clearQueuedWeakSpotTimeouts]);
 
   useEffect(() => {
-    if (phase !== 'battle' || mods.has("jammed")) {
+    if (phase !== 'battle' || mods.has("jammed") || !breachOn) {
       setBreachSequence(null);
       return;
     }
@@ -377,7 +428,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     return () => {
       if (timeout) clearTimeout(timeout);
     };
-  }, [phase, createBreachSequence]);
+  }, [phase, createBreachSequence, breachOn]);
 
   useEffect(() => {
     if (phase !== 'battle' || !breachSequence) return;
@@ -420,6 +471,22 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, breachSequence, timeLimit, generateWeakSpot, playSound, showBreachFeedback, clearQueuedWeakSpotTimeouts]);
 
+  // Let the machines fight: steady hits that empty the boss at about AUTO_FIGHT_TIME_SHARE of the timer
+  // (Regenerating bosses get their heal added back). No clicks count while the machines fight.
+  useEffect(() => {
+    if (phase !== 'battle' || !autoActive) return;
+    let tick = 0;
+    const perTick = maxHealth * (AUTO_FIGHT_TICK_MS / 1000) * (1 / (timeLimit * AUTO_FIGHT_TIME_SHARE) + (mods.has("regen") ? REGEN_PER_SECOND : 0));
+    const id = setInterval(() => {
+      tick += 1;
+      const angle = Math.random() * Math.PI * 2;
+      dealDirectDamage(perTick, 50 + Math.cos(angle) * 14, 47 + Math.sin(angle) * 18, undefined, true);
+      if (tick % 2 === 0) playSound?.('boss_hit');
+    }, AUTO_FIGHT_TICK_MS);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, autoActive, maxHealth, timeLimit, dealDirectDamage]);
+
   // Keep ref in sync with state for click detection (avoids stale closure)
   useEffect(() => {
     weakSpotsRef.current = weakSpots;
@@ -453,18 +520,21 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   }, []);
 
   const applyAttackAt = useCallback((x: number, y: number, forcedWeakSpot: WeakSpot | null = null) => {
-    if (phase !== 'battle') return;
+    if (phase !== 'battle' || autoActive) return;
 
     const rect = battleAreaRef.current?.getBoundingClientRect();
     if (!rect) return;
+    mechanicRef.current.trackPointer(x / rect.width * 100, y / rect.height * 100);
 
     const hitWeakSpot = forcedWeakSpot ?? checkWeakSpotHit(x, y, rect.width, rect.height);
+    // v1.05 fight styles: shield relays, cipher armor, mirror exposure, purge stun. A stun also stops weak-spot hits.
+    const styleMultiplier = mechanicRef.current.clickMultiplier(Date.now());
     const overclockActive = overclockUntil > Date.now();
     // Phasing: while out of phase only weak-spot hits do damage.
     const phasedMiss = !hitWeakSpot && isPhasedAt(Date.now());
     const damageMultiplier =
       (phasedMiss ? 0 : 1) *
-      (hitWeakSpot ? weakSpotMultiplier : 1) *
+      (hitWeakSpot ? (styleMultiplier === 0 ? 0 : weakSpotMultiplier) : styleMultiplier) *
       (overclockActive ? OVERCLOCK_MULTIPLIER : 1);
 
     // Remove the weak spot if hit - update both ref and state
@@ -523,7 +593,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
       setDamageFlash(false);
     }, 50);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, damagePerClick, checkWeakSpotHit, overclockUntil, playSound, usesShields, flatShield, phaseShields, critChance, maxHealth, variant]);
+  }, [phase, damagePerClick, checkWeakSpotHit, overclockUntil, playSound, usesShields, flatShield, phaseShields, critChance, maxHealth, variant, autoActive]);
 
   // Game feel: the killing blow gives a big shake.
   useEffect(() => {
@@ -538,6 +608,12 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     const y = event.clientY - rect.top;
     applyAttackAt(x, y);
   }, [phase, applyAttackAt]);
+
+  const handleBattlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const rect = battleAreaRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    mechanicRef.current.trackPointer((event.clientX - rect.left) / rect.width * 100, (event.clientY - rect.top) / rect.height * 100);
+  }, []);
 
   const handleWeakSpotPointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>, spot: WeakSpot) => {
     event.preventDefault();
@@ -614,6 +690,20 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
     </button>
   ) : null;
   
+  const autoToggle = kind === 'normal' ? (
+    <button
+      type="button"
+      onClick={autoAllowed ? toggleAuto : undefined}
+      disabled={!autoAllowed}
+      aria-pressed={autoActive}
+      data-testid="boss-auto-toggle"
+      className={`w-full rounded-lg border px-3 py-2 text-left text-xs transition-colors ${!autoAllowed ? 'cursor-not-allowed border-slate-700 bg-slate-900/40 text-slate-500' : autoOn ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-100' : 'border-slate-600 bg-slate-900/50 text-slate-300 hover:border-slate-400'}`}
+    >
+      <span className="font-bold">{pick6(language, FIGHT_TEXT.autoToggle)}: {autoActive ? pick6(language, ['ON', 'AÇIK', 'LIGADO', 'ACTIVADO', 'ВКЛ', '开']) : pick6(language, ['OFF', 'KAPALI', 'DESLIGADO', 'DESACTIVADO', 'ВЫКЛ', '关'])}</span>
+      <span className="ml-2 opacity-80">{autoAllowed ? pick6(language, FIGHT_TEXT.autoDesc) : pick6(language, FIGHT_TEXT.autoLocked)}</span>
+    </button>
+  ) : null;
+
   if (!isOpen) return null;
   
   const containerClass = isMainScreen 
@@ -702,6 +792,23 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               )}
               
               <div className="bg-slate-900/50 rounded-lg p-4 space-y-2 border border-slate-700">
+                {autoActive ? null : fightStyle !== 'classic' ? (
+                  <div className="space-y-1 text-left" data-testid="fight-style-rule">
+                    <p className="flex items-center gap-2 text-sm font-bold text-fuchsia-200">
+                      <Target className="w-4 h-4" />
+                      {pick6(language, FIGHT_STYLE_TEXT[fightStyle].name)}
+                      {isStyleIntroFight(ascensionLevel, fightStyle) && (
+                        <span className="rounded border border-amber-400/60 bg-amber-900/40 px-1.5 py-0.5 text-[10px] tracking-widest text-amber-200" data-testid="new-fight-tag">{pick6(language, FIGHT_TEXT.newStyle)}</span>
+                      )}
+                    </p>
+                    <p className="text-sm text-cyan-200">
+                      {pick6(language, FIGHT_STYLE_TEXT[fightStyle].rule)
+                        .replace('{x}', String(fightStyle === 'relays' ? RELAY_EXPOSED_MULTIPLIER : fightStyle === 'cipher' ? CIPHER_BURST_CLICKS : MIRROR_EXPOSED_MULTIPLIER))
+                        .replace('{n}', String(Math.round(CIPHER_CLICK_MULTIPLIER * 100)))
+                        .replace('{s}', String(PURGE_TIME_PENALTY_S))}
+                    </p>
+                  </div>
+                ) : (<>
                 <p className="text-sm text-cyan-400">
                   <Zap className="w-4 h-4 inline mr-1" />
                   {l(
@@ -722,14 +829,15 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                     `Последовательность взлома (необязательно): нажимайте показанные клавиши по порядку в любой момент, чтобы активировать Оверклок, получить +${TIME_BONUS_ON_BREACH}с ко времени боя и +${WEAK_SPOT_BONUS_ON_BREACH} слабые точки.`,
                   )}
                 </p>
+                </>)}
                 <p className="text-xs text-muted-foreground">
-                  {l(
+                  {(weakSpotsOn ? (x: string) => x : (x: string) => x.replace(/ \| [^|]*$/, ''))(l(
                     `Battle Timer: ${timeLimit}s | Click Power: ${Math.round(damagePerClick)} | Weak Spot: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Savaş Sayacı: ${timeLimit}sn | Tıklama Gücü: ${Math.round(damagePerClick)} | Zayıf Nokta: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Tempo de Batalha: ${timeLimit}s | Poder de Clique: ${Math.round(damagePerClick)} | Ponto Fraco: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Temporizador de Combate: ${timeLimit}s | Poder de Clic: ${Math.round(damagePerClick)} | Punto Debil: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Таймер боя: ${timeLimit}с | Сила клика: ${Math.round(damagePerClick)} | Слабая точка: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
-                  )}
+                  ))}
                 </p>
                 {powerMultiplier > 1 && (
                   <p className="text-xs text-emerald-300" data-testid="boss-power-bonus">
@@ -746,6 +854,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               </div>
               
               {assistToggle}
+{autoToggle}
 
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3">
@@ -837,6 +946,8 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 ref={battleAreaRef}
                 className="relative h-[420px] cursor-crosshair select-none overflow-hidden"
                 onPointerDown={handleBattlePointerDown}
+                onPointerMove={handleBattlePointerMove}
+                data-fight-style={autoActive ? 'auto' : mechanic.current ?? 'classic'}
                 style={{
                   background: `radial-gradient(circle at center, ${currentBoss.color}20 0%, transparent 70%), 
                                linear-gradient(180deg, #0a1024 0 70%, ${currentBoss.color}55 70% 70.4%, #0c1430 70.4%)`,
@@ -946,6 +1057,8 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   })}
                 </AnimatePresence>
                 
+                {mechanic.overlay(battleNow)}
+
                 {/* Hit effects */}
                 <AnimatePresence>
                   {hitEffects.map((hit) => (
@@ -968,7 +1081,17 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                               : `radial-gradient(circle, ${currentBoss.color} 0%, transparent 70%)`
                         }}
                       />
-                      {hit.isWeakSpot && (
+                      {hit.label && (
+                        <motion.span
+                          className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-2xl font-black text-fuchsia-200"
+                          initial={{ y: 0, opacity: 1 }}
+                          animate={{ y: -40, opacity: 0 }}
+                          transition={{ duration: 0.8 }}
+                        >
+                          {hit.label}
+                        </motion.span>
+                      )}
+                      {hit.isWeakSpot && !hit.label && (
                         <motion.span 
                           className="absolute -top-4 left-1/2 -translate-x-1/2 text-yellow-400 font-bold text-lg whitespace-nowrap"
                           initial={{ y: 0, opacity: 1 }}
@@ -998,7 +1121,16 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   ))}
                 </AnimatePresence>
 
-                <div className="absolute top-3 left-3 w-64 rounded-lg border border-fuchsia-400/35 bg-slate-950/80 p-2 pointer-events-none">
+                {!breachOn && (fightStyle !== 'classic' || autoActive) && (() => {
+                  const st = autoActive ? { text: pick6(language, FIGHT_TEXT.autoRunning), tone: 'info' as const } : mechanic.status(battleNow);
+                  return (
+                    <div className={`absolute top-3 left-3 rounded-lg border bg-slate-950/85 px-3 py-2 pointer-events-none font-mono text-xs font-bold tracking-wide ${st.tone === 'warn' ? 'border-rose-400/60 text-rose-200' : st.tone === 'good' ? 'border-emerald-400/60 text-emerald-200' : 'border-cyan-400/50 text-cyan-100'}`} data-testid="fight-style-status">
+                      {fightStyle === 'architect' && !autoActive && <span className="mr-2 text-amber-200">{pick6(language, FIGHT_TEXT.architectPhase).replace('{n}', String(mechanic.architectPhase + 1))}</span>}
+                      {st.text}
+                    </div>
+                  );
+                })()}
+                {breachOn && <div className="absolute top-3 left-3 w-64 rounded-lg border border-fuchsia-400/35 bg-slate-950/80 p-2 pointer-events-none">
                   <div className="flex items-center justify-between mb-1">
                     <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-fuchsia-300 font-semibold">
                       <Keyboard className="w-3 h-3" /> {l('Breach Sequence', 'İhlal Dizisi', 'Sequência de Invasão', 'Secuencia de Brecha', 'Последовательность взлома')}
@@ -1051,7 +1183,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                       )}
                     </p>
                   )}
-                </div>
+                </div>}
 
                 <AnimatePresence>
                   {breachFeedback && (
@@ -1085,7 +1217,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                     animate={{ opacity: [0.5, 1, 0.5] }}
                     transition={{ duration: 0.5, repeat: Infinity }}
                   >
-                    {l(
+                    {autoActive ? pick6(language, FIGHT_TEXT.autoRunning) : fightStyle !== 'classic' && mechanic.current ? pick6(language, FIGHT_STYLE_TEXT[mechanic.current].hint) : l(
                       `Click anywhere - Hit yellow targets for ${weakSpotMultiplier.toFixed(1)}x! | Optional breach (no timer): OVERCLOCK +${TIME_BONUS_ON_BREACH}s +${WEAK_SPOT_BONUS_ON_BREACH} weak spots`,
                       `Herhangi bir yere tıkla - sarı hedeflerde ${weakSpotMultiplier.toFixed(1)}x! | İsteğe bağlı ihlal (süresiz): OVERCLOCK +${TIME_BONUS_ON_BREACH}sn +${WEAK_SPOT_BONUS_ON_BREACH} zayıf nokta`,
                       `Clique em qualquer lugar. Acerte os alvos amarelos para ${weakSpotMultiplier.toFixed(1)}x! | Invasão opcional (sem timer): OVERCLOCK +${TIME_BONUS_ON_BREACH}s +${WEAK_SPOT_BONUS_ON_BREACH} pontos fracos`,
@@ -1224,6 +1356,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               {!isFinale && retriesLeft > 0 && (
                 <div className="space-y-3">
                   {assistToggle}
+{autoToggle}
                   <Button
                     onClick={handleRetry}
                     className="w-full text-white font-bold py-6"

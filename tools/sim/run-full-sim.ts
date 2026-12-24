@@ -24,6 +24,7 @@ import {
   BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, getBossPowerMultiplier, PHASING_CYCLE_MS, PHASING_OFF_MS,
   type BossVariant,
 } from '../../client/src/lib/bossVariants';
+import * as BF from '../../client/src/lib/bossFights';
 
 import {
   SKILLS, getSkillStatus, getSkillRunMods, getDataInterest, getReplicationTarget, getCascadeTarget, CHAIN_REACTION_SECONDS,
@@ -94,6 +95,11 @@ const CLICKS_PER_S = process.env.CPS ? Number(process.env.CPS) : (mode === 'acti
 // Clicks per second a player of this kind manages in a boss fight (short burst), and how many weak spots they hit.
 const FIGHT_CPS = mode === 'active' ? 8 : mode === 'casual' ? 6 : 4;
 const WEAK_HIT = mode === 'active' ? 0.7 : mode === 'casual' ? 0.5 : 0.3;
+// v1.05 fight styles: seconds per relay shot / code key / mirror node, chance to be caught by a purge sweep,
+// chance to get a mirror pattern wrong. STYLES=0 fights every boss the classic way.
+const SKILL = mode === 'active' ? { relay: 0.45, key: 0.3, node: 0.35, caught: 0.1, wrong: 0.15 }
+  : mode === 'casual' ? { relay: 0.65, key: 0.45, node: 0.5, caught: 0.2, wrong: 0.25 }
+    : { relay: 0.9, key: 0.65, node: 0.7, caught: 0.35, wrong: 0.35 };
 const CONTRACT_SETS = mode === 'active' ? 4 : mode === 'casual' ? 2 : 1;
 const BASE_CRYPTO_VALUE = 400;
 // POLICY=skilled: each run, try several crypto valuations for the greedy buyer and keep the fastest (a player who
@@ -323,17 +329,54 @@ function fight(s: FightSetup, cps: number, weakHit: number): number {
   const shields = !!phase || flat > 0;
   const weakMult = s.kind === 'finale' || s.kind === 'echo' ? BOSS.finaleWeakMult : BOSS.weakMult;
   const weakEvery = s.kind === 'finale' ? BOSS.finaleWeakEveryMs : m.has('volatile') ? BOSS.volatileWeakEveryMs : BOSS.weakEveryMs;
-  const breach = !m.has('jammed') && mode !== 'idle';
+  const style = process.env.STYLES === '0' ? 'classic' : BF.getFightStyle(s.level, s.kind);
+  if (style !== 'classic') T += BF.STYLE_BONUS_SECONDS[style];
+  const breach = !m.has('jammed') && mode !== 'idle' && BF.styleUsesBreach(style);
+  // style state: 'busy' = time spent on the mechanic (relays / keys / watching + repeating), then 'open' = exposed
+  let mech: BF.MechStyle | null = null, busyUntil = -1, openUntil = -1, nextSweep = 1.2;
+  const relayCount = BF.isStyleIntroFight(s.level, style) || s.level < 20 ? BF.RELAY_COUNT : BF.RELAY_COUNT_LATE;
+  let mirrorLen = BF.MIRROR_START_LENGTH, failAcc = 0, mirrorWrong = false;
   const dt = 0.05;
   let t = 0, nextWeak = 0, nextBreach = BOSS.breachEveryMs / 1000, overUntil = -1;
   const weakLife = (m.has('evasive') ? BOSS.evasiveLifeMs : BOSS.weakLifeMs) / 1000;
   let spots: Array<{ exp: number; v: number }> = []; // live weak spots (v = chance the player goes for it)
   const T0 = T;
   while (t < T && hp > 0) {
-    if (t >= nextWeak) { spots.push({ exp: t + weakLife, v: weakHit }); nextWeak += weakEvery / 1000; }
+    const want = style === 'classic' ? null : style === 'architect' ? BF.ARCHITECT_PHASES[BF.getArchitectPhase(hp / maxHp)] : style;
+    if (want !== mech) { mech = want; busyUntil = -1; openUntil = -1; mirrorLen = BF.MIRROR_START_LENGTH; }
+    let styleMult = 1, clickShare = 1, burst = 0;
+    if (mech === 'relays') {
+      if (t >= openUntil && busyUntil < 0) busyUntil = t + relayCount * SKILL.relay;
+      if (busyUntil >= 0 && t >= busyUntil) { openUntil = t + BF.RELAY_EXPOSED_MS / 1000; busyUntil = -1; }
+      if (t < openUntil) styleMult = BF.RELAY_EXPOSED_MULTIPLIER; else { styleMult = BF.RELAY_SHIELDED_MULTIPLIER; clickShare = 0; }
+    } else if (mech === 'cipher') {
+      const len = BF.getCipherLength(s.level);
+      if (busyUntil < 0 || t >= busyUntil) { if (busyUntil >= 0) burst = BF.CIPHER_BURST_CLICKS; busyUntil = t + len * SKILL.key; }
+      styleMult = BF.CIPHER_CLICK_MULTIPLIER; clickShare = mode === 'active' ? 0.4 : 0.2; // some clicks between keys
+    } else if (mech === 'purge') {
+      clickShare = 0.9; // some clicks lost to moving out of the zone
+      if (t >= nextSweep) {
+        failAcc += SKILL.caught;
+        if (failAcc >= 1) { failAcc -= 1; T -= BF.PURGE_TIME_PENALTY_S; openUntil = t + BF.PURGE_STUN_MS / 1000; }
+        nextSweep = t + (BF.getPurgeTelegraphMs(s.level) + BF.PURGE_FLASH_MS + BF.PURGE_GAP_MIN_MS + BF.PURGE_GAP_RAND_MS / 2) / 1000;
+      }
+      if (t < openUntil) clickShare = 0;
+    } else if (mech === 'mirror') {
+      if (t >= openUntil && busyUntil < 0) busyUntil = t + 0.5 + mirrorLen * (BF.MIRROR_STEP_MS / 1000 + SKILL.node);
+      if (busyUntil >= 0 && t >= busyUntil) {
+        busyUntil = -1;
+        failAcc += SKILL.wrong;
+        if (failAcc >= 1) { failAcc -= 1; mirrorWrong = true; openUntil = t + BF.MIRROR_WRONG_PAUSE_MS / 1000; }
+        else { mirrorWrong = false; openUntil = t + BF.MIRROR_EXPOSED_MS / 1000; mirrorLen = Math.min(BF.MIRROR_MAX_LENGTH, mirrorLen + 1); }
+      }
+      styleMult = busyUntil < 0 && t < openUntil && !mirrorWrong ? BF.MIRROR_EXPOSED_MULTIPLIER : BF.MIRROR_CLICK_MULTIPLIER;
+      if (busyUntil >= 0) clickShare = 0.5; // clicks while watching, none while repeating
+    }
+    const useWeak = BF.styleUsesWeakSpots(mech);
+    if (useWeak && t >= nextWeak) { spots.push({ exp: t + weakLife, v: weakHit }); nextWeak += weakEvery / 1000; }
     if (breach && t >= nextBreach) { T = Math.min(T0 + BOSS.maxTimeBuffer, T + BOSS.breachTime); overUntil = t + BOSS.overclockMs / 1000; spots.push({ exp: t + weakLife, v: weakHit }, { exp: t + weakLife, v: weakHit }); nextBreach += BOSS.breachEveryMs / 1000; }
     spots = spots.filter(sp => sp.exp > t && sp.v > 1e-9).slice(-3);
-    const clicks = cps * dt;
+    const clicks = cps * dt * clickShare;
     let weakClicks = 0, budget = clicks;
     for (const sp of spots) { const use = Math.min(sp.v, budget); sp.v -= use; budget -= use; weakClicks += use; if (budget <= 0) break; }
     const normal = clicks - weakClicks;
@@ -344,7 +387,7 @@ function fight(s: FightSetup, cps: number, weakHit: number): number {
     const normalHit = phased ? 0 : (crit * critMult + (1 - crit) * (1 - shield));
     const weakHitDmg = weakMult * (crit * critMult + (1 - crit) * 1);
     const oc = t < overUntil ? BOSS.overclock : 1;
-    hp -= s.power * oc * (normal * normalHit + weakClicks * weakHitDmg);
+    hp -= s.power * oc * (normal * normalHit * styleMult + weakClicks * weakHitDmg + burst);
     if (m.has('regen') && hp > 0) hp = Math.min(maxHp, hp + maxHp * BOSS.regen * dt);
     t += dt;
   }

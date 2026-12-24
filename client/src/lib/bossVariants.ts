@@ -1,6 +1,7 @@
 // v1.03 boss variety: random modifiers per ascension boss, the asc-45 "Core Signal" mini-boss, the Endless
 // "Core Echo" every 10 depths, and the automation rule (only every 5th ascension needs a fight).
 import type { Language } from "./i18n";
+import { getFightStyle } from "./bossFights";
 
 export type L6 = [en: string, tr: string, pt: string, es: string, ru: string, zh: string];
 export const pick6 = (language: Language, t: L6): string =>
@@ -57,6 +58,8 @@ export interface BossVariant {
 }
 
 export const SIGNAL_BOSS_ASCENSION = 45;
+export const FIRST_MODIFIER_TARGET = 6;
+const FIRST_CHAPTER_BOSS_TARGET = 10;
 const FINALE_ASCENSION = 50;
 export const ECHO_EVERY_DEPTHS = 10;
 // Reward multipliers on the ascension's prestige gain.
@@ -92,9 +95,12 @@ const seeded = (seed: number) => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
-const pickModifiers = (seed: number, count: number): BossModifierId[] => {
+// v1.05: modifiers that only change weak spots or the breach sequence do nothing (or only hurt) in fight styles
+// without them, so those styles roll from the rest.
+const WEAK_SPOT_MODIFIERS: BossModifierId[] = ["armored", "evasive", "volatile", "jammed"];
+const pickModifiers = (seed: number, count: number, exclude: readonly BossModifierId[] = []): BossModifierId[] => {
   const r = seeded(seed);
-  const pool = [...MODIFIER_ORDER];
+  const pool = MODIFIER_ORDER.filter(id => !exclude.includes(id));
   const out: BossModifierId[] = [];
   while (out.length < count && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   return out;
@@ -109,8 +115,16 @@ export const getBossVariant = (currentAscensions: number): BossVariant => {
     const tier = depth / ECHO_EVERY_DEPTHS;
     return { kind: "echo", depth, modifiers: pickModifiers(target, Math.min(3, 1 + Math.floor(tier / 2))) };
   }
-  const count = target >= 30 ? 2 : target >= 10 ? 1 : 0;
-  return { kind: "normal", modifiers: pickModifiers(target, count) };
+  // v1.05: the first modifier comes at layer 6 (was 10). The layer-10 boss stays plain: it is the first chapter boss
+  // and brings in its own new fight (Shield Relays, lib/bossFights.ts).
+  // Chapter bosses (layers 20/30/40) carry at most one modifier on top of their fight; the Architect (50) none.
+  const chapterBoss = target <= FINALE_ASCENSION && target % 10 === 0;
+  const count = target === FIRST_CHAPTER_BOSS_TARGET || target === FINALE_ASCENSION ? 0
+    : chapterBoss ? 1
+      : target >= 30 ? 2 : target >= FIRST_MODIFIER_TARGET ? 1 : 0;
+  const style = getFightStyle(currentAscensions, "normal");
+  const exclude = style === "classic" ? [] : style === "purge" ? ["jammed" as const] : WEAK_SPOT_MODIFIERS;
+  return { kind: "normal", modifiers: pickModifiers(target, count, exclude) };
 };
 
 export const isSpecialBoss = (currentAscensions: number): boolean => getBossVariant(currentAscensions).kind !== "normal";

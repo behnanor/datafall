@@ -9,6 +9,12 @@ import {
   INITIAL_STATE, PRESTIGE_UPGRADES, getAscensionCost, getHeadStartData, getPrestigeGainBreakdown,
   computeProductionRates, getEffectiveValue, type Upgrade,
 } from '../../client/src/lib/useGame';
+import { STORY_FLOW_ENABLED } from '../../client/src/lib/story';
+import { isClickTabRevealed, isMiningRevealed, CLICK_UNLOCK_ID, MINING_UNLOCK_ID } from '../../client/src/lib/firstHour';
+
+// FLOW=1: v1.05 new flow, the Click/Mining tabs open by the firstHour.ts rules instead of being bought
+// (default follows STORY_FLOW_ENABLED). This base sim always converts data instantly, so auto-sell is not modelled.
+const FLOW = (process.env.FLOW ?? (STORY_FLOW_ENABLED ? '1' : '0')) !== '0';
 
 const mode = process.argv[2] || 'active';
 const stopAsc = Number(process.argv[3] || 10);
@@ -42,6 +48,11 @@ function oneRun() {
   while (crypto < need && t < 100 * 3600) {
     const click = (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost;
     data += rates.data + CLICKS_PER_S * click; credits += rates.credits; crypto += rates.crypto; t++;
+    if (FLOW) {
+      const snap = { totalAscensions: asc, dataPerSecond: rates.data, upgrades: ups };
+      if (get(CLICK_UNLOCK_ID).count === 0 && isClickTabRevealed(snap)) { get(CLICK_UNLOCK_ID).count = 1; mark('Click tab opens'); }
+      if (get(MINING_UNLOCK_ID).count === 0 && isMiningRevealed(snap)) { get(MINING_UNLOCK_ID).count = 1; mark('Mining tab opens'); }
+    }
     // greedy buying (sell data for Nodes at 100:1 when needed)
     for (let k = 0; k < 30; k++) {
       let best: { u: Upgrade; c: Record<string, number>; score: number } | null = null;
@@ -51,7 +62,7 @@ function oneRun() {
         if (!open) continue;
         const c = costOf(u);
         const dataCost = (c.data || 0) + Math.max(0, (c.credits || 0) - credits) * 100;
-        if (u.effect.type === 'unlock') { if (u.count === 0 && data >= dataCost) { best = { u, c, score: -1 }; break; } continue; }
+        if (u.effect.type === 'unlock') { if (FLOW) continue; if (u.count === 0 && data >= dataCost) { best = { u, c, score: -1 }; break; } continue; }
         let gain = 0;
         if (u.effect.type === 'production') {
           const before = getEffectiveValue(u) ; u.count++; const after = getEffectiveValue(u); u.count--;

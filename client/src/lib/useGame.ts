@@ -5434,6 +5434,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         upgrades: migrateUpgrades(base.upgrades),
         totalAscensions: savedAscensions,
         totalClicks: Number(statsToApply.totalClicks ?? 0),
+        manualSells: Number(statsToApply.manualSells ?? 0),
         layerCost: getAscensionCost(savedAscensions),
       });
       setStory({ ...loadedStory, questsDone: primeQuestsOnLoad(questSnapshot, loadedStory.questsDone) });

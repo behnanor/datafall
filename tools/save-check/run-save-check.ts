@@ -114,7 +114,7 @@ check('layer names', names.size === 50, `${names.size} unique English layer name
 console.log('\nQuests:');
 {
   // An old asc-0 save that already owns 5 miners, the Click tab and 20 Nodes: those quests are done on load.
-  const s = makeQuestSnapshot({ resources: { data: { amount: 50 }, credits: { amount: 20 }, crypto: { amount: 0 } }, upgrades: [{ id: 'data_miner_v1', count: 5 }, { id: 'unlock_click_upgrades', count: 1 }], totalAscensions: 0, totalClicks: 300, layerCost: getAscensionCost(0) });
+  const s = makeQuestSnapshot({ resources: { data: { amount: 50 }, credits: { amount: 20 }, crypto: { amount: 0 } }, upgrades: [{ id: 'data_miner_v1', count: 5 }, { id: 'unlock_click_upgrades', count: 1 }], totalAscensions: 0, totalClicks: 300, manualSells: 2, layerCost: getAscensionCost(0) });
   const primed = primeQuestsOnLoad(s, []);
   console.log(`  primed on load: [${primed}]`);
   check('prime', same(primed, ['l1_click', 'l1_miner', 'l1_nodes', 'l1_click_tab']), `primed ${JSON.stringify(primed)}`);
@@ -124,18 +124,19 @@ console.log('\nQuests:');
   // A new player walks layer 1; one step is reached "the wrong way" (Nodes from the passive trickle, never Convert).
   const owned: Record<string, number> = {};
   let done: string[] = [];
-  const snap = (o: Partial<QuestSnapshot>): QuestSnapshot => ({ totalAscensions: 0, totalClicks: 0, data: 0, credits: 0, crypto: 0, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: getAscensionCost(0), owned: { ...owned }, ...o });
+  const snap = (o: Partial<QuestSnapshot>): QuestSnapshot => ({ totalAscensions: 0, totalClicks: 0, manualSells: 0, data: 0, credits: 0, crypto: 0, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: getAscensionCost(0), owned: { ...owned }, ...o });
   const seen: string[] = [];
   const steps: Array<[string, Partial<QuestSnapshot>, () => void]> = [
     ['click', { totalClicks: 12 }, () => {}],
     ['miners', { totalClicks: 40 }, () => { owned.data_miner_v1 = 3; }],
-    ['trickle nodes', { totalClicks: 60, credits: 6 }, () => {}],
-    ['free click tab', { totalClicks: 60, credits: 1 }, () => { owned.unlock_click_upgrades = 1; }],
-    ['botnet before override', { totalClicks: 80 }, () => { owned.botnet_node = 1; }],
-    ['override', { totalClicks: 90 }, () => { owned.manual_override = 1; }],
-    ['mining', { totalClicks: 99 }, () => { owned.unlock_crypto_mining = 1; }],
-    ['3 rigs', { totalClicks: 120, crypto: 990 }, () => { owned.crypto_rig_basic = 3; }],
-    ['full', { totalClicks: 150, crypto: 1000 }, () => {}],
+    ['trickle nodes, no Convert yet', { totalClicks: 60, credits: 6 }, () => {}],
+    ['first Convert', { totalClicks: 60, credits: 7, manualSells: 1 }, () => {}],
+    ['free click tab', { totalClicks: 60, credits: 1, manualSells: 1 }, () => { owned.unlock_click_upgrades = 1; }],
+    ['botnet before override', { totalClicks: 80, manualSells: 1 }, () => { owned.botnet_node = 1; }],
+    ['override', { totalClicks: 90, manualSells: 1 }, () => { owned.manual_override = 1; }],
+    ['mining', { totalClicks: 99, manualSells: 1 }, () => { owned.unlock_crypto_mining = 1; }],
+    ['3 rigs', { totalClicks: 120, crypto: 990, manualSells: 1 }, () => { owned.crypto_rig_basic = 3; }],
+    ['full', { totalClicks: 150, crypto: 1000, manualSells: 1 }, () => {}],
   ];
   let paid = { data: 0, credits: 0, crypto: 0 };
   for (const [label, o, act] of steps) {

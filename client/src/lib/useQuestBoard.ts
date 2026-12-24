@@ -21,14 +21,15 @@ export function useQuestBoard(opts: {
   upgrades: Upgrade[];
   totalAscensions: number;
   totalClicks: number;
+  manualSells: number;
   completeQuests: (ids: string[], reward: QuestReward) => boolean;
   onQuestDone?: () => void;
 }): { board: QuestBoard; flash: QuestFlash | null; layerCost: number } {
-  const { enabled, language, story, resources, upgrades, totalAscensions, totalClicks, completeQuests, onQuestDone } = opts;
+  const { enabled, language, story, resources, upgrades, totalAscensions, totalClicks, manualSells, completeQuests, onQuestDone } = opts;
   const layerCost = getAscensionCost(totalAscensions);
   const snapshot = useMemo(
-    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, layerCost }),
-    [resources, upgrades, totalAscensions, totalClicks, layerCost],
+    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, manualSells, layerCost }),
+    [resources, upgrades, totalAscensions, totalClicks, manualSells, layerCost],
   );
   const board = useMemo(
     () => (enabled ? getQuestBoard(snapshot, story.questsDone) : EMPTY_BOARD),

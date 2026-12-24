@@ -12,13 +12,15 @@
 import type { Language } from "./i18n";
 import { pick6, type L6 } from "./bossVariants";
 import { QUEST_TEXT, TEASER_TEXT } from "./questText";
-import { CLICK_TAB_MINERS, MINING_TAB_BOTNETS, MINING_TAB_DATA_PER_SECOND } from "./firstHour";
+import { AUTO_SELL_AFTER_MANUAL_SELLS, CLICK_TAB_MINERS, MINING_TAB_BOTNETS, MINING_TAB_DATA_PER_SECOND } from "./firstHour";
 
 // ---- Snapshot of the game state the quests read ----
 
 export interface QuestSnapshot {
   totalAscensions: number;
   totalClicks: number;
+  /** Converts done by hand (stats.manualSells). The first one switches on pay-with-data (firstHour.ts). */
+  manualSells: number;
   data: number;
   credits: number;
   crypto: number;
@@ -62,11 +64,15 @@ export interface QuestDef {
   /** ARIA's line while the quest is active (main chain only). */
   aria?: L6;
   target: QuestTarget;
+  /** Optional state-dependent target; overrides `target` when it returns non-undefined. */
+  targetFor?: (s: QuestSnapshot) => QuestTarget | undefined;
   done: (s: QuestSnapshot) => boolean;
   /** Current / needed, for the progress bar. */
   progress?: (s: QuestSnapshot) => [number, number];
   reward?: (s: QuestSnapshot) => QuestReward;
 }
+
+const needsConvert = (s: QuestSnapshot): QuestTarget | undefined => (s.manualSells < AUTO_SELL_AFTER_MANUAL_SELLS ? "sell_button" : undefined);
 
 const fill = (text: L6, values: Record<string, string | number>): L6 =>
   text.map(t => Object.entries(values).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), t)) as L6;
@@ -86,8 +92,10 @@ const FIRST_LAYER_CHAIN: QuestDef[] = [
   { id: "l1_miner", kind: "main", text: fill(T.miners, { n: FIRST_LAYER.miners }), aria: T.ariaMiner, target: "upgrades",
     done: s => count(s, "data_miner_v1") >= FIRST_LAYER.miners, progress: s => [Math.min(count(s, "data_miner_v1"), FIRST_LAYER.miners), FIRST_LAYER.miners],
     reward: () => ({ data: 60 }) },
-  { id: "l1_nodes", kind: "main", text: fill(T.nodes, { n: FIRST_LAYER.nodes }), aria: T.ariaNodes, target: "sell_button",
-    done: s => s.credits >= FIRST_LAYER.nodes || count(s, "unlock_click_upgrades") > 0, progress: s => [Math.min(Math.floor(s.credits), FIRST_LAYER.nodes), FIRST_LAYER.nodes],
+  // Done by one Convert (not by the passive trickle): that first sale is what switches on pay-with-data, so
+  // later Nodes prices (rigs) are paid from data automatically. Old saves past layer 1 never see this quest.
+  { id: "l1_nodes", kind: "main", text: T.nodes, aria: T.ariaNodes, target: "sell_button",
+    done: s => s.manualSells >= AUTO_SELL_AFTER_MANUAL_SELLS,
     reward: () => ({ credits: 10 }) },
   { id: "l1_click_tab", kind: "main", text: fill(T.clickTab, { n: FIRST_LAYER.clickTabMiners }), aria: T.ariaClickTab, target: "upgrades",
     done: s => count(s, "unlock_click_upgrades") > 0,
@@ -99,9 +107,10 @@ const FIRST_LAYER_CHAIN: QuestDef[] = [
   { id: "l1_mining", kind: "main", text: fill(T.mining, { n: FIRST_LAYER.miningDataPerSecond }), aria: T.ariaMining, target: "upgrades",
     done: s => count(s, "unlock_crypto_mining") > 0, reward: () => ({ credits: 100 }),
     progress: s => [Math.min(Math.floor(s.dataPerSecond), FIRST_LAYER.miningDataPerSecond), FIRST_LAYER.miningDataPerSecond] },
-  { id: "l1_rig", kind: "main", text: T.rig, aria: T.ariaRig, target: "crypto_tab",
+  // Rigs cost Nodes. After one hand Convert, purchases pay with data on their own; before it, point at Convert.
+  { id: "l1_rig", kind: "main", text: T.rig, aria: T.ariaRig, target: "crypto_tab", targetFor: needsConvert,
     done: s => sumOwned(s, MINING_RIG_IDS) > 0 },
-  { id: "l1_rigs", kind: "main", text: fill(T.rigs, { n: FIRST_LAYER.rigs }), aria: T.ariaRigs, target: "crypto_tab",
+  { id: "l1_rigs", kind: "main", text: fill(T.rigs, { n: FIRST_LAYER.rigs }), aria: T.ariaRigs, target: "crypto_tab", targetFor: needsConvert,
     done: s => sumOwned(s, MINING_RIG_IDS) >= FIRST_LAYER.rigs, progress: s => [Math.min(sumOwned(s, MINING_RIG_IDS), FIRST_LAYER.rigs), FIRST_LAYER.rigs],
     reward: s => ({ crypto: capCryptoReward(s, s.layerCost * 0.1) }) },
   { id: "l1_breach", kind: "main", text: T.fillLayer, aria: T.ariaFill, target: "ascend_button",
@@ -138,6 +147,8 @@ export const getLayerQuests = (totalAscensions: number): QuestDef[] => {
 
 export interface QuestView {
   def: QuestDef;
+  /** Where the hint points now (def.targetFor, else def.target). */
+  target: QuestTarget;
   done: boolean;
   /** True now in the game state (it may not be paid yet). */
   met: boolean;
@@ -157,7 +168,7 @@ export interface QuestBoard {
 
 export const getQuestBoard = (s: QuestSnapshot, questsDone: string[]): QuestBoard => {
   const quests = getLayerQuests(s.totalAscensions);
-  const views: QuestView[] = quests.map(def => ({ def, done: questsDone.includes(def.id), met: def.done(s), progress: def.progress?.(s) ?? null, reward: def.reward?.(s) ?? null }));
+  const views: QuestView[] = quests.map(def => ({ def, target: def.targetFor?.(s) ?? def.target, done: questsDone.includes(def.id), met: def.done(s), progress: def.progress?.(s) ?? null, reward: def.reward?.(s) ?? null }));
   const toComplete = views.filter(v => v.met && !v.done).map(v => v.def);
   const open = views.filter(v => !v.done && !v.met);
   const active = open.find(v => v.def.kind === "main") ?? null;
@@ -224,6 +235,8 @@ export const makeQuestSnapshot = (input: {
   upgrades: ReadonlyArray<{ id: string; count?: number }>;
   totalAscensions: number;
   totalClicks: number;
+  /** stats.manualSells; leave out where hand sales don't exist (the sim). */
+  manualSells?: number;
   layerCost: number;
 }): QuestSnapshot => {
   const owned: Record<string, number> = {};
@@ -232,6 +245,7 @@ export const makeQuestSnapshot = (input: {
   return {
     totalAscensions: Math.max(0, Math.floor(input.totalAscensions || 0)),
     totalClicks: Number(input.totalClicks) || 0,
+    manualSells: Number(input.manualSells) || 0,
     data: amount("data"),
     credits: amount("credits"),
     crypto: amount("crypto"),

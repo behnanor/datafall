@@ -31,6 +31,7 @@ import {
 import { STORY_FLOW_ENABLED } from '../../client/src/lib/story';
 import { isClickTabRevealed, isMiningRevealed, isAutoSellActive, CLICK_UNLOCK_ID, MINING_UNLOCK_ID } from '../../client/src/lib/firstHour';
 import { AUTO_SELL_UNLOCK_ASCENSION } from '../../client/src/lib/useGame';
+import { getQuestBoard, sumQuestRewards } from '../../client/src/lib/quests';
 
 // What-if knobs for tuning: ABYSSMULT (Abyss Core cost growth), ABYSSPCT (its % per level), BOONPCT (Surge/Deep Ledger %).
 if (process.env.ABYSSMULT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.costMultiplier = Number(process.env.ABYSSMULT);
@@ -46,7 +47,7 @@ const mode = (process.argv[2] || 'active') as 'active' | 'casual' | 'idle';
 const stopAsc = Number(process.argv[3] || 50);
 // PREMERGE=1 approximates v1.04 before PRs #8-#12: no protocols/events/contract share, no Paragon III/Abyss Core/boons.
 if (process.env.PREMERGE) { process.env.PROTO = '0'; process.env.EVENTS = '0'; process.env.CONTRACTS = '0'; }
-const OPT = { proto: env('PROTO'), events: env('EVENTS'), contracts: env('CONTRACTS'), paragon: env('PARAGON'), bosses: env('BOSSES') };
+const OPT = { quests: env('QUESTS'), proto: env('PROTO'), events: env('EVENTS'), contracts: env('CONTRACTS'), paragon: env('PARAGON'), bosses: env('BOSSES') };
 // SKILLS=clicker|automation|miner: v1.05 Skill Tree build (that path first, then SKILLS2 or the next path). Default: no skills.
 const BUILD = (process.env.SKILLS ?? '') as SkillPath | '';
 const PATH_ORDER: SkillPath[] = BUILD
@@ -101,6 +102,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   let soldPending = false;
   const phaseLog: string[] = [], firstBuy = new Set<string>();
   let halfAt = 0;
+  const questsDone: string[] = []; // quest ids carry their layer, so each run starts with none
   const startData = getHeadStartData(prestige, asc) * Number(process.env.HEADMULT ?? 1);
   let data = startData, credits = 0, crypto = 0;
   const need = getAscensionCost(asc);
@@ -117,8 +119,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   let nextEventIn = rollFirst(r, baseMods.eventRate);
   let lastEv: NetworkEventId | null = null;
   // contracts: a set every 60 s from the start of the run (claim the crypto ones, then refresh)
-  // New flow: no contracts in run 0 (the first-run goals replace them).
-  let contractSetsLeft = OPT.contracts && !(FLOW && asc === 0) ? CONTRACT_SETS : 0, nextContractAt = 30, cCrypto = 0, cPrestige = 0;
+  // New flow: quests (quests.ts) replace contracts, so no contracts at all.
+  let contractSetsLeft = OPT.contracts && !FLOW ? CONTRACT_SETS : 0, nextContractAt = 30, cCrypto = 0, cPrestige = 0;
   let mods = baseMods;
   let rates = { data: 0, credits: 0, crypto: 0 };
   const skills = learnedAt(asc);
@@ -160,6 +162,18 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
       }
     }
     if (!halfAt && crypto >= need / 2) halfAt = t;
+    // ---- quests (new flow): pay every quest that is met, like the game does ----
+    if (FLOW && OPT.quests) {
+      const owned: Record<string, number> = {};
+      for (const u of ups) owned[u.id] = u.count;
+      const snap = { totalAscensions: asc, totalClicks: CLICKS_PER_S * t, data, credits, crypto, dataPerSecond: rates.data, cryptoPerSecond: rates.crypto, layerCost: need, owned };
+      const board = getQuestBoard(snap, questsDone);
+      if (board.toComplete.length) {
+        const rw = sumQuestRewards(snap, board.toComplete);
+        data += rw.data ?? 0; credits += rw.credits ?? 0; crypto += rw.crypto ?? 0; cCrypto += rw.crypto ?? 0;
+        for (const q of board.toComplete) { questsDone.push(q.id); if (asc === 0 && process.env.PHASES) phaseLog.push(`${(t / 60).toFixed(1)}m quest ${q.id}`); }
+      }
+    }
     // ---- contracts ----
     if (contractSetsLeft > 0 && t >= nextContractAt) {
       contractSetsLeft--; nextContractAt = t + 60;

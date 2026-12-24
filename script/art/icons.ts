@@ -49,6 +49,23 @@ export const ICONS: Record<string, { build: (k: Kit) => void; yaw?: number; pitc
     k.light(ring(0.44, 0.04, 6), { at: [0, -0.5, 0], rot: [Math.PI / 2, 0, 0], color: '#fca5a5' });
     k.solid(new THREE.OctahedronGeometry(0.5).scale(1, 1.5, 1), { at: [0, 0.3, 0], color: C.cyan, lit: 0.65 });
   }, pitch: 0.35 },
+  relic_node_body: { build: k => {
+    k.solid(cyl(0.5, 0.5, 1.15, 8), { color: C.cyan, lit: 0.3 });
+    for (const s of [-1, 1]) k.solid(cyl(s > 0 ? 0.42 : 0.62, s > 0 ? 0.62 : 0.42, 0.26, 8), { at: [0, s * 0.72, 0], color: C.violet, lit: 0.5 });
+    k.light(cyl(0.515, 0.515, 0.6, 8, true), { color: C.cyan, opacity: 0.75 });
+    k.light(new THREE.OctahedronGeometry(0.2), { at: [0, 0, 0.56], color: '#ffffff' });
+  }, yaw: 0.4, pitch: 0.3 },
+  relic_node_head: { build: k => {
+    k.solid(extrude([[-0.8, -0.65], [0.8, -0.65], [0.95, 0.35], [0.46, -0.05], [0, 0.55], [-0.46, -0.05], [-0.95, 0.35]], 0.36, 0.03), { color: C.amber, lit: 0.6, angle: 40 });
+    k.light(new THREE.OctahedronGeometry(0.18), { at: [0, -0.2, 0.25], color: C.cyan });
+    k.light(ring(0.6, 0.05, 40), { at: [0, 0.85, 0], rot: [Math.PI / 2, 0, 0], color: C.cyan });
+  }, yaw: 0.35, pitch: 0.25 },
+  relic_node_accessory: { build: k => {
+    for (const s of [-1, 1]) [0, 1, 2].forEach(i => k.solid(
+      extrude([[0, 0], [0.95 - i * 0.14, 0.62 - i * 0.42], [1.02 - i * 0.16, 0.36 - i * 0.44], [0.1, -0.24]].map(([x, y]) => [x * s, y] as [number, number]), 0.1),
+      { at: [s * 0.1, 0.2 - i * 0.22, -i * 0.12], rot: [0, s * 0.3, 0], color: i === 2 ? C.violet : C.cyan, lit: 0.55 - i * 0.08 }));
+    k.solid(new THREE.OctahedronGeometry(0.28).scale(0.8, 1.6, 0.8), { color: C.violet, lit: 0.7 });
+  }, yaw: 0.2, pitch: 0.12 },
   black_market: { build: k => {
     k.solid(box(1.35, 0.95, 1.0), { at: [0, -0.2, 0], color: C.pink, lit: 0.24 });
     k.solid(box(1.45, 0.3, 1.1), { at: [0, 0.42, 0], color: C.pink, lit: 0.42 });

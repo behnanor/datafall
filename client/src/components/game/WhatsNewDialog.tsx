@@ -53,10 +53,10 @@ export function WhatsNewDialog({ language, ascensions, giftClaimed, seenVersion,
   const showGift = !manual && !giftClaimed;
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 backdrop-blur-sm" data-testid="whats-new">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-[min(660px,94vw)] max-h-[90vh] overflow-y-auto rounded-xl border border-fuchsia-500/40 bg-slate-950/95 p-6 shadow-2xl shadow-fuchsia-900/30">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center df-overlay" data-testid="whats-new">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-[min(660px,94vw)] max-h-[90vh] overflow-y-auto df-dialog df-c-pink p-6">
         <p className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.3em] text-fuchsia-300/80"><Sparkles className="h-3.5 w-3.5" /> DataFall v{latest.version} · {pick6(language, latest.title)}</p>
-        <h2 className="mt-2 text-2xl font-bold text-white">
+        <h2 className="df-dialog-title mt-2">
           {manual
             ? pick6(language, ["What's new", "Yenilikler", "Novidades", "Novedades", "Что нового", "更新内容"])
             : pick6(language, ["Welcome back, Operator", "Tekrar hoş geldin, Operatör", "Bem-vindo de volta, Operador", "Bienvenido de nuevo, Operador", "С возвращением, оператор", "欢迎回来，操作员"])}
@@ -115,12 +115,12 @@ export function WhatsNewDialog({ language, ascensions, giftClaimed, seenVersion,
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           {showGift ? (
-            <Button onClick={onClaimGift} className="h-11 flex-1 bg-gradient-to-r from-fuchsia-600 to-amber-500 font-bold hover:from-fuchsia-500 hover:to-amber-400" data-testid="button-welcome-gift">
+            <Button onClick={onClaimGift} className="h-11 flex-1 df-btn-main df-c-amber" data-testid="button-welcome-gift">
               <Gift className="mr-2 h-4 w-4" />
               {pick6(language, ["Open your welcome-back loot box", "Hoş geldin ganimet kutunu aç", "Abrir sua caixa de boas-vindas", "Abrir tu caja de bienvenida", "Открыть подарочный ящик", "打开回归战利品箱"])}
             </Button>
           ) : (
-            <Button onClick={onClose} className="h-11 flex-1 bg-fuchsia-600 hover:bg-fuchsia-500" data-testid="button-whats-new-close">
+            <Button onClick={onClose} className="h-11 flex-1 df-btn-main" data-testid="button-whats-new-close">
               {pick6(language, ["Back to the grid", "Ağa dön", "Voltar à grade", "Volver a la red", "Назад в сеть", "返回网络"])}
             </Button>
           )}

@@ -930,7 +930,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           src={getShipArt(options.art)}
           alt=""
           draggable={false}
-          width={216}
+          width={236}
           height={188}
           style={{ transform: options.art === 'market' ? 'scaleX(-1)' : undefined, maxWidth: 'none' }}
         />

@@ -57,6 +57,7 @@ export class Kit {
     const { at = [0, 0, 0], rot = [0, 0, 0], color = C.cyan, opacity = 1, parent = this.group } = opts;
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: THREE.DoubleSide }));
     mesh.layers.enable(GLOW);
+    mesh.userData.light = true;
     return this.place(mesh, at, rot, parent);
   }
 }
@@ -77,7 +78,9 @@ export const tube = (points: V3[], r: number, n = 40) =>
 
 let renderer: THREE.WebGLRenderer | null = null;
 
-export interface Shot { width: number; height: number; scale: number; view: number; yaw?: number; pitch?: number; center?: V3; bloom?: number; bloomRadius?: number }
+export interface Shot { width: number; height: number; scale: number; view: number; yaw?: number; pitch?: number; center?: V3; bloom?: number; bloomRadius?: number;
+  /** Draw only one part, for pictures that the game tints: the solids with their edges, or the lights with their bloom. */
+  only?: 'body' | 'light' }
 
 /** Renders the model with its bloom on a transparent background. */
 export function shoot(kit: Kit, shot: Shot): HTMLCanvasElement {
@@ -104,6 +107,15 @@ export function shoot(kit: Kit, shot: Shot): HTMLCanvasElement {
   cam.lookAt(c);
   scene.traverse(o => { if ((o as THREE.Light).isLight) o.layers.enable(GLOW); });
 
+  if (shot.only) scene.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (shot.only === 'body') { if (mesh.userData.light) mesh.visible = false; }
+    else if (mesh instanceof LineSegments2) mesh.visible = false;
+    else if (mesh.userData.light) mesh.renderOrder = 1; // after the invisible solids that hide them
+    else (mesh.material as THREE.Material).colorWrite = false;
+  });
+
   const grab = () => {
     renderer!.render(scene, cam);
     const out = document.createElement('canvas'); out.width = W; out.height = H;
@@ -120,16 +132,16 @@ export function shoot(kit: Kit, shot: Shot): HTMLCanvasElement {
   const glow = grab();
   scene.traverse(o => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh && !mesh.layers.isEnabled(GLOW)) (mesh.material as THREE.Material).colorWrite = true;
+    if (mesh.isMesh && !mesh.layers.isEnabled(GLOW) && shot.only !== 'light') (mesh.material as THREE.Material).colorWrite = true;
   });
 
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const g = out.getContext('2d')!;
   const blur = (r: number, a: number) => { g.filter = `blur(${r}px)`; g.globalAlpha = a; g.drawImage(glow, 0, 0); g.filter = 'none'; g.globalAlpha = 1; };
-  blur(Math.min(W, H) * bloomRadius, bloom * 0.7);
+  if (shot.only !== 'body') blur(Math.min(W, H) * bloomRadius, bloom * 0.7);
   g.drawImage(beauty, 0, 0);
   g.globalCompositeOperation = 'lighter';
-  blur(Math.min(W, H) * bloomRadius * 0.35, bloom * 0.8);
+  if (shot.only !== 'body') blur(Math.min(W, H) * bloomRadius * 0.35, bloom * 0.8);
   g.globalCompositeOperation = 'source-over';
   scene.remove(kit.group);
   return out;

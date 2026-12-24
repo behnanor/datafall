@@ -121,7 +121,7 @@ export function EquipBestButton({ language, slots, onDone }: { language: Languag
     <button
       type="button"
       onClick={handle}
-      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${pending > 0 ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.25)]' : 'border-slate-600 bg-slate-800/60 text-slate-300 hover:text-white'}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${pending > 0 ? 'df-btn-main df-c-green' : 'df-btn border-slate-600 text-slate-300'}`}
       data-testid="button-equip-best"
     >
       <Wand2 className="h-3.5 w-3.5" />

@@ -1,6 +1,7 @@
 import { useState, useCallback, DragEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Grid3X3, Trash2, Settings2, GripVertical } from 'lucide-react';
+import { getUpgradeArt } from '@/lib/uiArt';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Upgrade, MachinePosition, RoomLayout } from '@/lib/useGame';
@@ -14,20 +15,6 @@ interface RoomOrganizerProps {
 }
 
 const GRID_SIZE = 8;
-
-const getMachineIcon = (upgradeId: string): string => {
-  if (upgradeId.includes('data_miner')) return '💻';
-  if (upgradeId.includes('botnet')) return '🌐';
-  if (upgradeId.includes('quantum')) return '⚛️';
-  if (upgradeId.includes('ai_core')) return '🤖';
-  if (upgradeId.includes('neural')) return '🧠';
-  if (upgradeId.includes('crypto')) return '₿';
-  if (upgradeId.includes('blockchain')) return '⛓️';
-  if (upgradeId.includes('click')) return '👆';
-  if (upgradeId.includes('neural_implant')) return '🧿';
-  if (upgradeId.includes('reflex')) return '⚡';
-  return '🔧';
-};
 
 const getMachineColor = (category: string): string => {
   switch (category) {
@@ -119,7 +106,7 @@ export function RoomOrganizer({ upgrades, roomLayout, onUpdatePosition, onRemove
       <div className="flex items-center justify-between mb-3 px-1">
         <div className="flex items-center gap-2">
           <Settings2 className="w-5 h-5 text-purple-400" />
-          <h3 className="font-display text-lg text-purple-400">{titleLabel}</h3>
+          <h3 className="df-title df-c-violet">{titleLabel}</h3>
         </div>
         {roomLayout.machinePositions.length > 0 && (
           <Button
@@ -140,7 +127,7 @@ export function RoomOrganizer({ upgrades, roomLayout, onUpdatePosition, onRemove
       </p>
 
       <div className="mb-3">
-        <div className="relative p-3 bg-gradient-to-br from-purple-950/40 to-cyan-950/40 rounded-xl border border-purple-500/30 shadow-lg shadow-purple-500/10 overflow-hidden">
+        <div className="df-panel df-c-violet overflow-hidden p-3">
           {/* Grid floor pattern */}
           <div className="absolute inset-0 opacity-20 pointer-events-none rounded-xl overflow-hidden">
             <div className="w-full h-full" style={{ 
@@ -185,7 +172,7 @@ export function RoomOrganizer({ upgrades, roomLayout, onUpdatePosition, onRemove
                       onDragStart={(e) => handleDragStart(e, machineAt.upgradeId)}
                       onDragEnd={handleDragEnd}
                     >
-                      <span className="text-xl drop-shadow-lg">{getMachineIcon(upgrade.id)}</span>
+                      <img src={getUpgradeArt(upgrade.id)} alt="" draggable={false} className="h-full w-full object-contain" />
                       <motion.button
                         className="absolute -top-1 -right-1 w-4 h-4 bg-red-500/80 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
                         whileHover={{ scale: 1.1 }}
@@ -247,7 +234,7 @@ export function RoomOrganizer({ upgrades, roomLayout, onUpdatePosition, onRemove
                     {!placed && (
                       <GripVertical className="w-3 h-3 text-muted-foreground/50" />
                     )}
-                    <span className="text-lg">{getMachineIcon(upgrade.id)}</span>
+                    <img src={getUpgradeArt(upgrade.id)} alt="" draggable={false} className="h-full w-full object-contain" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium truncate">{upgrade.name}</p>
                       <p className="text-[10px] text-muted-foreground">

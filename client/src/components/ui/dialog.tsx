@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { localizeInlineText, useI18n } from "@/lib/i18n"
+import { getUiIcon, type UiIcon } from "@/lib/uiArt"
 import { cn } from "@/lib/utils"
 
 const isFloatingPickupTarget = (target: EventTarget | null): boolean =>
@@ -99,8 +100,8 @@ DialogFooter.displayName = "DialogFooter"
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & { art?: UiIcon }
+>(({ className, art, children, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
@@ -108,7 +109,10 @@ const DialogTitle = React.forwardRef<
       "df-dialog-title"
     )}
     {...props}
-  />
+  >
+    {art && <img src={getUiIcon(art)} alt="" draggable={false} />}
+    {children}
+  </DialogPrimitive.Title>
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName
 

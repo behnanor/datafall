@@ -45,7 +45,7 @@ export const TutorialPanel = memo(function TutorialPanel({
         className="fixed top-32 left-1/2 -translate-x-1/2 z-[30] w-[360px] max-w-[92vw] cursor-grab active:cursor-grabbing"
         data-testid="tutorial-welcome"
       >
-        <div className="bg-slate-900/95 border border-cyan-500/50 rounded-lg overflow-hidden shadow-xl shadow-cyan-500/10">
+        <div className="df-panel df-c-cyan overflow-hidden">
           <div className="bg-gradient-to-r from-cyan-500/20 to-purple-500/20 px-4 py-3 border-b border-cyan-500/30">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center">
@@ -64,7 +64,7 @@ export const TutorialPanel = memo(function TutorialPanel({
             <div className="flex gap-2">
               <Button
                 size="sm"
-                className="flex-1 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/50"
+                className="flex-1 df-btn-main"
                 onClick={onStart}
                 data-testid="button-start-tutorial"
               >
@@ -119,7 +119,7 @@ export const TutorialPanel = memo(function TutorialPanel({
       className="fixed top-32 left-1/2 -translate-x-1/2 z-[30] w-[360px] max-w-[92vw] cursor-grab active:cursor-grabbing"
       data-testid="tutorial-panel"
     >
-      <div className="bg-slate-900/95 border border-cyan-500/50 rounded-lg overflow-hidden shadow-xl shadow-cyan-500/10">
+      <div className="df-panel df-c-cyan overflow-hidden">
         <div 
           className="bg-gradient-to-r from-cyan-500/20 to-purple-500/20 px-3 py-2 border-b border-cyan-500/30 flex items-center justify-between"
         >

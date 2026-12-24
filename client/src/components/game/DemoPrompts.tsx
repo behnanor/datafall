@@ -42,7 +42,7 @@ export function DemoPrompts({ language, cryptoMiningUnlocked, hideButton = false
       <AnimatePresence>
         {showReminder && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-14 left-1/2 z-[61] w-[min(420px,92vw)] -translate-x-1/2 rounded-lg border border-cyan-500/40 bg-slate-950/95 p-4 shadow-2xl" data-testid="demo-mining-reminder">
+            className="fixed bottom-14 left-1/2 z-[61] w-[min(420px,92vw)] -translate-x-1/2 df-dialog df-c-cyan p-4" data-testid="demo-mining-reminder">
             <button type="button" onClick={dismiss} className="absolute right-2 top-2 text-slate-400 hover:text-white" aria-label="close"><X className="h-4 w-4" /></button>
             <p className="text-sm font-semibold text-cyan-100">
               {pick6(language, ["Crypto Mining online!", "Kripto Madenciliği açıldı!", "Mineração de Cripto ativa!", "¡Minería de Cripto activa!", "Майнинг крипты запущен!", "加密挖矿已上线！"])}
@@ -51,7 +51,7 @@ export function DemoPrompts({ language, cryptoMiningUnlocked, hideButton = false
               {pick6(language, [`The demo runs until ascension ${DEMO_ASCENSION_LIMIT}. The full game has 50 ascensions, a final boss, Endless mode, and your demo progress carries over.`, `Demo yükseliş ${DEMO_ASCENSION_LIMIT}'e kadar sürer. Tam oyunda 50 yükseliş, final bossu ve Sonsuz mod var; demo ilerlemen de taşınır.`, `A demo vai até a ascensão ${DEMO_ASCENSION_LIMIT}. O jogo completo tem 50 ascensões, um chefe final e o modo Infinito, e seu progresso é mantido.`, `La demo llega hasta la ascensión ${DEMO_ASCENSION_LIMIT}. El juego completo tiene 50 ascensiones, un jefe final y el modo Infinito, y tu progreso se conserva.`, `Демо длится до вознесения ${DEMO_ASCENSION_LIMIT}. В полной версии 50 вознесений, финальный босс и бесконечный режим, а прогресс сохраняется.`, `试玩可进行到第 ${DEMO_ASCENSION_LIMIT} 次飞升。完整版拥有 50 次飞升、最终首领和无尽模式，且试玩进度可继承。`])}
             </p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => { openStore(); dismiss(); }} className="rounded bg-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-fuchsia-500">
+              <button type="button" onClick={() => { openStore(); dismiss(); }} className="df-btn-main px-3 py-1.5 text-xs">
                 {pick6(language, ["View on Steam", "Steam'de gör", "Ver na Steam", "Ver en Steam", "Открыть в Steam", "在 Steam 查看"])}
               </button>
               <button type="button" onClick={dismiss} className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-300 hover:text-white">

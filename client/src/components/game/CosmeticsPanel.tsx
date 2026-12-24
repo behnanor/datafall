@@ -4,6 +4,7 @@ import { Check, Lock, Sparkles, Palette, Home, Crown, User, Cat, Star, Zap } fro
 import type { CharacterSkin, RoomTheme, CharacterAccessory, CharacterHeadStyle, CharacterPet, ClickEffect, LootBoxSkin } from '@/lib/useGame';
 import { localizeInlineText, useI18n } from '@/lib/i18n';
 import { getBoostLines, getRarityLabel } from '@/lib/gameLocale';
+import { TintedProp } from '@/components/game/TintedProp';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
 import { SlotStatBadge, CosmeticsGuide, EquipBestButton, AscensionSetMeter, type BestPickSlot } from '@/components/game/cosmeticsHelp';
 import { ASCENSION_SET_BONUS_PER_ITEM, ASCENSION_SET_BONUS_MAX } from '@/lib/useGame';
@@ -183,7 +184,7 @@ function ThemePreview({ colors, themeId }: { colors: { background: string; nebul
   const { language } = useI18n();
   if (themeId === 'paragon_singularity_vault') {
     return (
-      <div className="relative w-16 h-12 rounded overflow-hidden mx-auto border border-cyan-400/30 bg-[#040617]">
+      <div className="relative h-full w-full overflow-hidden border border-cyan-400/30 bg-[#040617]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_28%,rgba(34,211,238,0.28),transparent_40%),radial-gradient(circle_at_74%_26%,rgba(167,139,250,0.22),transparent_42%),linear-gradient(180deg,#050816_0%,#111827_100%)]" />
         <div className="absolute right-1.5 top-1.5 h-3.5 w-3.5 rounded-full border border-cyan-100/70 bg-slate-950 shadow-[0_0_10px_rgba(167,139,250,0.45)]" />
         <div className="absolute inset-x-1 bottom-1 h-5 [transform:perspective(120px)_rotateX(62deg)] rounded-sm border border-cyan-400/25 bg-[linear-gradient(180deg,rgba(34,211,238,0.12),rgba(76,29,149,0.28))]" />
@@ -195,25 +196,25 @@ function ThemePreview({ colors, themeId }: { colors: { background: string; nebul
 
   return (
     <div 
-      className="relative w-16 h-12 rounded overflow-hidden mx-auto"
+      className="relative h-full w-full overflow-hidden"
       style={{ background: colors.background }}
     >
       <div 
-        className="absolute top-0 left-0 w-6 h-6 rounded-full blur-md opacity-60"
+        className="absolute top-0 left-0 h-2/3 w-1/2 rounded-full blur-xl opacity-60"
         style={{ background: colors.nebula1 }}
       />
       <div 
-        className="absolute bottom-0 right-0 w-4 h-4 rounded-full blur-sm opacity-50"
+        className="absolute top-1/4 right-0 h-1/2 w-1/3 rounded-full blur-lg opacity-50"
         style={{ background: colors.nebula2 }}
       />
-      <div className="absolute bottom-0 left-0 right-0 h-4 flex">
+      <div className="absolute bottom-0 left-0 right-0 h-1/3 flex">
         <div className="flex-1" style={{ background: colors.floorLight }} />
         <div className="flex-1" style={{ background: colors.floorDark }} />
         <div className="flex-1" style={{ background: colors.floorLight }} />
         <div className="flex-1" style={{ background: colors.floorDark }} />
       </div>
       <div 
-        className="absolute bottom-0 left-0 right-0 h-4 border-t"
+        className="absolute bottom-0 left-0 right-0 h-1/3 border-t"
         style={{ borderColor: colors.gridBorder }}
       />
     </div>
@@ -813,34 +814,7 @@ function ClickEffectPreview({ effectId }: { effectId: string }) {
 }
 
 function BoxSkinPreview({ skin }: { skin: LootBoxSkin }) {
-  return (
-    <div className="relative mx-auto h-12 w-16 [perspective:700px]">
-      <div
-        className="absolute inset-0 rounded border [transform:translateZ(8px)]"
-        style={{
-          borderColor: skin.colors.accent,
-          background: `linear-gradient(180deg, ${skin.colors.bodyFrom} 0%, ${skin.colors.bodyVia} 55%, ${skin.colors.bodyTo} 100%)`,
-          boxShadow: `0 0 10px ${skin.colors.glow}`,
-        }}
-      />
-      <div
-        className="absolute left-0.5 top-1 h-9 w-2.5 rounded border [transform:rotateY(-62deg)_translateZ(2px)]"
-        style={{ borderColor: skin.colors.accent, background: skin.colors.sideLeft }}
-      />
-      <div
-        className="absolute right-0.5 top-1 h-9 w-2.5 rounded border [transform:rotateY(62deg)_translateZ(2px)]"
-        style={{ borderColor: skin.colors.accent, background: skin.colors.sideRight }}
-      />
-      <div
-        className="absolute left-1/2 top-0.5 h-3.5 w-12 -translate-x-1/2 rounded border [transform:rotateX(65deg)_translateZ(9px)]"
-        style={{
-          borderColor: skin.colors.accent,
-          background: `linear-gradient(180deg, ${skin.colors.topFrom} 0%, ${skin.colors.topTo} 100%)`,
-        }}
-      />
-      <div className="absolute left-1/2 top-4 h-6 w-[2px] -translate-x-1/2 rounded-full [transform:translateZ(9px)]" style={{ background: skin.colors.core }} />
-    </div>
-  );
+  return <TintedProp name="crate" color={skin.colors.accent} light={skin.colors.core} size={56} />;
 }
 
 interface BoostStats {
@@ -866,7 +840,8 @@ function CosmeticCard({
   boost,
   ascensionRequirement,
   totalAscensions,
-  equippedBoost
+  equippedBoost,
+  wide = false
 }: { 
   name: string;
   price: number;
@@ -883,127 +858,59 @@ function CosmeticCard({
   totalAscensions?: number;
   // Boost of the item currently equipped in this slot, for the comparison line.
   equippedBoost?: BoostStats;
+  /** The preview fills the whole stage (room themes). */
+  wide?: boolean;
 }) {
   const { language } = useI18n();
   const l = (en: string, tr: string, pt: string, es?: string, ru?: string) => localizeInlineText(language, en, tr, pt, es, ru);
-  const rarityColors = {
-    common: { border: 'border-slate-500', glow: '', text: 'text-slate-400' },
-    uncommon: { border: 'border-green-500', glow: 'shadow-green-500/20 shadow-lg', text: 'text-green-400' },
-    rare: { border: 'border-blue-500', glow: 'shadow-blue-500/20 shadow-lg', text: 'text-blue-400' },
-    epic: { border: 'border-purple-500', glow: 'shadow-purple-500/30 shadow-lg', text: 'text-purple-400' },
-    legendary: { border: 'border-amber-500', glow: 'shadow-amber-500/40 shadow-xl', text: 'text-amber-400' },
-  };
-
-  const colors = rarityColors[rarity];
-  const currencyColor = currency === 'credits' ? 'text-amber-400' : currency === 'crypto' ? 'text-red-400' : 'text-amber-400';
   const boostLines = getBoostLines(boost, language, 'compact');
   const defaultLabel = l('Default', 'Varsayılan', 'Padrao', 'Por Defecto');
   const equippedLabel = l('Equipped', 'Takılı', 'Equipado', 'Equipado');
   const equipLabel = l('Equip', 'Tak', 'Equipar', 'Equipar');
   const ascendLabel = l(`Ascend ${ascensionRequirement}x`, `Yükseliş ${ascensionRequirement}x`, `Ascensão ${ascensionRequirement}x`, `Ascensión ${ascensionRequirement}x`);
   
-  const CurrencyDisplay = () => {
-    if (currency === 'credits') return <span>â‚¡</span>;
-    if (currency === 'crypto') return <CryptoIcon />;
-    return <Crown className="w-4 h-4" />;
-  };
 
-  const CurrencyDisplayFixed = () => {
-    if (currency === 'credits') return <CurrencyIcon kind="credits" className="w-4 h-4" />;
-    if (currency === 'crypto') return <CurrencyIcon kind="crypto" className="w-4 h-4" />;
-    if (currency === 'data') return <CurrencyIcon kind="data" className="w-4 h-4" />;
-    return <CurrencyIcon kind="ascension" className="w-4 h-4" />;
-  };
+
+  const slug = name.toLowerCase().replace(/\s+/g, '-');
+  const locked = !owned && ascensionRequirement !== undefined && totalAscensions !== undefined && totalAscensions < ascensionRequirement;
+  const sum = (b?: BoostStats) => Object.values(b || {}).reduce((total: number, v) => total + (typeof v === 'number' ? v : 0), 0);
+  const delta = sum(boost) - sum(equippedBoost);
 
   return (
-    <motion.div
-      className={`relative p-3 rounded-lg border-2 ${colors.border} ${colors.glow} bg-slate-900/80 backdrop-blur-sm`}
-      whileHover={{ scale: 1.02 }}
-      transition={{ duration: 0.2 }}
-      data-testid={`cosmetic-card-${name.toLowerCase().replace(/\s+/g, '-')}`}
-    >
-      {equipped && (
-        <div className="absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full flex items-center justify-center z-10">
-          <Check className="w-4 h-4 text-white" />
-        </div>
-      )}
-      
-      <div className="mb-2">
-        {children}
-      </div>
-      
-      <h4 className={`text-sm font-semibold text-center ${colors.text} mb-1`}>{name}</h4>
-      <p className={`-mt-1 mb-1 text-[9px] uppercase tracking-widest text-center ${colors.text} opacity-80`}>{getRarityLabel(rarity, language)}</p>
-      
+    <div className="df-item" style={rarityAccent(rarity)} data-equipped={equipped} data-locked={locked} data-testid={`cosmetic-card-${slug}`}>
+      {equipped && <span className="df-check"><Check className="h-4 w-4" /></span>}
+      <div className={`df-stage ${wide ? 'df-stage--fill' : ''}`}>{children}</div>
+      <h4 className="mt-2 text-center text-sm font-semibold leading-tight text-slate-50">{name}</h4>
+      <p className="text-center text-[10px] font-semibold" style={{ color: 'var(--ac)' }}>{getRarityLabel(rarity, language)}</p>
       {boostLines.length > 0 && (
-        <div className="text-xs font-bold text-center text-cyan-100 mb-1 space-y-0.5">
+        <div className="mt-1 text-center text-xs font-semibold text-slate-200">
           {boostLines.map((line) => <div key={line}>{line}</div>)}
         </div>
       )}
-      {!equipped && boost && (() => {
-        const sum = (b?: BoostStats) => Object.values(b || {}).reduce((total: number, v) => total + (typeof v === 'number' ? v : 0), 0);
-        const delta = sum(boost) - sum(equippedBoost);
-        if (!sumHasValues(boost)) return null;
-        return (
-          <p className={`mb-1 text-center text-[10px] font-mono ${delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-red-300' : 'text-slate-400'}`} data-testid="cosmetic-compare">
-            {delta > 0 ? `▲ +${delta}%` : delta < 0 ? `▼ ${delta}%` : '='} {l('vs equipped', 'takılıya göre', 'vs equipado', 'vs equipado', 'к надетому')}
-          </p>
-        );
-      })()}
-      
-      {owned ? (
-        equipped ? (
-          <p className="text-xs text-center text-green-400">{price === 0 ? defaultLabel : equippedLabel}</p>
-        ) : (
-          <button
-            onClick={onEquip}
-            className="w-full py-1 px-2 text-xs bg-cyan-600 hover:bg-cyan-500 text-white rounded transition-colors"
-            data-testid={`button-equip-${name.toLowerCase().replace(/\s+/g, '-')}`}
-          >
-            {equipLabel}
-          </button>
-        )
-      ) : (
-        <>
-          {ascensionRequirement !== undefined && totalAscensions !== undefined && totalAscensions < ascensionRequirement ? (
-            <button
-              disabled
-              className="w-full py-1 px-2 text-xs bg-slate-700 text-slate-500 cursor-not-allowed rounded transition-colors flex items-center justify-center gap-1"
-              data-testid={`button-locked-${name.toLowerCase().replace(/\s+/g, '-')}`}
-            >
-              <Lock className="w-3 h-3" />
-              <span className="text-xs">{ascendLabel}</span>
-            </button>
-          ) : (
-            <button
-              onClick={onBuy}
-              disabled={!canAfford}
-              className={`w-full py-1 px-2 text-xs rounded transition-colors flex items-center justify-center gap-1 ${
-                canAfford 
-                  ? 'bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white' 
-                  : 'bg-slate-700 text-slate-500 cursor-not-allowed'
-              }`}
-              data-testid={`button-buy-${name.toLowerCase().replace(/\s+/g, '-')}`}
-            >
-              {canAfford ? (
-                <>
-                  <span className={currencyColor}><CurrencyDisplayFixed /></span>
-                  {formatNumber(price)}
-                </>
-              ) : (
-                <>
-                  <Lock className="w-3 h-3" />
-                  <span className={currencyColor}><CurrencyDisplayFixed /></span>
-                  {formatNumber(price)}
-                </>
-              )}
-            </button>
-          )}
-        </>
+      {!equipped && sumHasValues(boost) && (
+        <p className={`text-center text-[10px] ${delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-red-300' : 'text-slate-400'}`} data-testid="cosmetic-compare">
+          {delta > 0 ? `▲ +${delta}%` : delta < 0 ? `▼ ${delta}%` : '='} {l('vs equipped', 'takılıya göre', 'vs equipado', 'vs equipado', 'к надетому')}
+        </p>
       )}
-    </motion.div>
+      <div className="df-item-foot">
+        {equipped ? (
+          <span className="df-state" data-kind="equipped">{price === 0 ? defaultLabel : equippedLabel}</span>
+        ) : owned ? (
+          <button type="button" onClick={onEquip} className="df-btn-main df-c-cyan df-buy" data-testid={`button-equip-${slug}`}>{equipLabel}</button>
+        ) : locked ? (
+          <button type="button" disabled className="df-btn-main df-buy" data-testid={`button-locked-${slug}`}><Lock className="h-3.5 w-3.5" />{ascendLabel}</button>
+        ) : (
+          <button type="button" onClick={onBuy} disabled={!canAfford} className="df-btn-main df-c-green df-buy" data-testid={`button-buy-${slug}`}>
+            <CurrencyIcon kind={currency} className="h-4 w-4" />{formatNumber(price)}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
+
+const RARITY_COLOR = { common: '#94a3b8', uncommon: '#34d399', rare: '#38bdf8', epic: '#c084fc', legendary: '#fbbf24' } as const;
+const rarityAccent = (rarity: keyof typeof RARITY_COLOR) => ({ '--ac': RARITY_COLOR[rarity] }) as React.CSSProperties;
 
 export const CosmeticsPanel = React.memo(function CosmeticsPanel({
   data,
@@ -1175,35 +1082,26 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
         );
       })()}
 
-      <div className="flex gap-1 mb-4 p-1 bg-slate-800/50 rounded-lg">
+      <div className="df-tabs df-c-violet mb-3">
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
-            }`}
-            data-testid={`tab-${tab.id}`}
-          >
-            <tab.icon className="w-4 h-4" />
+          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} data-state={activeTab === tab.id ? 'active' : 'inactive'} data-testid={`tab-${tab.id}`}>
+            <tab.icon className="h-4 w-4" />
             {tab.label}
           </button>
         ))}
       </div>
 
-      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-thin scrollbar-thumb-purple-600 scrollbar-track-slate-800 space-y-6 pr-2">
+      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto space-y-6 pr-2">
         {activeTab === 'character' && (
           <>
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Palette className="w-4 h-4 text-cyan-400" />
-                <h3 className="text-sm font-semibold text-cyan-400 uppercase tracking-wider">{characterSkinsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{characterSkinsLabel}</h3>
                 <span className="text-xs text-slate-500">({creditsLabel})</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {skins.map((skin) => (
                     <CosmeticCard
@@ -1230,11 +1128,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <User className="w-4 h-4 text-rose-400" />
-                <h3 className="text-sm font-semibold text-rose-400 uppercase tracking-wider">{headStylesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{headStylesLabel}</h3>
                 <span className="text-xs text-slate-500">({creditsLabel})</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {headStyles.map((head) => (
                     <CosmeticCard
@@ -1261,11 +1159,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Crown className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{accessoriesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{accessoriesLabel}</h3>
                 <span className="text-xs text-slate-500">({creditsLabel})</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {accessories.map((acc) => (
                     <CosmeticCard
@@ -1292,36 +1190,31 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Zap className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-semibold text-amber-400 uppercase tracking-wider">{clickEffectsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{clickEffectsLabel}</h3>
                 <span className="text-xs text-slate-500">{lootBoxExclusiveLabel}</span>
                 <SlotStatBadge stat="crit" language={language} />
               </div>
               <p className="mb-3 text-xs text-slate-400">
                 {clickEffectsSubtitle}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <AnimatePresence>
                   {clickEffects.map((effect) => {
                     const owned = ownedClickEffects.has(effect.id);
                     const equipped = activeClickEffect === effect.id;
-                    const rarityClasses: Record<'rare' | 'epic' | 'legendary', string> = {
-                      rare: 'border-blue-500 shadow-blue-500/20 shadow-lg',
-                      epic: 'border-purple-500 shadow-purple-500/30 shadow-lg',
-                      legendary: 'border-amber-500 shadow-amber-500/35 shadow-xl',
-                    };
+                    
                     return (
-                      <motion.div
+                      <div
                         key={effect.id}
-                        className={`relative rounded-lg border-2 bg-slate-900/80 p-3 backdrop-blur-sm ${rarityClasses[effect.rarity]}`}
-                        whileHover={{ scale: 1.02 }}
-                        transition={{ duration: 0.2 }}
+                        className="df-item"
+                        style={rarityAccent(effect.rarity)}
+                        data-equipped={equipped}
+                        data-locked={!owned}
                       >
                         {equipped && (
-                          <div className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-green-500">
-                            <Check className="h-4 w-4 text-white" />
-                          </div>
+                          <span className="df-check"><Check className="h-4 w-4" /></span>
                         )}
-                        <div className="mb-2">
+                        <div className="df-stage mb-2">
                           <ClickEffectPreview effectId={effect.id} />
                         </div>
                         <h4 className="mb-1 text-center text-sm font-semibold text-cyan-300">{effect.name}</h4>
@@ -1339,12 +1232,12 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                         ) : (
                           <button
                             onClick={() => onEquipClickEffect(effect.id)}
-                            className="w-full rounded bg-cyan-600 py-1 px-2 text-xs text-white transition-colors hover:bg-cyan-500"
+                            className="df-btn-main df-c-cyan df-buy"
                           >
                             {equipStateLabel}
                           </button>
                         )}
-                      </motion.div>
+                      </div>
                     );
                   })}
                 </AnimatePresence>
@@ -1354,39 +1247,32 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Sparkles className="w-4 h-4 text-cyan-300" />
-                <h3 className="text-sm font-semibold text-cyan-300 uppercase tracking-wider">{lootBoxSkinsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{lootBoxSkinsLabel}</h3>
                 <span className="text-xs text-slate-500">{lootBoxExclusiveLabel}</span>
                 <SlotStatBadge stat="style" language={language} />
               </div>
               <p className="mb-3 text-xs text-slate-400">
                 {lootBoxSkinsSubtitle}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <AnimatePresence>
                   {boxSkins.map((skin) => {
                     const owned = ownedBoxSkins.has(skin.id);
                     const equipped = activeBoxSkin === skin.id;
-                    const rarityClasses: Record<'common' | 'uncommon' | 'rare' | 'epic' | 'legendary', string> = {
-                      common: 'border-slate-500',
-                      uncommon: 'border-green-500',
-                      rare: 'border-blue-500 shadow-blue-500/20 shadow-lg',
-                      epic: 'border-purple-500 shadow-purple-500/30 shadow-lg',
-                      legendary: 'border-amber-500 shadow-amber-500/35 shadow-xl',
-                    };
+                    
 
                     return (
-                      <motion.div
+                      <div
                         key={skin.id}
-                        className={`relative rounded-lg border-2 bg-slate-900/80 p-3 backdrop-blur-sm ${rarityClasses[skin.rarity]}`}
-                        whileHover={{ scale: 1.02 }}
-                        transition={{ duration: 0.2 }}
+                        className="df-item"
+                        style={rarityAccent(skin.rarity)}
+                        data-equipped={equipped}
+                        data-locked={!owned}
                       >
                         {equipped && (
-                          <div className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-green-500">
-                            <Check className="h-4 w-4 text-white" />
-                          </div>
+                          <span className="df-check"><Check className="h-4 w-4" /></span>
                         )}
-                        <div className="mb-2">
+                        <div className="df-stage mb-2">
                           <BoxSkinPreview skin={skin} />
                         </div>
                         <h4 className="mb-1 text-center text-sm font-semibold text-cyan-300">{skin.name}</h4>
@@ -1402,12 +1288,12 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                         ) : (
                           <button
                             onClick={() => onEquipBoxSkin(skin.id)}
-                            className="w-full rounded bg-cyan-600 py-1 px-2 text-xs text-white transition-colors hover:bg-cyan-500"
+                            className="df-btn-main df-c-cyan df-buy"
                           >
                             {equipStateLabel}
                           </button>
                         )}
-                      </motion.div>
+                      </div>
                     );
                   })}
                 </AnimatePresence>
@@ -1420,11 +1306,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
           <section>
             <div className="flex items-center gap-2 mb-3">
               <Home className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-semibold text-amber-400 uppercase tracking-wider">{roomThemesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{roomThemesLabel}</h3>
               <span className="text-xs text-slate-500">({creditsLabel})</span>
               <SlotStatBadge stat="crypto" language={language} />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <AnimatePresence>
                 {themes.map((theme) => (
                   <CosmeticCard
@@ -1440,6 +1326,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                     onEquip={() => onEquipTheme(theme.id)}
                     rarity={theme.rarity}
                     boost={theme.boost}
+                    wide
                   >
                     <ThemePreview colors={theme.colors} themeId={theme.id} />
                   </CosmeticCard>
@@ -1454,11 +1341,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Cat className="w-4 h-4 text-emerald-400" />
-                <h3 className="text-sm font-semibold text-emerald-400 uppercase tracking-wider">{companionPetsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{companionPetsLabel}</h3>
                 <span className="text-xs text-slate-500">({creditsLabel})</span>
                 <SlotStatBadge stat="click" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {pets.map((pet) => (
                     <CosmeticCard
@@ -1495,11 +1382,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Palette className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{ascensionSkinsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{ascensionSkinsLabel}</h3>
                 <span className="text-xs text-slate-500">{ascensionCurrencyLabel}</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {ascensionSkins.map((skin) => (
                     <CosmeticCard
@@ -1528,11 +1415,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <User className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{ascensionHeadStylesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{ascensionHeadStylesLabel}</h3>
                 <span className="text-xs text-slate-500">{ascensionCurrencyLabel}</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {ascensionHeadStyles.map((head) => (
                     <CosmeticCard
@@ -1561,11 +1448,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Crown className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{ascensionAccessoriesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{ascensionAccessoriesLabel}</h3>
                 <span className="text-xs text-slate-500">{ascensionCurrencyLabel}</span>
                 <SlotStatBadge stat="production" language={language} />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {ascensionAccessories.map((acc) => (
                     <CosmeticCard
@@ -1594,11 +1481,11 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Home className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{ascensionRoomThemesLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{ascensionRoomThemesLabel}</h3>
                 <span className="text-xs text-slate-500">{ascensionCurrencyLabel}</span>
                 <SlotStatBadge stat="crypto" language={language} />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <AnimatePresence>
                   {ascensionThemes.map((theme) => (
                     <CosmeticCard
@@ -1614,6 +1501,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       onEquip={() => onEquipTheme(theme.id)}
                       rarity={theme.rarity}
                       boost={theme.boost}
+                    wide
                       totalAscensions={totalAscensions}
                       ascensionRequirement={theme.ascensionRequirement || 0}
                     >
@@ -1627,33 +1515,27 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <Star className="w-4 h-4 text-fuchsia-400" />
-                <h3 className="text-sm font-semibold text-fuchsia-400 uppercase tracking-wider">{ascensionPetsLabel}</h3>
+                <h3 className="df-dialog-title !text-base">{ascensionPetsLabel}</h3>
                 <span className="text-xs text-slate-500">{milestoneUnlocksLabel}</span>
                 <SlotStatBadge stat="click" language={language} />
               </div>
               <p className="text-xs text-slate-400 mb-3">{ascensionPetsSubtitle}</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <AnimatePresence>
                   {ascensionPets.map((pet) => {
                     const isUnlocked = ownedAscensionPets.has(pet.id);
                     const requirement = pet.ascensionRequirement || 0;
                     return (
-                      <motion.div
+                      <div
                         key={pet.id}
-                        className={`relative p-3 rounded-lg border-2 ${
-                          isUnlocked 
-                            ? 'border-fuchsia-500 shadow-fuchsia-500/30 shadow-lg' 
-                            : 'border-slate-600 opacity-60'
-                        } bg-slate-900/80 backdrop-blur-sm`}
-                        whileHover={{ scale: isUnlocked ? 1.02 : 1 }}
-                        transition={{ duration: 0.2 }}
+                        className="df-item df-c-pink"
+                        data-equipped={activeAscensionPet === pet.id}
+                        data-locked={!isUnlocked}
                       >
                         {activeAscensionPet === pet.id && (
-                          <div className="absolute -top-2 -right-2 w-6 h-6 bg-fuchsia-500 rounded-full flex items-center justify-center z-10">
-                            <Check className="w-4 h-4 text-white" />
-                          </div>
+                          <span className="df-check"><Check className="h-4 w-4" /></span>
                         )}
-                        <div className="mb-2">
+                        <div className="df-stage mb-2">
                           <AscensionPetPreview petId={pet.id} />
                         </div>
                         <h4 className={`text-sm font-semibold text-center mb-1 ${isUnlocked ? 'text-fuchsia-400' : 'text-slate-500'}`}>
@@ -1671,7 +1553,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                           ) : (
                             <button
                               onClick={() => onEquipAscensionPet(pet.id)}
-                              className="w-full py-1 px-2 text-xs bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded transition-colors"
+                              className="df-btn-main df-c-cyan df-buy"
                             >
                               {equipStateLabel}
                             </button>
@@ -1682,7 +1564,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                             <span>{l(`Ascension ${requirement}x`, `Yükseliş ${requirement}x`, `Ascensão ${requirement}x`, `Ascensión ${requirement}x`)}</span>
                           </div>
                         )}
-                      </motion.div>
+                      </div>
                     );
                   })}
                 </AnimatePresence>
@@ -1690,7 +1572,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
               {activeAscensionPet !== 'none' && (
                 <button
                   onClick={() => onEquipAscensionPet('none')}
-                  className="mt-3 w-full py-1.5 px-3 text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 rounded transition-colors"
+                  className="df-btn mt-3 w-full border border-slate-600 px-3 py-2 text-xs text-slate-200"
                 >
                   {unequipAscensionPetLabel}
                 </button>

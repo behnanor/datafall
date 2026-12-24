@@ -28,6 +28,7 @@ import { SkillHud, SkillProcLayer, SkillTreeDialog } from '@/components/game/Ski
 import { hasLearnableSkill } from '@/lib/skillTree';
 import { CSSCharacter } from '@/components/game/CyberpunkRoom';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
+import { getUiIcon, type UiIcon } from '@/lib/uiArt';
 import { toast } from '@/hooks/use-toast';
 
 const BossEncounter = lazy(() => import('@/components/game/BossEncounter').then(m => ({ default: m.BossEncounter })));
@@ -1143,46 +1144,9 @@ export default function GamePage() {
     return resources.crypto.amount >= price;
   }, [isCryptoRelicShopUnlocked, ownedMachineBoxSkinsSet, resources.crypto.amount]);
 
-  const renderRelicGlyph = useCallback((relicId: string) => {
-    if (relicId === 'relic_node_body') {
-      return (
-        <div className="relative mx-auto h-14 w-10">
-          <div className="absolute left-1 top-1 h-12 w-8 rounded-[8px] border border-cyan-300/70 bg-gradient-to-b from-cyan-300/35 via-blue-500/35 to-violet-500/35 shadow-[0_0_16px_rgba(34,211,238,0.6)]" />
-          <div className="absolute left-3 top-3 h-2 w-4 rounded bg-cyan-100/70" />
-        </div>
-      );
-    }
-    if (relicId === 'relic_node_head') {
-      return (
-        <svg width="54" height="52" viewBox="0 0 54 52" className="mx-auto">
-          <defs>
-            <linearGradient id="relic-head-glyph-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fde047" />
-              <stop offset="50%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#a855f7" />
-            </linearGradient>
-          </defs>
-          <path d="M8 39 L8 20 L16 26 L27 10 L38 26 L46 20 L46 39 Z" fill="url(#relic-head-glyph-grad)" fillOpacity="0.45" stroke="#facc15" strokeWidth="2" />
-          <circle cx="27" cy="17" r="3" fill="#67e8f9" />
-          <ellipse cx="27" cy="6.5" rx="13" ry="4" fill="none" stroke="#67e8f9" strokeWidth="1.8" opacity="0.9" />
-        </svg>
-      );
-    }
-    return (
-      <svg width="64" height="44" viewBox="0 0 64 44" className="mx-auto">
-        <defs>
-          <linearGradient id="relic-wing-glyph-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#67e8f9" />
-            <stop offset="55%" stopColor="#22d3ee" />
-            <stop offset="100%" stopColor="#c084fc" />
-          </linearGradient>
-        </defs>
-        <path d="M6 34 Q18 13 30 22 Q23 29 11 38 Z" fill="url(#relic-wing-glyph-grad)" fillOpacity="0.4" stroke="#67e8f9" strokeWidth="1.8" />
-        <path d="M58 34 Q46 13 34 22 Q41 29 53 38 Z" fill="url(#relic-wing-glyph-grad)" fillOpacity="0.4" stroke="#67e8f9" strokeWidth="1.8" />
-        <path d="M30 22 L20 30 M34 22 L44 30" stroke="#a5f3fc" strokeWidth="1.5" opacity="0.8" />
-      </svg>
-    );
-  }, []);
+  const renderRelicGlyph = useCallback((relicId: string) => (
+    <img src={getUiIcon(relicId as UiIcon)} alt="" draggable={false} className="h-11 w-11" />
+  ), []);
 
   const formatPrestigeEffect = useCallback((upgrade: (typeof prestigeUpgrades)[number], level: number): string => {
     if (level <= 0) return t('prestigePanel.noBonus');
@@ -2357,7 +2321,7 @@ export default function GamePage() {
             setUserClosedLeftPanel(false);
           }
         }}
-        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-r-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
+        className="fixed top-1/2 -translate-y-1/2 z-40 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-r-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
         animate={{ left: leftPanelOpen ? 320 : 0 }}
         transition={{ duration: 0.3, ease: "easeInOut" }}
         data-testid="button-toggle-left-panel"
@@ -2477,7 +2441,7 @@ export default function GamePage() {
             setUserClosedRightPanel(false);
           }
         }}
-        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-l-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
+        className="fixed top-1/2 -translate-y-1/2 z-40 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-l-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
         animate={{ right: rightPanelOpen ? 384 : 0 }}
         transition={{ duration: 0.3, ease: "easeInOut" }}
         data-testid="button-toggle-right-panel"
@@ -2606,14 +2570,12 @@ export default function GamePage() {
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[200] bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-500/50 rounded-lg px-6 py-4 shadow-2xl backdrop-blur-md"
+            className="df-panel df-c-amber pointer-events-none !fixed bottom-6 left-1/2 z-[45] -translate-x-1/2 py-2 pl-2 pr-6"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-amber-500/20 rounded-full flex items-center justify-center">
-                <Trophy className="w-5 h-5 text-amber-400" />
-              </div>
+              <img src={getUiIcon('achievements')} alt="" className="h-14 w-14" />
               <div>
-                <p className="text-xs text-amber-300 uppercase tracking-wider">{l('Achievement Unlocked!', 'Başarım Açıldı!', 'Conquista Desbloqueada!', 'Logro Desbloqueado!')}</p>
+                <p className="df-num text-xs text-amber-300">{l('Achievement Unlocked!', 'Başarım Açıldı!', 'Conquista Desbloqueada!', 'Logro Desbloqueado!')}</p>
                 <p className="font-bold text-amber-100">{newlyUnlockedAchievement.name}</p>
                 <p className="text-xs text-muted-foreground">{newlyUnlockedAchievement.description}</p>
               </div>

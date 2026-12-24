@@ -81,10 +81,10 @@ export function SkillTreeDialog({ open, onOpenChange, state, ascensions, languag
   const resetSpent = state.resetAt === ascensions;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="z-[54] max-h-[92vh] max-w-4xl overflow-y-auto border-emerald-500/35 bg-card/95" data-testid="skill-tree-dialog">
+      <DialogContent className="df-c-green z-[54] max-h-[92vh] max-w-4xl overflow-y-auto" data-testid="skill-tree-dialog">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-display text-xl text-emerald-300">
-            <GitBranch className="h-5 w-5" /> {ui("title")}
+          <DialogTitle art="skill_tree">
+            {ui("title")}
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-2.5">

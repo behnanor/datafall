@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Shield, Zap, Skull, Trophy, AlertTriangle, Target, Keyboard } from "lucide-react";
 import { localizeInlineText, localizeText, useI18n, type LocalizedText } from "@/lib/i18n";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
+import { getBossArt } from '@/lib/uiArt';
 
 interface BossEncounterProps {
   isOpen: boolean;
@@ -69,14 +70,6 @@ const BOSS_LEVELS = [
 // v1.04: from ascension 11 on, the boss rotates through six designs instead of "The Architect" every time
 // (asc 10 to 49). Same difficulty for all six; modifiers still add the twist. One extra second vs the Architect.
 type BossShape = "hexagon" | "diamond" | "octagon" | "triangle" | "star" | "square";
-const BOSS_SHAPES: Record<BossShape, string> = {
-  hexagon: "50,15 85,32.5 85,67.5 50,85 15,67.5 15,32.5",
-  diamond: "50,8 92,50 50,92 8,50",
-  octagon: "35,12 65,12 88,35 88,65 65,88 35,88 12,65 12,35",
-  triangle: "50,6 94,88 6,88",
-  star: "50,6 62,36 94,38 69,58 78,90 50,72 22,90 31,58 6,38 38,36",
-  square: "16,16 84,16 84,84 16,84",
-};
 const LATE_BOSS_FIRST_INDEX = 10;
 const LATE_BOSSES: Array<{ name: LocalizedText; baseClicks: number; bossMultiplier: number; timeLimit: number; color: string; shape: BossShape }> = [
   { name: { en: "Black ICE", tr: "Kara ICE", "pt-BR": "ICE Negro", es: "ICE Negro", ru: "Чёрный ЛЁД", "zh-CN": "黑冰" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#38bdf8", shape: "diamond" },
@@ -153,7 +146,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const bossPhased = phase === 'battle' && isPhasedAt(battleNow);
   
   const currentBoss = kind === "finale" ? FINAL_BOSS : kind === "signal" ? SIGNAL_BOSS : kind === "echo" ? ECHO_BOSS : getRegularBoss(ascensionLevel);
-  const bossShape = BOSS_SHAPES[("shape" in currentBoss ? currentBoss.shape : "hexagon") as BossShape];
+  const bossArt = getBossArt(kind === 'finale' ? 'core' : kind === 'signal' || kind === 'echo' ? kind : { shape: ("shape" in currentBoss ? currentBoss.shape : "hexagon"), color: currentBoss.color });
   // v1.04 fairness: Assist mode and the permanent-power damage share apply to regular bosses (and power also to the
   // asc-45 Signal). The finale keeps its own pity system and Endless echoes stay as they are.
   const assistAllowed = kind === "normal";
@@ -597,11 +590,11 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   
   const containerClass = isMainScreen 
     ? "absolute inset-0 flex items-center justify-center bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
-    : "fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md";
+    : "fixed inset-0 z-50 flex items-center justify-center df-overlay";
   
   const contentClass = isMainScreen
-    ? "relative w-full max-w-3xl mx-4 bg-slate-950/80 border-2 rounded-xl overflow-hidden backdrop-blur-sm"
-    : "relative w-full max-w-2xl mx-4 bg-slate-950 border-2 rounded-xl overflow-hidden";
+    ? "df-dialog relative w-full max-w-3xl mx-4 overflow-hidden"
+    : "df-dialog relative w-full max-w-2xl mx-4 overflow-hidden";
   
   return (
     <AnimatePresence>
@@ -613,25 +606,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
       >
         {isMainScreen && (
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            {[...Array(50)].map((_, i) => (
-              <motion.div
-                key={i}
-                className="absolute w-1 h-1 bg-cyan-500/30 rounded-full"
-                style={{
-                  left: `${Math.random() * 100}%`,
-                  top: `${Math.random() * 100}%`,
-                }}
-                animate={{
-                  opacity: [0.2, 0.8, 0.2],
-                  scale: [1, 1.5, 1],
-                }}
-                transition={{
-                  duration: 2 + Math.random() * 2,
-                  repeat: Infinity,
-                  delay: Math.random() * 2,
-                }}
-              />
-            ))}
+            
             <div 
               className="absolute inset-0"
               style={{
@@ -644,7 +619,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
         <motion.div
           ref={encounterContentRef}
           className={contentClass}
-          style={{ borderColor: currentBoss.color }}
+          style={{ '--ac': currentBoss.color } as React.CSSProperties}
           initial={{ scale: 0.8, y: 50 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.8, y: 50 }}
@@ -652,14 +627,14 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
           {phase === 'intro' && (
             <div className="p-8 text-center space-y-6">
               <motion.div
-                animate={{ scale: [1, 1.05, 1], rotate: [0, 2, -2, 0] }}
-                transition={{ duration: 2, repeat: Infinity }}
+                animate={{ y: [0, -8, 0] }}
+                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
               >
-                <Shield className="w-24 h-24 mx-auto" style={{ color: currentBoss.color }} />
+                <img src={bossArt} alt="" draggable={false} className="mx-auto h-52 w-auto" />
               </motion.div>
               
               <div className="space-y-2">
-                <h2 className="text-3xl font-bold" style={{ color: currentBoss.color }}>
+                <h2 className="df-dialog-title justify-center !text-3xl">
                   {currentBossName}
                 </h2>
                 <p className="text-muted-foreground">
@@ -750,14 +725,13 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 <Button
                   variant="outline"
                   onClick={onClose}
-                  className="flex-1 border-muted-foreground/30"
+                  className="h-12 flex-1"
                 >
                   {l('Retreat', 'Geri Çekil', 'Recuar', 'Retirarse', 'Отступить')}
                 </Button>
                 <Button
                   onClick={startBattle}
-                  className="flex-1 text-white font-bold"
-                  style={{ backgroundColor: currentBoss.color }}
+                  className="df-btn-main df-boss-go h-12 flex-1 text-base"
                   data-testid="button-start-boss"
                 >
                   <Zap className="w-4 h-4 mr-2" />
@@ -769,7 +743,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
           
           {phase === 'battle' && (
             <div className="relative">
-              <div className="bg-slate-900 p-4 border-b border-slate-700">
+              <div className="border-b border-slate-700/60 bg-slate-950/50 p-4">
                 <div className="flex justify-between items-center mb-2">
                   <div className="flex items-center gap-2">
                     <Shield className="w-5 h-5" style={{ color: currentBoss.color }} />
@@ -784,13 +758,8 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   </div>
                 </div>
                 
-                <div className="relative h-6 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
-                  <motion.div
-                    className="absolute inset-y-0 left-0 rounded-full"
-                    style={{ backgroundColor: currentBoss.color }}
-                    animate={{ width: `${healthPercent}%` }}
-                    transition={{ duration: 0.1 }}
-                  />
+                <div className="df-bar df-bar--big relative">
+                  <i style={{ width: `${healthPercent}%` }} />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span className="font-mono text-xs font-bold text-white drop-shadow-lg">
                       {Math.ceil(bossHealth)} / {maxHealth} {l('HP', 'Can', 'HP', 'HP', 'HP')}
@@ -803,12 +772,8 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                     </span>
                   </div>
                 </div>
-                <div className="relative mt-2 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-600/80">
-                  <motion.div
-                    className={`absolute inset-y-0 left-0 rounded-full ${timeLeft <= 5 ? 'bg-red-500' : 'bg-cyan-500'}`}
-                    animate={{ width: `${timePercent}%` }}
-                    transition={{ duration: 0.15 }}
-                  />
+                <div className={`df-bar mt-2 ${timeLeft <= 5 ? 'df-c-red' : 'df-c-cyan'}`}>
+                  <i style={{ width: `${timePercent}%` }} />
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[11px] font-mono">
                   <span className="text-yellow-300">{l(`Weak Spots: ${weakSpots.length}`, `Zayıf Nokta: ${weakSpots.length}`, `Pontos Fracos: ${weakSpots.length}`, `Puntos Debiles: ${weakSpots.length}`, `Слабые точки: ${weakSpots.length}`)}</span>
@@ -826,11 +791,11 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               
               <div
                 ref={battleAreaRef}
-                className="relative h-80 cursor-crosshair select-none overflow-hidden"
+                className="relative h-[420px] cursor-crosshair select-none overflow-hidden"
                 onPointerDown={handleBattlePointerDown}
                 style={{
                   background: `radial-gradient(circle at center, ${currentBoss.color}20 0%, transparent 70%), 
-                               linear-gradient(180deg, #0f172a 0%, #1e293b 100%)`,
+                               linear-gradient(180deg, #0a1024 0 70%, ${currentBoss.color}55 70% 70.4%, #0c1430 70.4%)`,
                   touchAction: 'none',
                 }}
                 data-testid="boss-battle-area"
@@ -867,30 +832,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                     }}
                     transition={{ duration: 2, repeat: Infinity }}
                   >
-                    <svg width="120" height="120" viewBox="0 0 100 100" style={{ opacity: bossPhased ? 0.2 : 1, transition: 'opacity 150ms' }}>
-                      <defs>
-                        <filter id="glow">
-                          <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-                          <feMerge>
-                            <feMergeNode in="coloredBlur"/>
-                            <feMergeNode in="SourceGraphic"/>
-                          </feMerge>
-                        </filter>
-                      </defs>
-                      
-                      <motion.polygon
-                        points={bossShape}
-                        fill={`${currentBoss.color}30`}
-                        stroke={currentBoss.color}
-                        strokeWidth="2"
-                        filter="url(#glow)"
-                      />
-                      
-                      <rect x="35" y="40" width="30" height="20" fill={currentBoss.color} rx="2" />
-                      <rect x="40" y="45" width="8" height="3" fill="#0f172a" rx="1" />
-                      <rect x="52" y="45" width="8" height="3" fill="#0f172a" rx="1" />
-                      <rect x="40" y="51" width="20" height="3" fill="#0f172a" rx="1" />
-                    </svg>
+                    <img src={bossArt} alt="" draggable={false} className="h-60 w-auto max-w-none" style={{ opacity: bossPhased ? 0.2 : 1, transition: 'opacity 150ms' }} />
                   </motion.div>
                 </motion.div>
 
@@ -1012,7 +954,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   ))}
                 </AnimatePresence>
 
-                <div className="absolute top-3 left-3 w-64 rounded-lg border border-fuchsia-400/35 bg-slate-900/70 backdrop-blur-sm p-2 pointer-events-none">
+                <div className="absolute top-3 left-3 w-64 rounded-lg border border-fuchsia-400/35 bg-slate-950/80 p-2 pointer-events-none">
                   <div className="flex items-center justify-between mb-1">
                     <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-fuchsia-300 font-semibold">
                       <Keyboard className="w-3 h-3" /> {l('Breach Sequence', 'İhlal Dizisi', 'Sequência de Invasão', 'Secuencia de Brecha', 'Последовательность взлома')}
@@ -1156,7 +1098,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               
               <Button
                 onClick={handleVictory}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-6"
+                className="df-btn-main df-c-green h-12 w-full text-base"
                 data-testid="button-claim-victory"
               >
                 <Trophy className="w-5 h-5 mr-2" />
@@ -1259,7 +1201,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               
               <Button
                 onClick={handleDefeat}
-                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-6"
+                className="df-btn-main df-c-amber h-12 w-full text-base"
                 data-testid="button-accept-defeat"
               >
                 <RotateCcw className="w-5 h-5 mr-2" />

@@ -405,7 +405,7 @@ export const ResourcePanel = memo(function ResourcePanel({
                   {pick6(language, ['Next reward', 'Sıradaki ödül', 'Próxima recompensa', 'Siguiente recompensa', 'Следующая награда', '下一个奖励'])}: {getNextEndlessRewardDepth(depth)} · {pick6(language, ['Core Echo', 'Çekirdek Yankısı', 'Eco do Núcleo', 'Eco del Núcleo', 'Эхо Ядра', '核心回响'])}: {nextEcho} (x{getEchoPrestigeMultiplier(nextEcho) + echoBonus})
                 </p>
                 {onOpenAbyssBoons && (pendingAbyssBoons > 0 ? (
-                  <button type="button" onClick={onOpenAbyssBoons} className="mt-1 w-full animate-pulse rounded border border-orange-400 bg-orange-500/25 px-2 py-1 text-[11px] font-bold text-orange-100 hover:bg-orange-500/40" data-testid="button-abyss-boon">
+                  <button type="button" onClick={onOpenAbyssBoons} className="df-btn-main df-c-orange mt-1 w-full animate-pulse rounded border border-orange-400 px-2 py-1 text-[11px] font-bold" data-testid="button-abyss-boon">
                     {pick6(language, ['Choose an Abyss Boon', 'Uçurum Lütfu seç', 'Escolher Bênção Abissal', 'Elegir Bendición Abisal', 'Выбрать дар бездны', '选择深渊恩赐'])}{pendingAbyssBoons > 1 ? ` (${pendingAbyssBoons})` : ''}
                   </button>
                 ) : (
@@ -550,10 +550,9 @@ export const ResourcePanel = memo(function ResourcePanel({
       </div>
 
       <Dialog open={isAscendDialogOpen} onOpenChange={setIsAscendDialogOpen}>
-        <DialogContent className="bg-slate-950/95 border-purple-500/50 backdrop-blur-xl max-w-md">
+        <DialogContent className="df-c-violet max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-purple-400 flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-amber-400" />
+            <DialogTitle art="ascend">
               {t('resourcePanel.confirmAscension')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -640,7 +639,7 @@ export const ResourcePanel = memo(function ResourcePanel({
             <Button 
               onClick={confirmAscend}
               disabled={!canAscend}
-              className="flex-1 bg-purple-600 hover:bg-purple-700 text-white disabled:bg-purple-900/40 disabled:text-purple-200/50 disabled:cursor-not-allowed"
+              className="df-btn-main df-c-violet flex-1"
               data-testid="button-confirm-ascend"
             >
               <RotateCcw className="w-4 h-4 mr-2" />
@@ -651,10 +650,9 @@ export const ResourcePanel = memo(function ResourcePanel({
       </Dialog>
 
       <Dialog open={isCustomConvertOpen} onOpenChange={setIsCustomConvertOpen}>
-        <DialogContent className="bg-slate-950/95 border-cyan-500/50 backdrop-blur-xl max-w-sm">
+        <DialogContent className="df-c-cyan max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-cyan-400 flex items-center gap-2">
-              <Keyboard className="w-5 h-5" />
+            <DialogTitle art="nodes">
               {t('resourcePanel.customConversion')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -717,7 +715,7 @@ export const ResourcePanel = memo(function ResourcePanel({
             </Button>
             <Button
               onClick={handleCustomConvert}
-              className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white"
+              className="df-btn-main df-c-cyan flex-1"
               data-testid="button-confirm-custom-convert"
             >
               {t('common.convert')}

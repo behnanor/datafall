@@ -65,7 +65,7 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
               key={option}
               type="button"
               onClick={() => onRespond(option)}
-              className="flex-1 rounded border px-2 py-1.5 text-xs font-semibold transition-colors hover:bg-white/10"
+              className="df-btn flex-1 border px-2 py-1.5 text-xs"
               style={{ borderColor: `${color}99`, color }}
             >
               {pick6(language, SIGNAL_FORK_OPTIONS[option].label)}
@@ -77,12 +77,12 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
       body = (
         <div className="mt-2 flex gap-2">
           <button type="button" onClick={() => onRespond("accept")}
-            className="flex-1 rounded border px-2 py-1.5 text-xs font-semibold transition-colors hover:bg-white/10"
+            className="df-btn flex-1 border px-2 py-1.5 text-xs"
             style={{ borderColor: `${color}99`, color }}>
             {ui("accept")}
           </button>
           <button type="button" onClick={() => onRespond("decline")}
-            className="rounded border border-white/20 px-3 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10">
+            className="df-btn border border-white/20 px-3 py-1.5 text-xs text-white/70">
             {ui("decline")}
           </button>
         </div>
@@ -124,8 +124,8 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.25 }}
-          className="pointer-events-auto fixed bottom-44 z-[30] transition-[left] duration-300 w-[380px] -translate-x-1/2 rounded-lg border bg-slate-950/90 px-3 py-2 shadow-lg backdrop-blur-sm"
-          style={{ left: `calc(50% + ${shiftX}px)`, maxWidth: `max(240px, calc(100vw - ${sideInset + 72}px))`, borderColor: `${color}80`, boxShadow: reduceGlow ? 'none' : `0 0 18px ${color}33` }}
+          className="pointer-events-auto bottom-44 z-[30] transition-[left] duration-300 w-[380px] -translate-x-1/2 df-panel !fixed px-4 py-3"
+          style={{ left: `calc(50% + ${shiftX}px)`, maxWidth: `max(240px, calc(100vw - ${sideInset + 72}px))`, '--ac': color } as React.CSSProperties}
           data-testid="network-event-banner"
           role="status"
         >
@@ -142,8 +142,8 @@ export function NetworkEventBanner({ event, language, onRespond, shiftX = 0, sid
           )}
           {body}
           {showTimer && (
-            <div className="mt-2 h-0.5 w-full overflow-hidden rounded bg-white/10">
-              <div className="h-full" style={{ width: `${(leftMs / totalMs) * 100}%`, background: color }} />
+            <div className="df-bar mt-2">
+              <i style={{ width: `${(leftMs / totalMs) * 100}%` }} />
             </div>
           )}
         </motion.div>
@@ -186,17 +186,17 @@ export function RunProtocolPicker({ open, offer, language, onChoose, onLater }: 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[55] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[55] flex items-center justify-center df-overlay px-4"
           data-testid="run-protocol-picker"
         >
           <motion.div
             initial={{ scale: 0.95, y: 12 }}
             animate={{ scale: 1, y: 0 }}
-            className="w-full max-w-3xl rounded-xl border border-violet-400/40 bg-slate-950/95 p-5 shadow-[0_0_40px_rgba(167,139,250,0.25)]"
+            className="w-full max-w-3xl df-dialog df-c-violet p-6"
           >
             <div className="text-center">
               <div className="font-mono text-xs tracking-[0.3em] text-violet-300/70">{ui("protocol")}</div>
-              <h2 className="mt-1 text-xl font-bold tracking-wide text-violet-200">{ui("chooseTitle")}</h2>
+              <h2 className="df-dialog-title mt-1 justify-center">{ui("chooseTitle")}</h2>
               <p className="mt-1 text-sm text-white/60">{ui("chooseSub")}</p>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -207,8 +207,8 @@ export function RunProtocolPicker({ open, offer, language, onChoose, onLater }: 
                     key={protocol.id}
                     type="button"
                     onClick={() => onChoose(protocol.id)}
-                    className="group flex flex-col rounded-lg border bg-white/[0.03] p-3 text-left transition-colors hover:bg-white/[0.08]"
-                    style={{ borderColor: `${color}66` }}
+                    className="df-item group !p-3.5 text-left"
+                    style={{ '--ac': color } as React.CSSProperties}
                     data-testid={`protocol-${protocol.id}`}
                   >
                     <span className="self-start rounded px-1.5 py-0.5 font-mono text-[10px] tracking-widest" style={{ color, background: `${color}1f` }}>
@@ -216,7 +216,7 @@ export function RunProtocolPicker({ open, offer, language, onChoose, onLater }: 
                     </span>
                     <span className="mt-2 text-base font-bold" style={{ color }}>{pick6(language, protocol.name)}</span>
                     <span className="mt-1 flex-1 text-sm leading-snug text-white/75">{pick6(language, protocol.desc)}</span>
-                    <span className="mt-3 rounded border py-1 text-center text-xs font-semibold transition-colors group-hover:bg-white/10" style={{ borderColor: `${color}80`, color }}>
+                    <span className="df-btn-main mt-3 py-1.5 text-sm">
                       {ui("choose")}
                     </span>
                   </button>
@@ -225,7 +225,7 @@ export function RunProtocolPicker({ open, offer, language, onChoose, onLater }: 
             </div>
             <div className="mt-4 flex flex-col items-center justify-center gap-2 sm:flex-row">
               <button type="button" onClick={() => onChoose(null)}
-                className="rounded border border-white/25 px-4 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10"
+                className="df-btn border border-white/25 px-4 py-1.5 text-sm text-white/80"
                 title={pick6(language, STANDARD_PROTOCOL_TEXT.desc)}>
                 {pick6(language, STANDARD_PROTOCOL_TEXT.name)}: {pick6(language, STANDARD_PROTOCOL_TEXT.desc)}
               </button>

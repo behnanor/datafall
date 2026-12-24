@@ -126,7 +126,7 @@ input[type='checkbox'].df-switch:checked { background: color-mix(in srgb, var(--
 input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); background: var(--ac); box-shadow: 0 0 10px var(--ac); }
 
 /* ---------- Bars ---------- */
-.df-bar { height: 7px; border-radius: 3px; overflow: hidden; background: rgba(3, 6, 16, 0.85); box-shadow: inset 0 0 0 1px var(--df-line); }
+.df-bar { height: 8px; border-radius: 3px; overflow: hidden; background: #030610; box-shadow: inset 0 0 0 1px rgba(130, 160, 220, 0.28); }
 .df-bar > i {
   display: block; height: 100%; transition: width 0.3s;
   background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 55%, #fff), var(--ac) 55%, color-mix(in srgb, var(--ac) 70%, #000));
@@ -207,7 +207,7 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
   background:
     radial-gradient(90% 170px at 50% 0, color-mix(in srgb, var(--ac) 17%, transparent), transparent),
     linear-gradient(180deg, #0f1730 0%, #090e1e 50%, #070a16 100%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ac) 80%, transparent), 0 0 60px -18px color-mix(in srgb, var(--ac) 60%, transparent), 0 30px 80px -20px #000;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ac) 80%, transparent), 0 0 50px -24px color-mix(in srgb, var(--ac) 55%, transparent), 0 30px 80px -20px #000;
 }
 .df-dialog-title { font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: 0.015em; line-height: 1.15; }
 .df-close {
@@ -225,3 +225,58 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #24304f; border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: #3a4c7a; }
+
+/* ---------- Inside windows ---------- */
+.df-dialog-title { display: flex; align-items: center; gap: 12px; color: color-mix(in srgb, var(--ac) 42%, #fff); }
+.df-dialog-title img { width: 50px; height: 50px; flex: none; margin: -10px 0 -10px -6px; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--ac) 45%, transparent)); }
+.df-coin { display: inline-block; object-fit: contain; transform: scale(1.4); }
+/* Tinted boxes get the same lit top edge as the panels. */
+.df-dialog :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl).border:not(button) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, 0.16));
+}
+.df-btn-main:disabled { opacity: 1; }
+.df-btn-main .df-coin { margin: 0 3px; }
+.df-dialog .bg-primary { background-color: #22d3ee; }
+
+/* Shop item with a picture on a small lit stage. */
+.df-item {
+  position: relative; display: flex; flex-direction: column; padding: 8px; border-radius: 12px; corner-shape: bevel;
+  border: 1px solid color-mix(in srgb, var(--ac) 48%, #18223f);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 12%, #0e152b), #0a0f20 75%);
+  transition: border-color 0.12s, filter 0.12s;
+}
+.df-item:hover { border-color: color-mix(in srgb, var(--ac) 85%, #fff); filter: brightness(1.1); }
+.df-item[data-equipped='true'] { border-color: var(--df-ok); box-shadow: inset 0 0 0 1px var(--df-ok); }
+.df-item > .df-item-foot { margin-top: auto; padding-top: 6px; }
+.df-item[data-locked='true'] .df-stage > * { filter: grayscale(0.7) brightness(0.55); }
+.df-stage {
+  position: relative; display: grid; place-items: center; height: 104px; overflow: hidden; border-radius: 8px; corner-shape: bevel;
+  border: 1px solid color-mix(in srgb, var(--ac) 26%, #18223f);
+  background:
+    radial-gradient(60% 26% at 50% 88%, color-mix(in srgb, var(--ac) 55%, transparent), transparent),
+    radial-gradient(75% 90% at 50% 0, color-mix(in srgb, var(--ac) 24%, transparent), transparent),
+    linear-gradient(180deg, #0b1226 0 72%, #131d3a 72% 73%, #0a1022 73%);
+}
+.df-stage > * { transform: scale(var(--stage-zoom, 1.9)); }
+.df-stage--fill > * { transform: none; width: 100%; height: 100%; }
+.df-check {
+  position: absolute; top: 4px; right: 4px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; corner-shape: bevel;
+  color: #04130d; background: var(--df-ok); box-shadow: 0 0 12px rgba(52, 211, 153, 0.6);
+}
+.df-state { display: block; min-height: 30px; padding: 6px 4px; text-align: center; font: 600 13px/1.2 var(--font-display); color: var(--df-dim); }
+.df-state[data-kind='equipped'] { color: #6ee7b7; }
+.df-buy { width: 100%; min-height: 30px; padding: 3px 8px; font-size: 13.5px; }
+
+/* Quiet buttons: a cool outline instead of white. */
+.df-btn { --button-outline: rgba(130, 160, 220, 0.42); }
+
+/* ---------- Flying rewards, boss ---------- */
+.df-float-label {
+  position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); padding: 3px 10px; white-space: nowrap; border-radius: 6px; corner-shape: bevel;
+  font: 700 13px/1.2 var(--font-display); color: color-mix(in srgb, var(--ac) 40%, #fff); background: rgba(5, 8, 20, 0.88); border: 1px solid color-mix(in srgb, var(--ac) 75%, transparent);
+}
+.df-bar--big { height: 26px; border-radius: 8px; corner-shape: bevel; }
+.df-bar--big > i { position: absolute; inset: 0 auto 0 0; transition: width 0.1s; }
+.df-boss-go { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+/* A whole character on a small stage. */
+.df-stage--figure { --stage-zoom: 1.45; }

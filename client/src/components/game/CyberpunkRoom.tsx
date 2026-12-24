@@ -10,7 +10,6 @@ import {
   buildAmbientPlanets, buildAmbientStars, buildAscensionSpaceField, buildBackgroundStars, createSpaceship, getDeepSpaceGrading,
   type SpaceSpriteConfig, type SpaceshipState,
 } from './roomSky';
-import { CharacterSprite } from './CharacterSprite';
 import { MachineHalo, MachineLights, getMiningFanSlots, getMiningGpuRows } from './MachineLights';
 import { useI18n } from '@/lib/i18n';
 import { emitRoomFx } from '@/lib/roomFx';
@@ -664,7 +663,6 @@ export const CSSCharacter = React.memo(function CSSCharacter({
   capeId = 'none',
   wingId = 'none',
   headStyleId = 'default',
-  walking = false,
 }: { 
   reaction?: CharacterReaction; 
   facingRight?: boolean;
@@ -673,7 +671,6 @@ export const CSSCharacter = React.memo(function CSSCharacter({
   capeId?: string;
   wingId?: string;
   headStyleId?: string;
-  walking?: boolean;
 }) {
   const isCheckpoint = reaction === 'checkpoint';
   const isCrit = reaction === 'crit';
@@ -684,6 +681,9 @@ export const CSSCharacter = React.memo(function CSSCharacter({
   const baseSkin = skinPalette || { primary: '#8b5cf6', secondary: '#6d28d9', glow: 'rgba(139, 92, 246, 0.6)', accent: '#a78bfa' };
   
   const isGradientSkin = baseSkin.paletteMode === 'gradient' || baseSkin.paletteMode === 'animated';
+  const gradientStyle = isGradientSkin && baseSkin.gradientColors 
+    ? `linear-gradient(135deg, ${baseSkin.gradientColors.join(', ')})` 
+    : undefined;
   const animationDuration = baseSkin.animationSpeed || 3;
 
   const HEAD_CENTER = 20;
@@ -1873,19 +1873,34 @@ export const CSSCharacter = React.memo(function CSSCharacter({
   };
   
   const getColor = () => {
-    if (isCheckpoint) return { primary: '#fbbf24', secondary: '#f59e0b', glow: 'rgba(251, 191, 36, 0.8)', isAnimated: false };
-    if (isCrit) return { primary: '#ef4444', secondary: '#dc2626', glow: 'rgba(239, 68, 68, 0.8)', isAnimated: false };
-    if (isAchievement) return { primary: '#a855f7', secondary: '#9333ea', glow: 'rgba(168, 85, 247, 0.8)', isAnimated: false };
-    if (isPickup) return { primary: '#22c55e', secondary: '#16a34a', glow: 'rgba(34, 197, 94, 0.8)', isAnimated: false };
+    if (isCheckpoint) return { primary: '#fbbf24', secondary: '#f59e0b', glow: 'rgba(251, 191, 36, 0.8)', gradient: undefined, isAnimated: false };
+    if (isCrit) return { primary: '#ef4444', secondary: '#dc2626', glow: 'rgba(239, 68, 68, 0.8)', gradient: undefined, isAnimated: false };
+    if (isAchievement) return { primary: '#a855f7', secondary: '#9333ea', glow: 'rgba(168, 85, 247, 0.8)', gradient: undefined, isAnimated: false };
+    if (isPickup) return { primary: '#22c55e', secondary: '#16a34a', glow: 'rgba(34, 197, 94, 0.8)', gradient: undefined, isAnimated: false };
     return { 
       primary: baseSkin.primary, 
       secondary: baseSkin.secondary, 
       glow: baseSkin.glow,
+      gradient: gradientStyle,
       isAnimated: baseSkin.paletteMode === 'animated'
     };
   };
   
   const color = getColor();
+  
+  const gradientKeyframes = color.isAnimated ? `
+    @keyframes gradientShift-${Math.random().toString(36).substr(2, 9)} {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+  ` : '';
+  
+  const animatedGradientStyle = color.gradient ? {
+    background: color.gradient,
+    backgroundSize: color.isAnimated ? '200% 200%' : '100% 100%',
+    animation: color.isAnimated ? `gradientShift ${animationDuration}s ease infinite` : 'none',
+  } : undefined;
   
   return (
     <motion.div 
@@ -1908,17 +1923,157 @@ export const CSSCharacter = React.memo(function CSSCharacter({
     >
       {renderWingSlot()}
       {renderCapeSlot()}
-      <CharacterSprite
-        primary={color.primary}
-        accent={isReacting ? color.primary : baseSkin.accent}
-        gradient={isReacting || !isGradientSkin ? undefined : baseSkin.gradientColors}
-        animateSeconds={color.isAnimated ? animationDuration : undefined}
-        hideHead={isHeadReplacement}
-        walking={walking}
-        cheer={isCheckpoint || isAchievement}
-      />
-      {isHeadReplacement && renderAlternateHead()}
+      {isHeadReplacement ? renderAlternateHead() : (
+        <motion.div
+          className="absolute"
+          style={{
+            width: 18,
+            height: 18,
+            top: 0,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 3,
+            background: isReacting 
+              ? `linear-gradient(180deg, ${color.primary} 0%, ${color.secondary} 100%)`
+              : 'linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%)',
+            border: `2px solid ${color.primary}`,
+            borderRadius: '4px 4px 2px 2px',
+            boxShadow: isReacting ? `0 0 20px ${color.glow}` : '0 0 10px rgba(6, 182, 212, 0.5)',
+          }}
+          animate={
+            isReacting ? {} : {
+              boxShadow: [
+                '0 0 10px rgba(6, 182, 212, 0.5)',
+                '0 0 15px rgba(6, 182, 212, 0.7)',
+                '0 0 10px rgba(6, 182, 212, 0.5)',
+              ],
+            }
+          }
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <motion.div 
+            className="absolute"
+            style={{
+              top: '35%',
+              left: '15%',
+              right: '15%',
+              height: '30%',
+              background: `linear-gradient(90deg, ${color.primary} 0%, ${isReacting ? color.primary : '#22d3ee'} 50%, ${color.primary} 100%)`,
+              borderRadius: '1px',
+              boxShadow: `0 0 6px ${color.primary}`,
+            }}
+            animate={isCrit ? { opacity: [1, 0.5, 1] } : {}}
+            transition={isCrit ? { duration: 0.2, repeat: 3 } : {}}
+          />
+        </motion.div>
+      )}
       {renderAccessory()}
+      
+      <motion.div
+        className="absolute"
+        style={{
+          width: 6,
+          height: 14,
+          top: 18,
+          left: -2,
+          zIndex: 3,
+          background: isReacting 
+            ? `linear-gradient(180deg, ${color.primary} 0%, ${color.secondary} 100%)`
+            : 'linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)',
+          border: `1px solid ${color.primary}`,
+          borderRadius: '2px',
+          transformOrigin: 'top center',
+        }}
+        animate={
+          isCheckpoint || isAchievement ? { rotate: [-20, -70, -20] } :
+          isCrit ? { rotate: [0, 15, 0] } :
+          isPickup ? { rotate: [-10, -30, -10] } :
+          {}
+        }
+        transition={{ duration: isCheckpoint || isAchievement ? 0.5 : 0.3, repeat: isCheckpoint || isAchievement ? 2 : 1 }}
+      />
+      
+      <motion.div
+        className="absolute"
+        style={{
+          width: 6,
+          height: 14,
+          top: 18,
+          right: -2,
+          zIndex: 3,
+          background: isReacting 
+            ? `linear-gradient(180deg, ${color.primary} 0%, ${color.secondary} 100%)`
+            : 'linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)',
+          border: `1px solid ${color.primary}`,
+          borderRadius: '2px',
+          transformOrigin: 'top center',
+        }}
+        animate={
+          isCheckpoint || isAchievement ? { rotate: [20, 70, 20] } :
+          isCrit ? { rotate: [0, -15, 0] } :
+          isPickup ? { rotate: [10, 30, 10] } :
+          {}
+        }
+        transition={{ duration: isCheckpoint || isAchievement ? 0.5 : 0.3, repeat: isCheckpoint || isAchievement ? 2 : 1 }}
+      />
+      
+      <motion.div
+        className="absolute"
+        style={{
+          width: 24,
+          height: 28,
+          top: 16,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 3,
+          ...(animatedGradientStyle && !isReacting ? animatedGradientStyle : {
+            background: isReacting 
+              ? `linear-gradient(180deg, ${color.primary} 0%, ${color.secondary} 100%)`
+              : (color.gradient || 'linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)'),
+          }),
+          border: `2px solid ${color.primary}`,
+          borderRadius: '3px',
+          boxShadow: isReacting ? `0 0 15px ${color.glow}` : (color.gradient ? `0 0 12px ${color.glow}` : '0 0 8px rgba(139, 92, 246, 0.4)'),
+        }}
+        animate={color.isAnimated && !isReacting ? {
+          boxShadow: [
+            `0 0 10px ${color.glow}`,
+            `0 0 18px ${color.glow}`,
+            `0 0 10px ${color.glow}`,
+          ],
+        } : {}}
+        transition={{ duration: animationDuration, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <div 
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-3 rounded-b-full"
+          style={{ background: color.primary, opacity: 0.8 }}
+        />
+      </motion.div>
+      
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex gap-1" style={{ zIndex: 3 }}>
+        <motion.div 
+          style={{ 
+            width: 8, 
+            height: 12, 
+            background: isReacting ? color.secondary : '#1e1b4b', 
+            border: `1px solid ${color.primary}`, 
+            borderRadius: '1px' 
+          }}
+          animate={isCheckpoint || isAchievement ? { y: [0, -3, 0] } : {}}
+          transition={{ duration: 0.3, repeat: isCheckpoint || isAchievement ? 2 : 0, delay: 0 }}
+        />
+        <motion.div 
+          style={{ 
+            width: 8, 
+            height: 12, 
+            background: isReacting ? color.secondary : '#1e1b4b', 
+            border: `1px solid ${color.primary}`, 
+            borderRadius: '1px' 
+          }}
+          animate={isCheckpoint || isAchievement ? { y: [0, -3, 0] } : {}}
+          transition={{ duration: 0.3, repeat: isCheckpoint || isAchievement ? 2 : 0, delay: 0.15 }}
+        />
+      </div>
     </motion.div>
   );
 });
@@ -3592,7 +3747,6 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                     capeId={activeCapeId}
                     wingId={activeWingId}
                     headStyleId={activeHeadStyleId}
-                    walking={isWalking}
                   />
                 </motion.div>
                 {activePetId !== 'none' && (

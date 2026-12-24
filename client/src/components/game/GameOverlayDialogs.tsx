@@ -9,6 +9,8 @@ import { AchievementsPanel } from '@/components/game/AchievementsPanel';
 import { CSSCharacter } from '@/components/game/CyberpunkRoom';
 import { CosmeticsPanel } from '@/components/game/CosmeticsPanel';
 import { getCurrencyLabel, getLootTypeLabel, getRarityLabel } from '@/lib/gameLocale';
+import { TintedProp } from '@/components/game/TintedProp';
+import { getUiIcon } from '@/lib/uiArt';
 import { upperForLanguage } from "@/lib/i18n";
 
 type LocalizeFn = (...args: any[]) => string;
@@ -24,10 +26,10 @@ export function AchievementsDialog({
 }: any) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl h-[80vh] bg-card/95 border-amber-500/30 z-[50]">
+      <DialogContent className="df-c-amber max-w-4xl h-[84vh] z-[50]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-amber-400">
-            <Trophy className="w-5 h-5" /> {l('Achievements', 'Başarımlar', 'Conquistas', 'Logros')}
+          <DialogTitle art="achievements">
+            {l('Achievements', 'Başarımlar', 'Conquistas', 'Logros')}
           </DialogTitle>
         </DialogHeader>
         <div className="flex-1 overflow-hidden -mx-6 -mb-6 px-6 pb-6">
@@ -53,10 +55,10 @@ export function StatsDialog({
 }: any) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-card/95 border-fuchsia-500/30 z-[50]">
+      <DialogContent className="df-c-pink max-w-md z-[50]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-fuchsia-400">
-            <BarChart3 className="w-5 h-5" /> {l('Player Stats', 'Oyuncu İstatistikleri', 'Estatísticas do Jogador', 'Estadísticas del Jugador')}
+          <DialogTitle art="stats">
+            {l('Player Stats', 'Oyuncu İstatistikleri', 'Estatísticas do Jogador', 'Estadísticas del Jugador')}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
@@ -87,10 +89,10 @@ export function AscensionPetUnlockDialog({
 }: any) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-card/95 border-purple-500/40 z-[120]">
+      <DialogContent className="df-c-violet max-w-md z-[120]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-purple-300">
-            <Sparkles className="w-5 h-5" /> {l('Ascension Pet Unlocked', 'Yükseliş Evcili Açıldı', 'Pet de Ascensão Desbloqueado', 'Mascota de Ascensión Desbloqueada')}
+          <DialogTitle art="ascend">
+            {l('Ascension Pet Unlocked', 'Yükseliş Evcili Açıldı', 'Pet de Ascensão Desbloqueado', 'Mascota de Ascensión Desbloqueada')}
           </DialogTitle>
         </DialogHeader>
         {pet && (
@@ -115,7 +117,7 @@ export function AscensionPetUnlockDialog({
             </div>
             <div className="flex items-center justify-end gap-2">
               <Button variant="outline" onClick={onClaim} className="border-border/70" data-testid="button-claim-ascension-pet">{l('Claim', 'Al', 'Resgatar', 'Reclamar')}</Button>
-              <Button onClick={onEquip} className="bg-purple-600/80 hover:bg-purple-600 text-white" data-testid="button-equip-ascension-pet">{l('Equip', 'Tak', 'Equipar', 'Equipar')}</Button>
+              <Button onClick={onEquip} className="df-btn-main df-c-violet " data-testid="button-equip-ascension-pet">{l('Equip', 'Tak', 'Equipar', 'Equipar')}</Button>
             </div>
           </div>
         )}
@@ -139,10 +141,10 @@ export function TutorialRewardDialog({
 }: any) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-card/95 border-cyan-500/40 z-[120]">
+      <DialogContent className="df-c-cyan max-w-md z-[120]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-cyan-300">
-            <Sparkles className="w-5 h-5" /> {l('Tutorial Complete', 'Eğitim Tamamlandı', 'Tutorial Completo', 'Tutorial Completado')}
+          <DialogTitle art="achievements">
+            {l('Tutorial Complete', 'Eğitim Tamamlandı', 'Tutorial Completo', 'Tutorial Completado')}
           </DialogTitle>
         </DialogHeader>
         {reward && (
@@ -163,7 +165,7 @@ export function TutorialRewardDialog({
               <p className="text-xs text-emerald-300 mt-2">{l('Shop Value', 'Mağaza Değeri', 'Valor de Loja', 'Valor de Tienda')}: {formatNumber(reward.price)} {getCurrencyLabel(reward.currency, language)}</p>
             </div>
             <div className="flex items-center justify-end gap-2">
-              <Button onClick={onOpenCosmetics} className="bg-cyan-600/85 hover:bg-cyan-600 text-white">{l('Open Cosmetics', 'Kozmetiklere Git', 'Abrir Cosméticos', 'Abrir Cosmeticos')}</Button>
+              <Button onClick={onOpenCosmetics} className="df-btn-main df-c-cyan ">{l('Open Cosmetics', 'Kozmetiklere Git', 'Abrir Cosméticos', 'Abrir Cosmeticos')}</Button>
               <Button variant="outline" onClick={onContinue} className="border-cyan-500/40 text-cyan-200">{l('Continue', 'Devam Et', 'Continuar', 'Continuar')}</Button>
             </div>
           </div>
@@ -242,14 +244,14 @@ export function LeaderboardsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl h-[80vh] bg-card/95 border-amber-500/30 z-[55] flex flex-col">
+      <DialogContent className="df-c-amber max-w-2xl h-[80vh] z-[55] flex flex-col">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-amber-300">
-            <Crown className="w-5 h-5" /> {l('Leaderboards', 'Liderlik Tabloları', 'Placar de Lideres', 'Clasificaciones')}
+          <DialogTitle art="leaderboard">
+            {l('Leaderboards', 'Liderlik Tabloları', 'Placar de Lideres', 'Clasificaciones')}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => onLeaderboardTabChange('global')} className={`h-8 px-3 text-xs ${leaderboardTab === 'global' ? 'bg-amber-500/20 border-amber-500/50 text-amber-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}`} data-testid="button-leaderboard-tab-global">
             {l('Global', 'Genel', 'Global', 'Global')}
           </Button>
@@ -268,7 +270,7 @@ export function LeaderboardsDialog({
             {l('Friends', 'Arkadaşlar', 'Amigos', 'Amigos')}
           </Button>
           <div className="ml-auto">
-            <Button type="button" onClick={onRefresh} className="h-8 px-3 text-xs bg-amber-600 hover:bg-amber-500" data-testid="button-leaderboard-refresh-modal">
+            <Button type="button" onClick={onRefresh} className="df-btn-main df-c-amber h-8 px-3 text-xs" data-testid="button-leaderboard-refresh-modal">
               {l('Refresh', 'Yenile', 'Atualizar', 'Actualizar')}
             </Button>
           </div>
@@ -363,10 +365,10 @@ export function CosmeticsMarketDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] max-w-6xl h-[84vh] grid-rows-[auto_minmax(0,1fr)] content-start bg-card/95 border-purple-500/30 z-[50]">
+      <DialogContent className="df-c-violet w-[95vw] max-w-6xl h-[84vh] grid-rows-[auto_minmax(0,1fr)] content-start z-[50]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-purple-400">
-            <Sparkles className="w-5 h-5" /> {l('Cosmetics Market', 'Kozmetik Pazarı', 'Mercado de Cosméticos', 'Mercado de Cosmeticos')}
+          <DialogTitle art="cosmetics">
+            {l('Cosmetics Market', 'Kozmetik Pazarı', 'Mercado de Cosméticos', 'Mercado de Cosmeticos')}
           </DialogTitle>
         </DialogHeader>
         <div className="flex-1 min-h-0 overflow-hidden -mx-6 -mb-6 px-6 pb-6">
@@ -377,14 +379,13 @@ export function CosmeticsMarketDialog({
               </Suspense>
             </div>
 
-            <div className="hidden lg:flex min-h-0 flex-col rounded-xl border border-cyan-500/30 bg-slate-950/60 p-3 shadow-[0_0_24px_rgba(6,182,212,0.12)]">
+            <div className="hidden lg:flex min-h-0 flex-col df-panel df-c-cyan p-3">
               <div className="mb-3">
                 <p className="text-xs uppercase tracking-[0.18em] text-cyan-300/80">{l('Live Character Preview', 'Canlı Karakter Önizlemesi', 'Previa de Personagem ao Vivo', 'Vista Previa del Personaje en Vivo')}</p>
                 <p className="text-[11px] text-slate-400 mt-1">{l('Updates instantly as you equip cosmetics.', 'Kozmetik taktıkça anında güncellenir.', 'Atualiza instantaneamente conforme você equipa cosméticos.', 'Se actualiza al instante al equipar cosmeticos.')}</p>
               </div>
 
-              <div className="relative flex-1 min-h-[420px] overflow-hidden rounded-lg border border-cyan-500/25 bg-slate-950/80">
-                <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at center, rgba(34,211,238,0.14) 0%, rgba(2,6,23,0.85) 58%, rgba(2,6,23,0.98) 100%)' }} />
+              <div className="df-stage df-stage--fill h-auto min-h-[240px] flex-1">
                 <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
                   <div style={{ transform: 'scale(6.2)', transformOrigin: 'center center' }}>
                     <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}>
@@ -460,10 +461,10 @@ export function LootBoxDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md bg-card/95 border-amber-500/30 z-[55]">
+        <DialogContent className="df-c-amber max-w-md z-[55]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl font-display text-amber-400">
-              <Sparkles className="w-5 h-5" /> {lootBoxReward?.source === 'welcome' ? pick6(language, ['Welcome-Back Loot Box', 'Hoş Geldin Ganimet Kutusu', 'Loot Box de Boas-Vindas', 'Loot Box de Bienvenida', 'Подарочный лутбокс', '回归战利品箱']) : lootBoxReward?.source === 'cache' ? pick6(language, ['First Breach Loot Box', 'İlk Sızma Ganimet Kutusu', 'Loot Box da Primeira Invasão', 'Loot Box de la Primera Brecha', 'Лутбокс первого взлома', '首次入侵战利品箱']) : l('Ascension Loot Box', 'Yükseliş Ganimet Kutusu', 'Loot Box de Ascensão', 'Loot Box de Ascensión')}
+            <DialogTitle art="cosmetics">
+              {lootBoxReward?.source === 'welcome' ? pick6(language, ['Welcome-Back Loot Box', 'Hoş Geldin Ganimet Kutusu', 'Loot Box de Boas-Vindas', 'Loot Box de Bienvenida', 'Подарочный лутбокс', '回归战利品箱']) : lootBoxReward?.source === 'cache' ? pick6(language, ['First Breach Loot Box', 'İlk Sızma Ganimet Kutusu', 'Loot Box da Primeira Invasão', 'Loot Box de la Primera Brecha', 'Лутбокс первого взлома', '首次入侵战利品箱']) : l('Ascension Loot Box', 'Yükseliş Ganimet Kutusu', 'Loot Box de Ascensão', 'Loot Box de Ascensión')}
             </DialogTitle>
           </DialogHeader>
 
@@ -471,20 +472,13 @@ export function LootBoxDialog({
             <div className="space-y-4">
               {!lootBoxOpened ? (
                 <div className="space-y-4 text-center">
-                  <motion.div className="relative mx-auto h-44 w-52 [perspective:1200px]" animate={isLootBoxCharging ? { y: [0, -10, 0], scale: [1, 1.03, 1] } : isLootBoxBursting ? { y: [0, -16, 2, 0], scale: [1, 1.12, 0.95, 1] } : { y: [0, -6, 0] }} transition={isLootBoxCharging ? { duration: 0.52, repeat: Infinity, ease: 'easeInOut' } : isLootBoxBursting ? { duration: 0.5, ease: 'easeOut' } : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}>
+                  <motion.div className="relative mx-auto h-52 w-60 [perspective:1200px]" animate={isLootBoxCharging ? { y: [0, -10, 0], scale: [1, 1.03, 1] } : isLootBoxBursting ? { y: [0, -16, 2, 0], scale: [1, 1.12, 0.95, 1] } : { y: [0, -6, 0] }} transition={isLootBoxCharging ? { duration: 0.52, repeat: Infinity, ease: 'easeInOut' } : isLootBoxBursting ? { duration: 0.5, ease: 'easeOut' } : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}>
                     <motion.div className="absolute left-1/2 top-20 h-32 w-40 -translate-x-1/2 -translate-y-1/2 [transform-style:preserve-3d]" animate={isLootBoxCharging ? { rotateY: [0, 14, -14, 0], rotateX: [0, -5, 2, 0], scale: [1, 1.04, 1] } : isLootBoxBursting ? { rotateY: [0, 30, -24, 0], rotateX: [0, -9, 4, 0], scale: [1, 1.15, 0.94, 1] } : { rotateY: [0, 6, -6, 0], rotateX: [0, -2, 0] }} transition={isLootBoxCharging ? { duration: 0.42, repeat: Infinity, ease: 'easeInOut' } : isLootBoxBursting ? { duration: 0.46, ease: 'easeOut' } : { duration: 3, repeat: Infinity, ease: 'easeInOut' }}>
-                      <div className="absolute inset-0 rounded-xl border [transform:translateZ(16px)]" style={{ borderColor: activeLootBoxColors.accent, background: `linear-gradient(180deg, ${activeLootBoxColors.bodyFrom} 0%, ${activeLootBoxColors.bodyVia} 55%, ${activeLootBoxColors.bodyTo} 100%)`, boxShadow: isLootBoxOpening ? `0 16px 36px rgba(15,23,42,0.75), 0 0 52px ${activeLootBoxColors.glow}` : `0 14px 30px rgba(15,23,42,0.7), 0 0 35px ${activeLootBoxColors.glow}` }} />
-                      <div className="absolute left-1 top-2 h-24 w-8 rounded-lg border [transform:rotateY(-68deg)_translateZ(6px)]" style={{ borderColor: activeLootBoxColors.accent, background: activeLootBoxColors.sideLeft }} />
-                      <div className="absolute right-1 top-2 h-24 w-8 rounded-lg border [transform:rotateY(68deg)_translateZ(6px)]" style={{ borderColor: activeLootBoxColors.accent, background: activeLootBoxColors.sideRight }} />
-                      <div className="absolute left-1/2 top-1 h-12 w-36 -translate-x-1/2 rounded-xl border [transform:rotateX(68deg)_translateZ(18px)]" style={{ borderColor: activeLootBoxColors.accent, background: `linear-gradient(180deg, ${activeLootBoxColors.topFrom} 0%, ${activeLootBoxColors.topTo} 100%)` }} />
-                      <div className="absolute left-1/2 top-16 h-16 w-[4px] -translate-x-1/2 rounded-full [transform:translateZ(18px)]" style={{ background: activeLootBoxColors.core, boxShadow: `0 0 10px ${activeLootBoxColors.glow}` }} />
-                      <div className="absolute left-[24%] top-[56%] h-14 w-[3px] rounded-full [transform:translateZ(18px)]" style={{ background: activeLootBoxColors.core, boxShadow: `0 0 8px ${activeLootBoxColors.glow}` }} />
-                      <div className="absolute right-[24%] top-[56%] h-14 w-[3px] rounded-full [transform:translateZ(18px)]" style={{ background: activeLootBoxColors.accent, boxShadow: `0 0 8px ${activeLootBoxColors.glow}` }} />
+                      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                        <TintedProp name="crate" color={activeLootBoxColors.accent} light={activeLootBoxColors.core} size={210} />
+                      </div>
                     </motion.div>
                     <motion.div className="absolute left-1/2 top-32 h-5 w-40 -translate-x-1/2 rounded-full blur-xl" style={{ background: activeLootBoxColors.glow }} animate={isLootBoxCharging ? { opacity: [0.45, 0.95, 0.45], scaleX: [0.95, 1.22, 0.95] } : isLootBoxBursting ? { opacity: [0.55, 1, 0], scaleX: [1, 1.6, 2], scaleY: [1, 1.4, 2] } : { opacity: [0.35, 0.75, 0.35], scaleX: [0.9, 1.06, 0.9] }} transition={isLootBoxCharging ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : isLootBoxBursting ? { duration: 0.45, ease: 'easeOut' } : { duration: 1.9, repeat: Infinity, ease: 'easeInOut' }} />
-                    <motion.div className="absolute left-1/2 top-[56px] -translate-x-1/2" animate={isLootBoxCharging ? { y: [0, -5, 0], opacity: [0.85, 1, 0.85], scale: [1, 1.08, 1] } : isLootBoxBursting ? { y: [0, -10, -2], opacity: [1, 1, 0], scale: [1, 1.35, 0.8] } : { y: [0, -3, 0], opacity: [0.7, 1, 0.7] }} transition={isLootBoxCharging ? { duration: 0.52, repeat: Infinity, ease: 'easeInOut' } : isLootBoxBursting ? { duration: 0.42, ease: 'easeOut' } : { duration: 1.8, repeat: Infinity }}>
-                      <Sparkles className="h-8 w-8 drop-shadow-[0_0_10px_rgba(251,191,36,0.85)]" style={{ color: activeLootBoxColors.core }} />
-                    </motion.div>
                     <AnimatePresence>
                       {isLootBoxOpening && (
                         <motion.div className="absolute inset-0 pointer-events-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -499,7 +493,7 @@ export function LootBoxDialog({
                     {isLootBoxCharging ? l('Decrypting lock sequence...', 'Kilit dizisi çözülüyor...', 'Descriptografando sequência de bloqueio...', 'Descifrando secuencia de bloqueo...') : isLootBoxBursting ? l('Jackpot breach confirmed!', 'Büyük ödül kırılımı onaylandı!', 'Rompimento do jackpot confirmado!', 'Breach del jackpot confirmado!') : lootBoxReward?.source === 'welcome' ? pick6(language, ['A gift for coming back to DataFall. Open it to claim your reward.', 'DataFall\'a döndüğün için bir hediye. Ödülünü almak için aç.', 'Um presente por voltar ao DataFall. Abra para resgatar sua recompensa.', 'Un regalo por volver a DataFall. Ábrelo para reclamar tu recompensa.', 'Подарок за возвращение в DataFall. Откройте, чтобы забрать награду.', '回归 DataFall 的礼物。打开领取奖励。']) : lootBoxReward?.source === 'cache' ? pick6(language, ['You cracked your first cache! Items inside give permanent bonuses. Open it.', 'İlk önbelleğini kırdın! İçindeki eşyalar kalıcı bonus verir. Aç bakalım.', 'Você quebrou seu primeiro cache! Os itens dão bônus permanentes. Abra.', '¡Has descifrado tu primera caché! Los objetos dan bonos permanentes. Ábrela.', 'Вы взломали первый тайник! Предметы внутри дают постоянные бонусы. Откройте его.', '你破解了第一个缓存！里面的物品提供永久加成。打开它吧。']) : l('Boss dropped a loot box. Open it to claim your reward.', 'Boss bir ganimet kutusu düşürdü. Ödülünü almak için aç.', 'O chefe derrubou uma loot box. Abra para resgatar sua recompensa.', 'El jefe ha soltado una loot box. Abrela para reclamar tu recompensa.')}
                   </p>
                   <p className="text-xs text-slate-400">{l('Click Effects and Loot-Box crate skins are exclusive. Mine Skins can drop here too, and can also be bought in Crypto Shop.', 'Tıklama efektleri ve loot-box kasa kaplamaları özeldir. Maden kaplamaları da burada düşebilir ve Kripto Dükkânından da alınabilir.', 'Efeitos de Clique e skins de caixa de loot box são exclusivos. Skins de mineradora também podem cair aqui e podem ser compradas na Loja Cripto.', 'Los Efectos de Clic y las skins de caja Loot Box son exclusivos. Las Skins de Minero también pueden salir aquí y también pueden comprarse en la Tienda de Cripto.')}</p>
-                  <Button onClick={onOpenLootBox} disabled={isLootBoxOpening} className="w-full bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-80 disabled:cursor-wait">
+                  <Button onClick={onOpenLootBox} disabled={isLootBoxOpening} className="df-btn-main df-c-amber w-full disabled:cursor-wait">
                     {isLootBoxCharging ? l('Charging Loot Box...', 'Kutu Yükleniyor...', 'Carregando Loot Box...', 'Cargando Loot Box...') : isLootBoxBursting ? l('Revealing Reward...', 'Ödül Açığa Çıkıyor...', 'Revelando Recompensa...', 'Revelando Recompensa...') : l('Open Loot Box', 'Kutuyu Aç', 'Abrir Loot Box', 'Abrir Loot Box')}
                   </Button>
                 </div>
@@ -526,7 +520,7 @@ export function LootBoxDialog({
                   </motion.div>
                   <p className="text-xs text-slate-400 text-center">{l('Added to your Cosmetics Market inventory. Duplicate drops are blocked.', 'Kozmetik Pazar envanterine eklendi. Çift düşmeler engellenir.', 'Adicionado ao inventário do Mercado de Cosméticos. Drops duplicados são bloqueados.', 'Anadido a tu inventario del Mercado de Cosmeticos. Las recompensas duplicadas están bloqueadas.')}</p>
                   <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" onClick={onEquipLootReward} disabled={isLootRewardEquipped} className="border-cyan-500/50 text-cyan-200 hover:bg-cyan-500/15 disabled:opacity-80">
+                    <Button variant="outline" onClick={onEquipLootReward} disabled={isLootRewardEquipped} className="df-btn-main df-c-cyan border-cyan-500/50">
                       {isLootRewardEquipped ? l('Equipped', 'Takılı', 'Equipado', 'Equipado') : l('Equip Now', 'Hemen Tak', 'Equipar Agora', 'Equipar Ahora')}
                     </Button>
                     <Button onClick={onContinueRun} className="w-full">{l('Continue Run', 'Koşuya Devam Et', 'Continuar Run', 'Continuar Partida')}</Button>
@@ -560,7 +554,7 @@ export function LootBoxDialog({
           title={l('Loot box ready - click to reopen', 'Kutu hazır - yeniden açmak için tıkla', 'Loot box pronta. Clique para reabrir', 'Loot box lista: haz clic para reabrir')}
           data-testid="lootbox-reopen-bubble"
         >
-          <Sparkles className="mx-auto h-5 w-5" />
+          <img src={getUiIcon('cosmetics')} alt="" className="mx-auto h-10 w-10" />
           <span className="absolute -right-1 -top-1 rounded-full border border-amber-300/70 bg-amber-500 px-1 text-[10px] font-bold leading-4 text-slate-950">1</span>
         </motion.button>
       )}

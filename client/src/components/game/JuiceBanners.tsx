@@ -88,8 +88,8 @@ export function JuiceBanners({ language, reduced = false, playSound }: Props) {
             animate={{ opacity: 1, y: 0, scale: [0.85, 1.08, 1] }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="relative overflow-hidden rounded-lg border bg-black/70 px-6 py-2 text-center backdrop-blur-sm"
-            style={{ borderColor: color, boxShadow: reduced ? 'none' : `0 0 24px ${color}55` }}
+            className="df-panel overflow-hidden px-10 py-3 text-center"
+            style={{ '--ac': color } as React.CSSProperties}
           >
             {!reduced && (
               <motion.div
@@ -101,12 +101,12 @@ export function JuiceBanners({ language, reduced = false, playSound }: Props) {
               />
             )}
             <div
-              className="relative font-mono text-xl font-bold uppercase tracking-[0.25em]"
+              className="relative font-display text-2xl font-bold tracking-wide"
               style={{ color, textShadow: reduced ? 'none' : `0 0 10px ${color}` }}
             >
               {title}
             </div>
-            <div className="relative mt-0.5 font-mono text-xs uppercase tracking-wider text-white/80">{subtitle}</div>
+            <div className="relative mt-0.5 text-sm text-white/85">{subtitle}</div>
           </motion.div>
         )}
       </AnimatePresence>

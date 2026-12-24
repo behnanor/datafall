@@ -362,7 +362,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {statCards.map(card => (
               <div key={card.label} className={`rounded-md border px-2 py-1.5 ${card.border}`}>
                 <div className="flex items-center justify-between">
@@ -388,7 +388,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
         {claimableAchievements.length > 0 && (
           <section
             className="rounded-xl border border-amber-500/35 p-3 shadow-lg shadow-amber-900/20"
-            style={{ background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.14) 0%, rgba(120, 53, 15, 0.16) 100%)' }}
+            style={{ background: 'linear-gradient(180deg, rgba(251, 191, 36, 0.10), rgba(251, 191, 36, 0.03))' }}
           >
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
@@ -401,7 +401,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
                 <Button
                   size="sm"
                   onClick={claimAllAchievements}
-                  className="h-6 text-[10px] px-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white border-0 shadow-md shadow-amber-700/40"
+                  className="df-btn-main df-c-amber h-8 px-3 text-xs"
                   data-testid="button-claim-all-achievements"
                 >
                   <Wand2 className="w-3 h-3 mr-1" />
@@ -409,13 +409,13 @@ export const AchievementsPanel = memo(function AchievementsPanel({
                 </Button>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {claimableAchievements.map(achievement => {
                 const IconComponent = iconMap[achievement.icon] || Trophy;
                 return (
                   <button
                     key={achievement.id}
-                    className="w-full text-left p-2.5 rounded-lg border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 active:scale-[0.99] transition-all"
+                    className="w-full text-left p-2.5 rounded-lg border border-amber-400/45 bg-slate-950/50 hover:bg-amber-500/15 active:scale-[0.99] transition-all"
                     onClick={() => claimAchievementReward(achievement.id)}
                     data-testid={`achievement-claimable-${achievement.id}`}
                   >
@@ -462,7 +462,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {categoryAchievements.map(achievement => {
                   const IconComponent = iconMap[achievement.icon] || Trophy;
                   const isUnlocked = achievement.unlocked;
@@ -550,9 +550,9 @@ export const AchievementsPanel = memo(function AchievementsPanel({
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -50, scale: 0.9 }}
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50"
+            className="pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2"
           >
-            <div className="bg-gradient-to-r from-amber-500/20 via-amber-500/30 to-amber-500/20 border border-amber-500/50 rounded-lg p-4 shadow-lg shadow-amber-500/20 backdrop-blur-sm">
+            <div className="df-panel df-c-amber p-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-amber-500/20 rounded-full">
                   <Trophy className="w-6 h-6 text-amber-400" />

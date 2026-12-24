@@ -51,3 +51,14 @@ player is about `DECIDE=15`), and `PHASES=1` prints the run-0 timeline. Both sim
 FLOW=1 PHASES=1 DECIDE=15 sh tools/sim/full-sim.sh casual 10   # new player, new flow
 FLOW=0 PHASES=1 DECIDE=15 sh tools/sim/full-sim.sh casual 10   # same player, old flow
 ```
+
+## Challenges (v1.05)
+
+`CHAL=1` assumes the player clears every challenge in the run where it opens (the handicap itself is not simulated),
+so from the next run on they have its flat bonus or perk (Quick Boot, Wide Offer, Hidden/Deep Branch, Specialist;
+Overcharge is skipped because the sim has no click crits). `CHALSET=old|new|all` picks the 4 flat-bonus ones, the 6
+perk ones, or all. Default off.
+
+```
+CHAL=1 SKILLS=miner sh tools/sim/full-sim.sh active 50
+```

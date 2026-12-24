@@ -5,6 +5,8 @@ import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, recordLayerSeconds, ty
 import { FIRST_EVENT_AFTER_QUEST, makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
 import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
 import { markTiming } from './testTiming';
+import { INITIAL_SANDBOX_RUNS, SANDBOX_DURATION_SECONDS, SANDBOX_LAYER, SANDBOX_START_DATA, WEEKLY_UNLOCK_ASCENSION, getCurrentRecord, getPeriodKey, getSandboxRules, getSandboxSkills, isSandboxSaveLocked, migrateSandboxRuns, recordSandboxScore, setSandboxSaveLock, toSandboxScore, type SandboxMode, type SandboxRules, type SandboxRunsState } from './weeklyRun';
+import { CHALLENGES, CHALLENGE_SPRINT_LIMIT_SECONDS, CHALLENGE_UI, CHALLENGE_UNLOCK_ASCENSION, INITIAL_CHALLENGES, OVERCHARGE_EVERY, SPECIALIST_MULTIPLIER, WIDE_OFFER_SIZE, applyQuickBoot, getChallenge, getChallengeMods, getChallengeSkillPoints, getSpecialistId, hasPerk, isBlockedByMonoculture, migrateChallenges, type ChallengeId, type ChallengeState } from './challenges';
 import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, SKILL_TICK_SLEEP_GAP_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
 import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, FIRST_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
@@ -4462,6 +4464,10 @@ export interface SaveData {
   firstCacheLootClaimed?: boolean;
   // v1.05 new flow: opening, chapters seen, quests paid (optional, older saves load without it; see lib/story.ts).
   story?: StoryState;
+  // v1.05 weekly/daily run results (optional, older saves load without it; see lib/weeklyRun.ts).
+  sandboxRuns?: SandboxRunsState;
+  // Set only on the weekly/daily run's own state. A save carrying it is never written.
+  weeklySandbox?: boolean;
 }
 
 // v1.03: returning players (saves from before v1.03) see a one-time "What's new" screen and get one loot box.
@@ -4498,6 +4504,8 @@ export type SaveLoadResult =
 
 const storageAdapter = {
   save: async (data: SaveData): Promise<boolean> => {
+    // v1.05 weekly/daily run: the main save stays as it was before the run (see lib/weeklyRun.ts).
+    if (isSandboxSaveLocked() || data.weeklySandbox) return false;
     try {
       const payload: SaveData = { ...data, saveNamespace: SAVE_NAMESPACE, economyVersion: ECONOMY_VERSION };
       const saveString = JSON.stringify(payload);
@@ -4823,6 +4831,8 @@ type ProductionInput = {
   // v1.04 run variety: Run Protocol and Network Event multipliers (data only / crypto only).
   runDataMultiplier?: number;
   runCryptoMultiplier?: number;
+  // v1.05 challenge perk Specialist: this data machine produces x SPECIALIST_MULTIPLIER (null = perk not owned).
+  specialistId?: string | null;
 };
 
 // Every global multiplier on machine output: data machines get `data`, crypto rigs get `crypto`.
@@ -4861,6 +4871,7 @@ export const computeProductionRates = (input: ProductionInput): Record<'data' | 
     for (let i = 1; i <= u.count; i++) {
       totalProduction += getEffectiveValue({ ...u, count: i });
     }
+    if (input.specialistId && u.id === input.specialistId) totalProduction *= SPECIALIST_MULTIPLIER;
     rates[resource] += totalProduction * (resource === 'crypto' ? multipliers.crypto : multipliers.data);
   });
   // Passive Node income: a small share of data production arrives as credits without selling.
@@ -4902,30 +4913,9 @@ const migrateFinale = (saved: unknown): FinaleState => {
 };
 export const getEndlessDepth = (totalAscensions: number): number => Math.max(0, totalAscensions - FINALE_UNLOCK_ASCENSION);
 
-// v1.05: challenges open one by one from ascension 8 (all four used to wait for ascension 30).
-export const CHALLENGE_UNLOCK_ASCENSION = 8;
-export const CHALLENGE_SPRINT_LIMIT_SECONDS = 30 * 60;
+// v1.05: 10 challenges between ascensions 8 and 30 (rules and perks in lib/challenges.ts).
+export { CHALLENGES, CHALLENGE_UNLOCK_ASCENSION, CHALLENGE_SPRINT_LIMIT_SECONDS, type ChallengeId, type ChallengeState } from './challenges';
 const CHALLENGE_MIN_START_DATA = 100;
-export type ChallengeId = 'no_clicks' | 'half_crypto' | 'sprint' | 'bare_metal';
-export const CHALLENGES: Array<{ id: ChallengeId; unlockAscension: number; reward: PetBoost }> = [
-  { id: 'no_clicks', unlockAscension: CHALLENGE_UNLOCK_ASCENSION, reward: { productionBoost: 10 } },
-  { id: 'sprint', unlockAscension: 12, reward: { clickBoost: 15 } },
-  { id: 'half_crypto', unlockAscension: 20, reward: { cryptoBoost: 10 } },
-  { id: 'bare_metal', unlockAscension: 30, reward: { productionBoost: 5, clickBoost: 5, cryptoBoost: 5 } },
-];
-export interface ChallengeState {
-  active: ChallengeId | null;
-  completed: ChallengeId[];
-}
-const INITIAL_CHALLENGES: ChallengeState = { active: null, completed: [] };
-const isChallengeId = (value: unknown): value is ChallengeId => CHALLENGES.some(c => c.id === value);
-const migrateChallenges = (saved: unknown): ChallengeState => {
-  const s = (saved || {}) as Partial<ChallengeState>;
-  return {
-    active: isChallengeId(s.active) ? s.active : null,
-    completed: Array.isArray(s.completed) ? Array.from(new Set(s.completed.filter(isChallengeId))) : [],
-  };
-};
 // Permanent bonuses from completed challenges, in percent points (same units as cosmetic boosts).
 export const computeChallengeRewardBoost = (completed: ChallengeId[]): Required<PetBoost> => {
   const total = { productionBoost: 0, clickBoost: 0, critBoost: 0, cryptoBoost: 0, critDamageBoost: 0 };
@@ -4937,8 +4927,9 @@ export const computeChallengeRewardBoost = (completed: ChallengeId[]): Required<
 };
 // Cosmetic boosts as they apply during a run: Bare Metal disables them, completed challenges always add.
 // v1.04: Abyss Boons (Endless) also add here; like challenge rewards they stay on during Bare Metal.
-export const computeRunBoosts = (cosmetics: CosmeticsState, challenges: ChallengeState, boons: AbyssBoonId[] = []): Required<PetBoost> => {
-  const base = challenges.active === 'bare_metal'
+export const computeRunBoosts = (cosmetics: CosmeticsState, challenges: ChallengeState, boons: AbyssBoonId[] = [], sandbox = false): Required<PetBoost> => {
+  // The weekly/daily run gives everyone the same start: no cosmetic bonuses (its challenges and boons are empty).
+  const base = challenges.active === 'bare_metal' || sandbox
     ? { productionBoost: 0, clickBoost: 0, critBoost: 0, cryptoBoost: 0, critDamageBoost: 0 }
     : computeCosmeticBoosts(cosmetics);
   const rewards = computeChallengeRewardBoost(challenges.completed);
@@ -5155,6 +5146,15 @@ export const useGame = () => {
   const [whatsNew, setWhatsNew] = useState<WhatsNewState>(SEEN_WHATS_NEW);
   const challengesRef = useRef<ChallengeState>(INITIAL_CHALLENGES);
   challengesRef.current = challenges;
+  // v1.05 weekly/daily run: saved results, the run being played (not saved) and its result screen.
+  const [sandboxRuns, setSandboxRuns] = useState<SandboxRunsState>(INITIAL_SANDBOX_RUNS);
+  const [sandboxRun, setSandboxRun] = useState<{ rules: SandboxRules; startedAt: number; endsAt: number } | null>(null);
+  const [sandboxResult, setSandboxResult] = useState<{ mode: SandboxMode; key: string; score: number; best: number; newBest: boolean } | null>(null);
+  // Changes whenever the game jumps into or out of a sandbox run, so screens can ignore that jump in ascensions.
+  const [sandboxEpoch, setSandboxEpoch] = useState(0);
+  const sandboxActiveRef = useRef(false);
+  sandboxActiveRef.current = sandboxRun !== null;
+  const mainSnapshotRef = useRef<SaveData | null>(null);
   // v1.04 run variety: this run's protocol (saved) and the Network Event running right now (not saved).
   const [runProtocol, setRunProtocol] = useState<RunProtocolState>(INITIAL_RUN_PROTOCOL);
   // v1.05 first-run surprise: the first Encrypted Cache a new player cracks drops a loot box.
@@ -5170,21 +5170,26 @@ export const useGame = () => {
   networkEventRef.current = networkEvent;
   // v1.05 skill tree: learned skills (saved), plus the two live conditions some skills wait for.
   const [skillTree, setSkillTree] = useState<SkillTreeState>(INITIAL_SKILL_TREE);
-  const learnedSkillsRef = useRef<SkillId[]>(skillTree.learned);
-  learnedSkillsRef.current = skillTree.learned;
+  // v1.05 challenges: Hidden/Deep Branch add skill points; Blind Descent switches skills off (they stay learned).
+  const skillBonusPoints = getChallengeSkillPoints(challenges.completed);
+  const activeLearned = useMemo<SkillId[]>(() => (challenges.active === 'blind_descent' ? [] : skillTree.learned), [challenges.active, skillTree.learned]);
+  const learnedSkillsRef = useRef<SkillId[]>(activeLearned);
+  learnedSkillsRef.current = activeLearned;
   const [autopilotActive, setAutopilotActive] = useState(false);
-  const finalSprintActive = skillTree.learned.includes('final_sprint')
+  const finalSprintActive = activeLearned.includes('final_sprint')
     && resources.crypto.amount >= getAscensionCost(stats.totalAscensions) * FINAL_SPRINT_THRESHOLD;
   const skillMods = useMemo(
-    () => getSkillRunMods(skillTree.learned, { upgrades, autopilot: autopilotActive, sprint: finalSprintActive }),
-    [skillTree.learned, upgrades, autopilotActive, finalSprintActive],
+    () => getSkillRunMods(activeLearned, { upgrades, autopilot: autopilotActive, sprint: finalSprintActive }),
+    [activeLearned, upgrades, autopilotActive, finalSprintActive],
   );
   // Multipliers from the run's protocol, the running event and the skill tree, applied to production, clicks and selling.
+  // Challenges: the active one's handicap; Air Gap also switches the protocol off.
   const runMods = useMemo<RunMods>(() => combineRunMods(
-    getRunProtocol(runProtocol.active)?.mods,
+    challenges.active === 'air_gap' ? null : getRunProtocol(runProtocol.active)?.mods,
     networkEvent?.phase === 'active' ? networkEvent.mods : null,
     skillMods,
-  ), [networkEvent, runProtocol.active, skillMods]);
+    getChallengeMods(challenges.active),
+  ), [networkEvent, runProtocol.active, skillMods, challenges.active]);
 
   useEffect(() => {
     statsRef.current = stats;
@@ -5219,7 +5224,8 @@ export const useGame = () => {
     return adjacencyFormation.luckBoostPercent;
   }, [cosmetics.blackMarketAdjacencyPurchased, adjacencyFormation.luckBoostPercent]);
 
-  const activeCosmeticBoosts = useMemo<Required<PetBoost>>(() => computeRunBoosts(cosmetics, challenges, finale.boons), [
+  const activeCosmeticBoosts = useMemo<Required<PetBoost>>(() => computeRunBoosts(cosmetics, challenges, finale.boons, sandboxRun !== null), [
+    sandboxRun,
     challenges,
     finale.boons,
     cosmetics.activeSkinId,
@@ -5344,7 +5350,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
             : null;
           // Skill tree: being away counts as Autopilot, and Final Sprint stays on if it was already reached.
           const offlineAscensions = Number(baseStats.totalAscensions ?? 0);
-          const offlineSkills = migrateSkillTree(base.skillTree, offlineAscensions).learned;
+          const offlineChallenges = migrateChallenges(base.challenges);
+          const offlineSkills = offlineChallenges.active === 'blind_descent' ? [] : migrateSkillTree(base.skillTree, offlineAscensions, getChallengeSkillPoints(offlineChallenges.completed)).learned;
           const offlineSkillMods = getSkillRunMods(offlineSkills, {
             upgrades: offlineUpgrades,
             autopilot: true,
@@ -5359,8 +5366,9 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
             paragonCryptoMultiplier: offlineParagon.cryptoMultiplier,
             adjacencyProductionBoost: offlineAdjacency ? offlineAdjacency.productionBoostPercent / 100 : 0,
             adjacencyCryptoBoost: offlineAdjacency ? offlineAdjacency.cryptoBoostPercent / 100 : 0,
-            runDataMultiplier: (getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.data ?? 1) * offlineSkillMods.data,
-            runCryptoMultiplier: (getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.crypto ?? 1) * offlineSkillMods.crypto,
+            runDataMultiplier: (offlineChallenges.active === 'air_gap' ? 1 : getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.data ?? 1) * offlineSkillMods.data * (getChallengeMods(offlineChallenges.active)?.data ?? 1),
+            runCryptoMultiplier: (offlineChallenges.active === 'air_gap' ? 1 : getRunProtocol(migrateRunProtocol(base.runProtocol).active)?.mods.crypto ?? 1) * offlineSkillMods.crypto * (getChallengeMods(offlineChallenges.active)?.crypto ?? 1),
+            specialistId: hasPerk(offlineChallenges.completed, 'specialist') ? getSpecialistId(offlineUpgrades) : null,
           });
           rates.data += getDataInterest(offlineSkills, baseResources.data?.amount ?? 0, rates.data);
 
@@ -5414,15 +5422,16 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     setAutomation(migrateAutomation(base.automation));
     setChallenges(migrateChallenges(base.challenges));
     setFinale(migrateFinale(base.finale));
+    setSandboxRuns(migrateSandboxRuns(base.sandboxRuns));
     setFirstCacheLootClaimed(!!base.firstCacheLootClaimed);
     {
       // v1.04: players who already ascended get their first protocol choice right away.
       const savedAscensions = Number(baseStats.totalAscensions ?? 0);
       const demoFinished = IS_DEMO_BUILD && savedAscensions >= DEMO_ASCENSION_LIMIT;
       setRunProtocol(base.runProtocol === undefined && savedAscensions >= RUN_PROTOCOL_UNLOCK_ASCENSION && !demoFinished
-        ? { ...INITIAL_RUN_PROTOCOL, offer: rollProtocolOffer(savedAscensions, null), pending: true }
+        ? { ...INITIAL_RUN_PROTOCOL, offer: rollProtocolOffer(savedAscensions, null, hasPerk(migrateChallenges(base.challenges).completed, 'wide_offer') ? WIDE_OFFER_SIZE : undefined), pending: true }
         : migrateRunProtocol(base.runProtocol));
-      setSkillTree(migrateSkillTree(base.skillTree, savedAscensions));
+      setSkillTree(migrateSkillTree(base.skillTree, savedAscensions, getChallengeSkillPoints(migrateChallenges(base.challenges).completed)));
       const loadedStory = migrateStory(base.story, {
         totalAscensions: savedAscensions,
         totalClicks: Number(baseStats.totalClicks ?? 0),
@@ -6025,6 +6034,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
   // Achievement checking function - does NOT auto-grant prestige, must be claimed
   const unlockAchievement = useCallback((achievementId: string) => {
+    // Nothing unlocks in the weekly/daily run (its state is thrown away afterwards).
+    if (sandboxActiveRef.current) return;
     setAchievements(prev => {
       const updated = prev.map(a => {
         if (a.id === achievementId && !a.unlocked) {
@@ -6045,6 +6056,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, [playSound]);
 
   const updateAchievementProgress = useCallback((achievementId: string, progress: number) => {
+    if (sandboxActiveRef.current) return;
     setAchievements(prev => prev.map(a => {
       if (a.id === achievementId && !a.unlocked && a.maxProgress) {
         const newProgress = Math.min(progress, a.maxProgress);
@@ -6067,6 +6079,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
   // Claim prestige reward for a completed achievement
   const claimAchievementReward = useCallback((achievementId: string) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const achievement = achievements.find(a => a.id === achievementId);
     if (!achievement || !achievement.unlocked || achievement.claimed) return;
     
@@ -6087,6 +6100,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   
   // Claim all unlocked but unclaimed achievements at once
   const claimAllAchievements = useCallback(() => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const unclaimedList = achievements.filter(a => a.unlocked && !a.claimed);
     if (unclaimedList.length === 0) return;
     
@@ -6118,6 +6132,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
   // Check achievements based on current stats - dynamically checks all tiered achievements
   const checkAchievements = useCallback((currentStats: PlayerStats, dataPerSecond: number) => {
+    if (sandboxActiveRef.current) return;
     // Check all achievements dynamically
     achievements.forEach(a => {
       if (a.unlocked) return;
@@ -6433,7 +6448,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     adjacencyCryptoBoost: activeAdjacencyCryptoBoost,
     runDataMultiplier: runMods.data,
     runCryptoMultiplier: runMods.crypto,
-  }), [upgrades, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
+    specialistId: hasPerk(challenges.completed, 'specialist') ? getSpecialistId(upgrades) : null,
+  }), [challenges.completed, upgrades, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
 
   const dataAmountRef = useRef(resources.data.amount);
   dataAmountRef.current = resources.data.amount;
@@ -7012,6 +7028,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     updateContractProgress('maintain_resources', resources.data.amount);
   }, [resources.data.amount, updateContractProgress]);
 
+  // v1.05 challenges: Overcharge makes every 10th click a crit; Short Circuit allows none (checked last).
+  const overchargeCountRef = useRef(0);
   const getClickOutcome = useCallback((now: number) => {
     let effectiveCritChance = Math.max(0, clickTuning.critChance);
     let effectiveCritMult = clickTuning.critMult;
@@ -7026,7 +7044,12 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       : 0;
     const finalCritChance = Math.min(1, effectiveCritChance);
     const adjustedCritMult = effectiveCritMult * (1 + critOverflow);
-    const isCrit = (adjustedCritMult > 0) && (Math.random() < finalCritChance);
+    let forceCrit = false;
+    if (hasPerk(challengesRef.current.completed, 'overcharge')) {
+      overchargeCountRef.current += 1;
+      if (overchargeCountRef.current >= OVERCHARGE_EVERY) { overchargeCountRef.current = 0; forceCrit = true; }
+    }
+    const isCrit = challengesRef.current.active !== 'short_circuit' && (adjustedCritMult > 0) && (forceCrit || Math.random() < finalCritChance);
     const finalValue = clickTuning.baseClick * clickTuning.multiplier * (isCrit ? adjustedCritMult : 1);
 
     return { value: finalValue, isCrit };
@@ -7034,12 +7057,12 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
   // ---- v1.05 skill tree: click skills (Live Wire, Chain Reaction, Time Breaker) and Autopilot ----
   // Live Wire is added on top of the click (crits and click boosts don't multiply it).
-  const liveWireBonus = skillTree.learned.includes('live_wire') ? productionRates.data * LIVE_WIRE_SECONDS : 0;
+  const liveWireBonus = activeLearned.includes('live_wire') ? productionRates.data * LIVE_WIRE_SECONDS : 0;
   const lastCoreClickAtRef = useRef<number>(Date.now());
   const lastChainReactionAtRef = useRef<number>(0);
   const skillCritRef = useRef<() => void>(() => {});
   skillCritRef.current = () => {
-    if (!skillTree.learned.includes('chain_reaction')) return;
+    if (!activeLearned.includes('chain_reaction')) return;
     const now = Date.now();
     if (now - lastChainReactionAtRef.current < CHAIN_REACTION_COOLDOWN_MS) return;
     const machines = upgrades.filter(u => u.count > 0 && u.effect.type === 'production' && (u.effect.resource === 'data' || u.effect.resource === 'crypto'));
@@ -7060,7 +7083,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   skillManualClickRef.current = () => {
     lastCoreClickAtRef.current = Date.now();
     if (autopilotActive) setAutopilotActive(false);
-    if (!skillTree.learned.includes('time_breaker')) return;
+    if (!activeLearned.includes('time_breaker')) return;
     const clicks = Math.min(TIME_BREAKER_CLICKS, getTimeBreakerClicks() + 1);
     // If another Time Warp is open, the counter stays full and the next click opens the small one.
     const opened = clicks >= TIME_BREAKER_CLICKS && startTimeWarpMiniGame(TIME_BREAKER_MAX_SECONDS, { keepCooldown: true });
@@ -7276,6 +7299,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   const grantFreeLevels = useCallback((upgradeId: string, levels: number, color: string) => {
     const current = upgradesRef.current.find(u => u.id === upgradeId);
     if (!current || levels <= 0) return;
+    if (isBlockedByMonoculture(challengesRef.current.active, upgradesRef.current, upgradeId)) return;
     setUpgrades(prev => prev.map(u => {
       if (u.id !== upgradeId) return u;
       const count = u.count + levels;
@@ -7292,6 +7316,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, []);
 
   const buyUpgrade = useCallback((upgradeId: string, quantity: number = 1, options?: { silent?: boolean }) => {
+    if (isBlockedByMonoculture(challengesRef.current.active, upgradesRef.current, upgradeId)) {
+      if (!options?.silent) setLastUpgradeInfo({ name: pick6(language, CHALLENGE_UI.monocultureBlocked), effect: '' });
+      return;
+    }
     let totalBought = 0;
     let totalCreditsSpent = 0;
     setResources(currentResources => {
@@ -7306,6 +7334,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       }
       // New flow: the Click and Mining tabs are granted by the game (see firstHour.ts), never bought.
       if (STORY_FLOW_ENABLED && (upgradeId === CLICK_UNLOCK_ID || upgradeId === MINING_UNLOCK_ID)) {
+        return nextRes;
+      }
+      // Monoculture challenge: no fifth kind of data machine.
+      if (isBlockedByMonoculture(challengesRef.current.active, upgradesRef.current, upgradeId)) {
         return nextRes;
       }
 
@@ -7645,6 +7677,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, [resources.crypto.amount, prestigeUpgrades, stats.totalAscensions]);
 
   const ascend = useCallback(() => {
+    if (sandboxActiveRef.current) return; // no breaching in the weekly/daily run
     const cryptoAmount = resources.crypto.amount;
     const requiredCrypto = getAscensionCost(stats.totalAscensions);
     if (cryptoAmount < requiredCrypto) return;
@@ -7679,7 +7712,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       prestige: { ...resources.prestige, amount: resources.prestige.amount + prestigeGain },
     });
 
-    setUpgrades(buildAscendedUpgrades());
+    setUpgrades(applyQuickBoot(buildAscendedUpgrades(), challengesRef.current.completed));
     setElapsedTime(0);
     timeWarpCooldownUntilRef.current = 0;
     clearComboSpawnTimeouts();
@@ -7716,6 +7749,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, [resources.crypto.amount, resources.prestige, elapsedTime, checkAchievements, resources.data.perSecond, prestigeUpgrades, stats.totalAscensions, clearComboSpawnTimeouts, language, t]);
 
   const ascendVictory = useCallback((prestigeMultiplier = 1): LootBoxReward | null => {
+    if (sandboxActiveRef.current) return null; // no breaching in the weekly/daily run
     const cryptoAmount = resources.crypto.amount;
     const requiredCrypto = getAscensionCost(stats.totalAscensions);
     if (cryptoAmount < requiredCrypto) return null;
@@ -7784,7 +7818,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       setCosmetics(prev => applyLootboxRewardToCosmetics(prev, selectedLoot));
     }
 
-    setUpgrades(buildAscendedUpgrades());
+    setUpgrades(applyQuickBoot(buildAscendedUpgrades(), challengesRef.current.completed));
     setElapsedTime(0);
     timeWarpCooldownUntilRef.current = 0;
     clearComboSpawnTimeouts();
@@ -7833,6 +7867,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, [resources.crypto.amount, resources.prestige, elapsedTime, checkAchievements, resources.data.perSecond, prestigeUpgrades, playSound, stats.totalAscensions, cosmetics, activeAdjacencyLuckBoostPercent, clearComboSpawnTimeouts, getLocalizedLootCandidateName, language]);
 
   const ascendDefeat = useCallback(() => {
+    if (sandboxActiveRef.current) return; // no breaching in the weekly/daily run
     const cryptoAmount = resources.crypto.amount;
     const requiredCrypto = getAscensionCost(stats.totalAscensions);
     if (cryptoAmount < requiredCrypto) return;
@@ -7868,7 +7903,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       prestige: { ...resources.prestige, amount: resources.prestige.amount + penaltyPrestige },
     });
 
-    setUpgrades(buildAscendedUpgrades());
+    setUpgrades(applyQuickBoot(buildAscendedUpgrades(), challengesRef.current.completed));
     setElapsedTime(0);
     timeWarpCooldownUntilRef.current = 0;
     clearComboSpawnTimeouts();
@@ -7912,6 +7947,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   }, [resources.crypto.amount, resources.prestige, prestigeUpgrades, stats.totalAscensions, clearComboSpawnTimeouts, language]);
 
   const buyPrestigeUpgrade = useCallback((id: string) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     setPrestigeUpgrades(prev => prev.map(p => {
       // Calculate current cost with scaling
       const currentCost = Math.floor(p.cost * Math.pow(p.costMultiplier, p.count));
@@ -7940,6 +7976,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
   // Buys as many levels of one prestige upgrade as the current prestige allows (up to its max level).
   const buyPrestigeUpgradeMax = useCallback((id: string) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const upgrade = prestigeUpgrades.find(p => p.id === id);
     if (!upgrade) return;
     let budget = resources.prestige.amount;
@@ -8342,6 +8379,8 @@ useEffect(() => {
     skillTree,
     firstCacheLootClaimed,
     story,
+    sandboxRuns,
+    weeklySandbox: sandboxRun ? true : undefined,
     version: 3,
     lastSaveTimestamp: Date.now(),
   });
@@ -8407,6 +8446,7 @@ useEffect(() => {
 
   // Cosmetics functions
   const buyCosmetic = useCallback((type: 'skin' | 'theme' | 'accessory' | 'cape' | 'wing' | 'headstyle' | 'pet' | 'machineboxskin', id: string) => {
+    if (sandboxActiveRef.current) return;
     // Search in both regular and ascension arrays
     const item = type === 'skin' 
       ? (CHARACTER_SKINS.find(s => s.id === id) || ASCENSION_SKINS.find(s => s.id === id))
@@ -8505,6 +8545,7 @@ useEffect(() => {
   }, [cosmetics, resources, playSound, checkAchievements, resources.data.perSecond]);
 
   const buyCryptoRelic = useCallback((relicId: string) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const relic = CRYPTO_RELIC_TREE.find(node => node.id === relicId);
     if (!relic) return false;
     if (stats.totalAscensions < CRYPTO_RELIC_SHOP_UNLOCK_ASCENSION) return false;
@@ -8581,6 +8622,7 @@ useEffect(() => {
   }, [cosmetics, resources.crypto.amount, resources.data.perSecond, playSound, checkAchievements, stats.totalAscensions]);
 
   const buyBlackMarketUpgrade = useCallback((upgradeId: BlackMarketUpgradeId) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const upgrade = BLACK_MARKET_UPGRADES.find(item => item.id === upgradeId);
     if (!upgrade) return false;
     if (stats.totalAscensions < BLACK_MARKET_UNLOCK_ASCENSION) return false;
@@ -8622,6 +8664,7 @@ useEffect(() => {
   }, [cosmetics.paragonLevels]);
 
   const buyParagonUpgrade = useCallback((upgradeId: ParagonUpgradeId) => {
+    if (sandboxActiveRef.current) return; // weekly/daily run: these would be lost when the main game comes back
     const upgrade = PARAGON_UPGRADES.find(item => item.id === upgradeId);
     if (!upgrade) return false;
     if (stats.totalAscensions < PARAGON_LAB_UNLOCK_ASCENSION) return false;
@@ -9578,7 +9621,7 @@ useEffect(() => {
     }
     const autoPick = automation.autoAscend && stats.totalAscensions >= AUTOMATION_UNLOCK_ASCENSION ? runProtocol.last : null;
     setRunProtocol(prev => {
-      const offer = rollProtocolOffer(newAscensions, prev.active);
+      const offer = rollProtocolOffer(newAscensions, prev.active, hasPerk(challenges.completed, 'wide_offer') ? WIDE_OFFER_SIZE : undefined);
       if (autoPick === 'standard') return { ...prev, active: null, offer: [], pending: false };
       if (autoPick) {
         return { ...prev, active: autoPick, offer: [], pending: false, runs: { ...prev.runs, [autoPick]: (prev.runs[autoPick] ?? 0) + 1 } };
@@ -9604,11 +9647,11 @@ useEffect(() => {
 
   // ---- v1.05 skill tree ----
   const learnSkill = useCallback((id: SkillId) => {
-    if (getSkillStatus(skillTree, stats.totalAscensions, id) !== 'available') return;
-    setSkillTree(prev => (getSkillStatus(prev, stats.totalAscensions, id) === 'available' ? { ...prev, learned: [...prev.learned, id] } : prev));
+    if (getSkillStatus(skillTree, stats.totalAscensions, id, skillBonusPoints) !== 'available') return;
+    setSkillTree(prev => (getSkillStatus(prev, stats.totalAscensions, id, skillBonusPoints) === 'available' ? { ...prev, learned: [...prev.learned, id] } : prev));
     if (id === 'autopilot') lastCoreClickAtRef.current = Date.now();
     playSound('shop_unlock');
-  }, [skillTree, stats.totalAscensions, playSound]);
+  }, [skillTree, stats.totalAscensions, skillBonusPoints, playSound]);
 
   // Gives every point back. Free, once per run, so builds are easy to try but not swapped mid-run all the time.
   const resetSkills = useCallback(() => {
@@ -9630,9 +9673,9 @@ useEffect(() => {
     const sinceLastTick = now - lastSkillTickAtRef.current;
     lastSkillTickAtRef.current = now;
     if (sinceLastTick > SKILL_TICK_SLEEP_GAP_MS) lastReplicationAtRef.current += sinceLastTick;
-    const idle = skillTree.learned.includes('autopilot') && now - lastCoreClickAtRef.current >= AUTOPILOT_DELAY_MS;
+    const idle = activeLearned.includes('autopilot') && now - lastCoreClickAtRef.current >= AUTOPILOT_DELAY_MS;
     if (idle !== autopilotActive) setAutopilotActive(idle);
-    const target = skillTree.learned.includes('self_replication') ? getReplicationTarget(upgrades) : null;
+    const target = activeLearned.includes('self_replication') ? getReplicationTarget(upgrades) : null;
     if (!target) { lastReplicationAtRef.current = now; return; }
     if (now - lastReplicationAtRef.current < SELF_REPLICATION_MS) return;
     lastReplicationAtRef.current += SELF_REPLICATION_MS;
@@ -9669,22 +9712,148 @@ useEffect(() => {
       crypto: { amount: 0, perSecond: 0, unlocked: true },
       prestige: { ...prev.prestige },
     }));
-    setUpgrades(buildAscendedUpgrades());
+    setUpgrades(applyQuickBoot(buildAscendedUpgrades(), challengesRef.current.completed));
     setElapsedTime(0);
   }, [prestigeUpgrades, stats.totalAscensions]);
 
   const startChallenge = useCallback((id: ChallengeId) => {
     const challenge = CHALLENGES.find(c => c.id === id);
-    if (!challenge || stats.totalAscensions < challenge.unlockAscension || challenges.active) return;
+    if (!challenge || stats.totalAscensions < challenge.unlockAscension || challenges.active || sandboxActiveRef.current) return;
     restartRunForChallenge();
     setChallenges(prev => ({ ...prev, active: id }));
   }, [stats.totalAscensions, challenges.active, restartRunForChallenge]);
 
   const abandonChallenge = useCallback(() => {
-    if (!challenges.active) return;
+    if (!challenges.active || sandboxActiveRef.current) return;
     restartRunForChallenge();
     setChallenges(prev => ({ ...prev, active: null }));
   }, [challenges.active, restartRunForChallenge]);
+
+  // ---- v1.05 Weekly Run / Daily Run (rules in lib/weeklyRun.ts) ----
+  // Clears what belongs to the run on screen (pickups, boosts, events), like a new run does.
+  const clearRunTransients = () => {
+    timeWarpCooldownUntilRef.current = 0;
+    clearComboSpawnTimeouts();
+    clearAllFloatingPickupRemovalTimeouts();
+    setFloatingPickups([]);
+    activeComboChainSessionRef.current = null;
+    comboAutoclickSpawnLockedRef.current = false;
+    comboCritSpawnLockedRef.current = false;
+    activeTimeWarpMiniGameRef.current = null;
+    setActiveTimeWarpMiniGame(null);
+    setTimeWarpFeedback(null);
+    autoClickBoostEndTimeRef.current = 0;
+    critBoostEndTimeRef.current = 0;
+    autoClickPickupStackRef.current = 0;
+    critPickupStackRef.current = 0;
+    setAutoClickBoostEndTime(0);
+    setCritBoostEndTime(0);
+    nextNetworkEventInRef.current = -1;
+    networkEventRef.current = null;
+    setNetworkEvent(null);
+    setOfflineProgress(null);
+    setFirstCacheLoot(null);
+    setTimeBreakerClicks(0);
+    overchargeCountRef.current = 0;
+    lastUpgradePurchaseAtRef.current = Date.now();
+  };
+
+  const canStartSandboxRun = !IS_DEMO_BUILD && loadReady && stats.totalAscensions >= WEEKLY_UNLOCK_ASCENSION && !sandboxRun && !challenges.active;
+
+  const startSandboxRun = useCallback(async (mode: SandboxMode) => {
+    if (!canStartSandboxRun || sandboxActiveRef.current || !loadReadyRef.current) return false;
+    // 1) Save the main game as it is now, 2) lock every save, 3) keep that state in memory to come back to.
+    const main: SaveData = { ...latestSnapshotRef.current(), economyVersion: ECONOMY_VERSION, weeklySandbox: undefined };
+    await saveGameState(main);
+    if (sandboxActiveRef.current) return false;
+    mainSnapshotRef.current = main;
+    setSandboxSaveLock(true);
+    sandboxActiveRef.current = true;
+    const rules = getSandboxRules(mode, getPeriodKey(mode));
+    const cosmeticsNow = migrateCosmetics(main.cosmetics);
+    const sandbox: SaveData = {
+      ...main,
+      economyVersion: ECONOMY_VERSION,
+      resources: {
+        credits: { amount: 0, perSecond: 0, unlocked: true },
+        data: { amount: SANDBOX_START_DATA, perSecond: 0, unlocked: true },
+        silicon: { amount: 0, perSecond: 0, unlocked: false },
+        interest: { amount: 0, perSecond: 0, unlocked: true },
+        crypto: { amount: 0, perSecond: 0, unlocked: true },
+        prestige: { amount: 0, perSecond: 0, unlocked: true },
+      },
+      upgrades: buildAscendedUpgrades(),
+      prestigeUpgrades: PRESTIGE_UPGRADES.map(p => ({ ...p, count: 0 })),
+      stats: { ...(main.stats || {}), totalAscensions: SANDBOX_LAYER },
+      elapsedTime: 0,
+      // Looks stay, bonuses go: relics, Paragon and the Black Market are switched off for everyone.
+      cosmetics: { ...cosmeticsNow, cryptoRelicLevels: {}, paragonLevels: {}, blackMarketClickOverflowPurchased: false, blackMarketAdjacencyPurchased: false },
+      contracts: INITIAL_CONTRACTS,
+      challenges: { active: rules.twist, completed: [] },
+      finale: INITIAL_FINALE,
+      runProtocol: { ...INITIAL_RUN_PROTOCOL, active: rules.protocol, last: rules.protocol },
+      // resetAt = the layer: no free reset, the preset path stays.
+      skillTree: { learned: getSandboxSkills(rules), resetAt: SANDBOX_LAYER },
+      lastSaveTimestamp: Date.now(),
+      weeklySandbox: true,
+    };
+    applyLoadedState(sandbox);
+    clearRunTransients();
+    const now = Date.now();
+    setSandboxResult(null);
+    setSandboxRun({ rules, startedAt: now, endsAt: now + SANDBOX_DURATION_SECONDS[mode] * 1000 });
+    setSandboxEpoch(e => e + 1);
+    playSound('celebrate');
+    markTiming('sandbox_start', { note: `${mode} ${rules.key}` }, false);
+    return true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canStartSandboxRun, applyLoadedState, saveGameState, playSound]);
+
+  // Ends the run (time up or the player's choice): score it, put the main game back exactly as it was saved.
+  const endSandboxRun = useCallback(() => {
+    const run = sandboxRun;
+    const main = mainSnapshotRef.current;
+    if (!run || !main) return;
+    const score = toSandboxScore(latestSnapshotRef.current().resources?.crypto?.amount ?? 0);
+    const { mode, key } = run.rules;
+    const previousBest = getCurrentRecord(migrateSandboxRuns(main.sandboxRuns), mode, key).best;
+    const records = recordSandboxScore(migrateSandboxRuns(main.sandboxRuns), mode, key, score);
+    applyLoadedState({
+      ...main,
+      economyVersion: ECONOMY_VERSION,
+      sandboxRuns: records,
+      // The main game was paused: no offline earnings for the run's minutes.
+      lastSaveTimestamp: Date.now(),
+      // Sound settings changed during the run are kept.
+      masterVolume, musicVolume, sfxVolume, isMusicPlaying,
+      weeklySandbox: undefined,
+    });
+    clearRunTransients();
+    mainSnapshotRef.current = null;
+    setSandboxRun(null);
+    setSandboxEpoch(e => e + 1);
+    setSandboxResult({ mode, key, score, best: records[mode].best, newBest: score > previousBest && score > 0 });
+    playSound('achievement');
+    markTiming('sandbox_end', { note: `${mode} ${key} score ${score}` }, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sandboxRun, applyLoadedState, masterVolume, musicVolume, sfxVolume, isMusicPlaying, playSound]);
+  const clearSandboxResult = useCallback(() => setSandboxResult(null), []);
+
+  // The save lock comes off only after the main game is back on screen, so no save can catch the run's state.
+  useEffect(() => {
+    if (sandboxRun || !isSandboxSaveLocked()) return;
+    setSandboxSaveLock(false);
+    void saveGameState(latestSnapshotRef.current());
+  }, [sandboxRun, sandboxEpoch, saveGameState]);
+
+  // Time up.
+  const endSandboxRunRef = useRef(endSandboxRun);
+  endSandboxRunRef.current = endSandboxRun;
+  useEffect(() => {
+    if (!sandboxRun) return;
+    const id = setInterval(() => { if (Date.now() >= sandboxRun.endsAt) endSandboxRunRef.current(); }, 500);
+    return () => clearInterval(id);
+  }, [sandboxRun]);
 
   // The Sprint fails once its 30 minutes are up (the run itself continues normally).
   useEffect(() => {
@@ -9702,7 +9871,7 @@ useEffect(() => {
     if (!loadReadyRef.current || stats.totalAscensions < AUTO_BUY_UNLOCK_ASCENSION) return;
     const fullAutomation = stats.totalAscensions >= AUTOMATION_UNLOCK_ASCENSION;
     const buyMode: AutoBuyMode = fullAutomation ? automation.autoBuyMode : 'cheapest';
-    if (fullAutomation && automation.autoAscend && !pickupSpawningPaused) {
+    if (fullAutomation && automation.autoAscend && !pickupSpawningPaused && !sandboxActiveRef.current) {
       const required = getAscensionCost(stats.totalAscensions);
       if (resources.crypto.amount >= required * automation.autoAscendMultiple && !isSpecialBoss(stats.totalAscensions)) {
         // Auto-ascend counts as a won boss fight (the loot box is still granted). Special bosses must be fought.
@@ -9720,6 +9889,7 @@ useEffect(() => {
         if (u.effect.type !== 'production') continue;
         if (u.category === 'crypto_mining' && !cryptoUnlocked) continue;
         if ((u.requiredAscensions ?? 0) > stats.totalAscensions) continue;
+        if (isBlockedByMonoculture(challenges.active, upgrades, u.id)) continue;
         let affordable = true;
         let dataValue = 0;
         for (const [key, base] of Object.entries(u.baseCost) as Array<[ResourceType, number]>) {
@@ -9794,6 +9964,8 @@ useEffect(() => {
     // offline report): the player can't see the banner there, and choice/cache events would just time out.
     if (typeof document !== 'undefined' && document.querySelector(NETWORK_EVENT_BLOCKING_SELECTOR)) return;
     if (stats.totalUpgradesPurchased < EVENTS_MIN_UPGRADES) return;
+    // Air Gap challenge: no Network Events at all.
+    if (challenges.active === 'air_gap') return;
     // New flow, layer 1: the first event (the Encrypted Cache) waits until the Botnet quest is done, so it lands
     // around minute 3-4 as a surprise and not on top of the first quests.
     if (STORY_FLOW_ENABLED && stats.totalAscensions === 0 && storyRef.current.openingDone && !storyRef.current.questsDone.includes(FIRST_EVENT_AFTER_QUEST)) return;
@@ -9908,6 +10080,7 @@ useEffect(() => {
   // Pays quests met in the game state. Ids already done are skipped, so a double call never pays twice.
   // paidQuestIdsRef covers the gap before the next render, when `story` does not show the new ids yet.
   const completeQuests = useCallback((ids: string[], reward: QuestReward) => {
+    if (sandboxActiveRef.current) return false;
     const fresh = ids.filter(id => !storyRef.current.questsDone.includes(id) && !paidQuestIdsRef.current.has(id));
     if (fresh.length === 0) return false;
     fresh.forEach(id => paidQuestIdsRef.current.add(id));
@@ -10039,6 +10212,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult };
 };
 

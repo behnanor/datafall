@@ -218,28 +218,29 @@ export interface SkillTreeState {
 }
 export const INITIAL_SKILL_TREE: SkillTreeState = { learned: [], resetAt: null };
 
-export const getTotalSkillPoints = (ascensions: number): number => SKILL_POINT_ASCENSIONS.filter(a => ascensions >= a).length;
+// bonus: extra points from challenge perks (Hidden Branch, Deep Branch in lib/challenges.ts).
+export const getTotalSkillPoints = (ascensions: number, bonus = 0): number => SKILL_POINT_ASCENSIONS.filter(a => ascensions >= a).length + bonus;
 export const getNextSkillPointAscension = (ascensions: number): number | null => SKILL_POINT_ASCENSIONS.find(a => a > ascensions) ?? null;
 export const getSpentSkillPoints = (learned: SkillId[]): number => learned.reduce((sum, id) => sum + getSkill(id).cost, 0);
-export const getFreeSkillPoints = (state: SkillTreeState, ascensions: number): number =>
-  Math.max(0, getTotalSkillPoints(ascensions) - getSpentSkillPoints(state.learned));
+export const getFreeSkillPoints = (state: SkillTreeState, ascensions: number, bonus = 0): number =>
+  Math.max(0, getTotalSkillPoints(ascensions, bonus) - getSpentSkillPoints(state.learned));
 
 export type SkillStatus = "learned" | "available" | "need_previous" | "need_points";
-export const getSkillStatus = (state: SkillTreeState, ascensions: number, id: SkillId): SkillStatus => {
+export const getSkillStatus = (state: SkillTreeState, ascensions: number, id: SkillId, bonus = 0): SkillStatus => {
   const skill = getSkill(id);
   if (state.learned.includes(id)) return "learned";
   const previous = SKILLS.find(s => s.path === skill.path && s.tier === skill.tier - 1);
   if (previous && !state.learned.includes(previous.id)) return "need_previous";
-  return getFreeSkillPoints(state, ascensions) >= skill.cost ? "available" : "need_points";
+  return getFreeSkillPoints(state, ascensions, bonus) >= skill.cost ? "available" : "need_points";
 };
-export const hasLearnableSkill = (state: SkillTreeState, ascensions: number): boolean =>
-  SKILLS.some(s => getSkillStatus(state, ascensions, s.id) === "available");
+export const hasLearnableSkill = (state: SkillTreeState, ascensions: number, bonus = 0): boolean =>
+  SKILLS.some(s => getSkillStatus(state, ascensions, s.id, bonus) === "available");
 export const canResetSkills = (state: SkillTreeState, ascensions: number): boolean =>
   state.learned.length > 0 && state.resetAt !== ascensions;
 
 // Saved as an optional field, so v1.04 saves load without it (then: nothing learned, all earned points free).
 // Skills are re-learned in order, which drops unknown ids, broken prerequisites and anything over the budget.
-export const migrateSkillTree = (saved: unknown, ascensions: number): SkillTreeState => {
+export const migrateSkillTree = (saved: unknown, ascensions: number, bonus = 0): SkillTreeState => {
   const s = (saved || {}) as Partial<SkillTreeState>;
   const wanted = Array.isArray(s.learned) ? s.learned.filter(isSkillId) : [];
   const state: SkillTreeState = {
@@ -247,7 +248,7 @@ export const migrateSkillTree = (saved: unknown, ascensions: number): SkillTreeS
     resetAt: typeof s.resetAt === "number" && Number.isFinite(s.resetAt) ? s.resetAt : null,
   };
   for (const skill of [...SKILLS].sort((a, b) => a.tier - b.tier)) {
-    if (wanted.includes(skill.id) && getSkillStatus(state, ascensions, skill.id) === "available") state.learned.push(skill.id);
+    if (wanted.includes(skill.id) && getSkillStatus(state, ascensions, skill.id, bonus) === "available") state.learned.push(skill.id);
   }
   return state;
 };

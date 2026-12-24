@@ -7,7 +7,8 @@
 // Names live in storyText.ts.
 import type { Language } from "./i18n";
 import { pick6 } from "./bossVariants";
-import { ABYSS_NAME, CHAPTER_TEXT, CORE_TARGET_NAME } from "./storyText";
+import type { L6 } from "./bossVariants";
+import { ABYSS_NAME, BREACH_LABEL, CHAPTER_TEXT, CORE_TARGET_NAME, DEPTH_LABEL } from "./storyText";
 
 export const LAYER_COUNT = 50; // same as FINALE_UNLOCK_ASCENSION in useGame.ts
 export const LAYERS_PER_CHAPTER = 10;
@@ -73,6 +74,17 @@ export const isChapterBossAscension = (totalAscensions: number): boolean => {
 };
 
 // ---- Names ----
+
+/** Main button and its window title ("BREACH" / "KIR"). Stats, achievements and Steam keep "Ascension". */
+export const getBreachLabel = (language: Language): string => pick6(language, BREACH_LABEL);
+/** "Depth 3 / 50", shown next to the main button. Past 50 the Abyss depth counts on (Endless). */
+export const formatDepth = (pos: StoryPosition, language: Language): string =>
+  pick6(language, DEPTH_LABEL)
+    .replace("{depth}", String(pos.kind === "abyss" ? pos.depth : pos.layersBroken))
+    .replace("{total}", pos.kind === "abyss" ? "∞" : String(LAYER_COUNT));
+
+/** All 6 names of the chapter boss for a chapter-ending ascension (BossEncounter needs every language). */
+export const getChapterBossText = (totalAscensions: number): L6 => CHAPTER_TEXT[getChapter(totalAscensions).number - 1].bossName;
 
 export const getChapterName = (chapter: Chapter, language: Language): string =>
   pick6(language, CHAPTER_TEXT[chapter.number - 1].name);

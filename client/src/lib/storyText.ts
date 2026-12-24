@@ -109,3 +109,9 @@ export const CHAPTER_TEXT: ChapterText[] = [
 // After layer 50: the fight with the Core itself (the existing finale), then the Abyss (Endless mode).
 export const CORE_TARGET_NAME: L6 = draft("The Core", "Çekirdek");
 export const ABYSS_NAME: L6 = draft("The Abyss", "Uçurum");
+
+// Main action. "Ascension" stays in stats, achievements and on Steam; the button and its window say BREACH.
+// Working choice from the player review (3-oyuncu-gozu.md), not yet confirmed by Behnan: change it here only.
+export const BREACH_LABEL: L6 = draft("BREACH", "KIR");
+// {depth} = layers broken so far (Abyss depth in Endless), {total} = 50 (∞ in Endless).
+export const DEPTH_LABEL: L6 = draft("Depth {depth} / {total}", "Derinlik {depth} / {total}");

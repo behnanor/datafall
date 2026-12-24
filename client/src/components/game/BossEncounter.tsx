@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Shield, Zap, Skull, Trophy, AlertTriangle, Target, Keyboard } from "lucide-react";
 import { localizeInlineText, localizeText, useI18n, type LocalizedText } from "@/lib/i18n";
+import { getChapterBossText, isChapterBossAscension } from "@/lib/story";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
 import { getBossArt, getUiIcon } from '@/lib/uiArt';
 
@@ -65,7 +66,9 @@ const BOSS_LEVELS = [
   { name: { en: "Omega Protocol", tr: "Omega Protokolü", "pt-BR": "Protocolo Omega", es: "Protocolo Omega", ru: "Протокол Омега", "zh-CN": "欧米伽协议" }, baseClicks: 30, bossMultiplier: 1.0, timeLimit: 15, color: "#ef4444" },
   { name: { en: "Core Sentinel", tr: "Çekirdek Nöbetçisi", "pt-BR": "Sentinela do Núcleo", es: "Centinela del Núcleo", ru: "Страж ядра", "zh-CN": "核心哨兵" }, baseClicks: 32, bossMultiplier: 1.0, timeLimit: 15, color: "#dc2626" },
   { name: { en: "System Overlord", tr: "Sistem Hükümdarı", "pt-BR": "Soberano do Sistema", es: "Soberano del Sistema", ru: "Повелитель системы", "zh-CN": "系统霸主" }, baseClicks: 35, bossMultiplier: 1.0, timeLimit: 14, color: "#b91c1c" },
-  { name: { en: "The Architect", tr: "Mimar", "pt-BR": "O Arquiteto", es: "El Arquitecto", ru: "Архитектор", "zh-CN": "造物主" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 14, color: "#991b1b" },
+  // v1.05 new flow: the 10th fight ends chapter 1 and takes the chapter boss name from story.ts (see getRegularBoss).
+  // The Architect is the last enemy and only appears at layer 50.
+  { name: { en: "Edge Warden", tr: "Kenar Bekçisi", "pt-BR": "Edge Warden", es: "Edge Warden", ru: "Edge Warden", "zh-CN": "Edge Warden" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 14, color: "#991b1b" },
 ];
 // v1.04: from ascension 11 on, the boss rotates through six designs instead of "The Architect" every time
 // (asc 10 to 49). Same difficulty for all six; modifiers still add the twist. One extra second vs the Architect.
@@ -77,12 +80,18 @@ const LATE_BOSSES: Array<{ name: LocalizedText; baseClicks: number; bossMultipli
   { name: { en: "Hydra Daemon", tr: "Hidra Daemonu", "pt-BR": "Daemon Hidra", es: "Daemon Hidra", ru: "Демон-Гидра", "zh-CN": "九头蛇守护进程" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#10b981", shape: "triangle" },
   { name: { en: "Zero-Day Leviathan", tr: "Sıfırıncı Gün Leviatanı", "pt-BR": "Leviatã Dia Zero", es: "Leviatán de Día Cero", ru: "Левиафан нулевого дня", "zh-CN": "零日利维坦" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#6366f1", shape: "star" },
   { name: { en: "Kernel Phantom", tr: "Kernel Hayaleti", "pt-BR": "Fantasma do Kernel", es: "Fantasma del Kernel", ru: "Призрак ядра ОС", "zh-CN": "内核幽灵" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#e879f9", shape: "square" },
-  { name: { en: "The Architect", tr: "Mimar", "pt-BR": "O Arquiteto", es: "El Arquitecto", ru: "Архитектор", "zh-CN": "造物主" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#991b1b", shape: "hexagon" },
+  { name: { en: "Root Tyrant", tr: "Kök Tiranı", "pt-BR": "Tirano Raiz", es: "Tirano Raíz", ru: "Корневой тиран", "zh-CN": "根权暴君" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#991b1b", shape: "hexagon" },
 ];
-const getRegularBoss = (ascensionLevel: number) =>
-  ascensionLevel >= LATE_BOSS_FIRST_INDEX
+const getRegularBoss = (ascensionLevel: number) => {
+  const boss = ascensionLevel >= LATE_BOSS_FIRST_INDEX
     ? LATE_BOSSES[(ascensionLevel - LATE_BOSS_FIRST_INDEX) % LATE_BOSSES.length]
     : BOSS_LEVELS[Math.min(Math.max(0, ascensionLevel), BOSS_LEVELS.length - 1)];
+  // v1.05 new flow: the fight that breaks layer 10, 20, 30, 40 or 50 is announced as that chapter's boss
+  // (layer 50: The Architect). Only the name changes; stats, look and modifiers stay as they are.
+  if (!isChapterBossAscension(ascensionLevel)) return boss;
+  const [en, tr, pt, es, ru, zh] = getChapterBossText(ascensionLevel);
+  return { ...boss, name: { en, tr, "pt-BR": pt, es, ru, "zh-CN": zh } };
+};
 const WEAK_SPOT_MULTIPLIER = 10 / 3; // One-third of previous 10x weak-spot bonus
 const WEAK_SPOT_LIFETIME_MS = 3000;
 const OVERCLOCK_MULTIPLIER = 1.35;

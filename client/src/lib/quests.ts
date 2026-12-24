@@ -13,6 +13,7 @@ import type { Language } from "./i18n";
 import { pick6, type L6 } from "./bossVariants";
 import { QUEST_TEXT, TEASER_TEXT } from "./questText";
 import { AUTO_SELL_AFTER_MANUAL_SELLS, CLICK_TAB_MINERS, MINING_TAB_BOTNETS, MINING_TAB_DATA_PER_SECOND } from "./firstHour";
+import { SIGNAL_LAYER } from "./story";
 
 // ---- Snapshot of the game state the quests read ----
 
@@ -21,6 +22,8 @@ export interface QuestSnapshot {
   totalClicks: number;
   /** Converts done by hand (stats.manualSells). The first one switches on pay-with-data (firstHour.ts). */
   manualSells: number;
+  /** story.layerSeconds: play time of the layers broken so far (index = layer - 1, 0 = unknown). */
+  layerSeconds?: readonly number[];
   data: number;
   credits: number;
   crypto: number;
@@ -45,7 +48,7 @@ export type QuestReward = { data?: number; credits?: number; crypto?: number };
  * Crypto rewards of the side goals on layers 2+, as a share of the layer's cost (review 2: about 25-30% per run
  * keeps today's pace; each 10% shortens a run by only ~3-5%). The economy thread tunes these.
  */
-export const QUEST_REWARD_SHARES = { build: 0.08, mine: 0.1, halfway: 0.08 } as const;
+export const QUEST_REWARD_SHARES = { build: 0.08, mine: 0.1, halfway: 0.08, signal: 0.25 } as const;
 
 /** Crypto paid by a quest can never push the player past the layer cost (that would raise the overshoot bonus). */
 export const capCryptoReward = (s: QuestSnapshot, crypto: number): number =>
@@ -63,6 +66,8 @@ export interface QuestDef {
   text: L6;
   /** ARIA's line while the quest is active (main chain only). */
   aria?: L6;
+  /** Optional state-dependent ARIA line; overrides `aria` when it returns non-undefined. */
+  ariaFor?: (s: QuestSnapshot) => L6 | undefined;
   target: QuestTarget;
   /** Optional state-dependent target; overrides `target` when it returns non-undefined. */
   targetFor?: (s: QuestSnapshot) => QuestTarget | undefined;
@@ -121,7 +126,7 @@ const FIRST_LAYER_CHAIN: QuestDef[] = [
 const layerQuests = (layer: number): QuestDef[] => {
   const build = 10 + 5 * Math.min(layer, 10);
   const rigs = 3 + Math.min(layer, 12);
-  return [
+  const quests: QuestDef[] = [
     { id: `l${layer}_build`, kind: "side", text: fill(T.sideBuild, { n: build }), target: "upgrades",
       done: s => sumOwned(s, DATA_MACHINE_IDS) >= build, progress: s => [Math.min(sumOwned(s, DATA_MACHINE_IDS), build), build],
       reward: s => ({ crypto: capCryptoReward(s, s.layerCost * QUEST_REWARD_SHARES.build) }) },
@@ -132,8 +137,29 @@ const layerQuests = (layer: number): QuestDef[] => {
       done: s => s.crypto >= s.layerCost / 2, progress: s => [Math.min(s.crypto, s.layerCost / 2), s.layerCost / 2],
       reward: s => ({ crypto: capCryptoReward(s, s.layerCost * QUEST_REWARD_SHARES.halfway) }) },
     { id: `l${layer}_breach`, kind: "main", text: T.fillLayer, aria: layer === 2 ? T.ariaLayer2 : T.ariaLayer, target: "ascend_button",
+      ariaFor: layer === 2 ? ariaWithLayer1Time : undefined,
       done: s => s.crypto >= s.layerCost, progress: s => [Math.min(s.crypto, s.layerCost), s.layerCost] },
   ];
+  // Layer 9 (the longest run of chapter 1): the signal scene promises ARIA's cache, so halfway pays big and comes first.
+  if (layer !== SIGNAL_LAYER) return quests;
+  const signal: QuestDef = { id: `l${layer}_signal`, kind: "side", text: T.sideSignal, target: null,
+    done: s => s.crypto >= s.layerCost / 2, progress: s => [Math.min(s.crypto, s.layerCost / 2), s.layerCost / 2],
+    reward: s => ({ crypto: capCryptoReward(s, s.layerCost * QUEST_REWARD_SHARES.signal) }) };
+  return [signal, ...quests.filter(q => q.id !== `l${layer}_halfway`)];
+};
+
+/** "9:42" (or "1:02:05"). */
+export const formatClock = (seconds: number): string => {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  const ss = String(sec).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+
+/** Run 2: ARIA says how long layer 1 took, so the faster second run is felt (plan: "layer 2 broke 2.8x faster"). */
+const ariaWithLayer1Time = (s: QuestSnapshot): L6 | undefined => {
+  const first = s.layerSeconds?.[0] ?? 0;
+  return first > 0 ? fill(T.ariaLayer2Timed, { time: formatClock(first) }) : undefined;
 };
 
 /** Layer being broken now: 1 + ascensions. Past 50 the Abyss keeps counting (layer 51, 52, ...). */
@@ -147,6 +173,8 @@ export const getLayerQuests = (totalAscensions: number): QuestDef[] => {
 
 export interface QuestView {
   def: QuestDef;
+  /** ARIA's line now (def.ariaFor, else def.aria). */
+  aria?: L6;
   /** Where the hint points now (def.targetFor, else def.target). */
   target: QuestTarget;
   done: boolean;
@@ -168,7 +196,7 @@ export interface QuestBoard {
 
 export const getQuestBoard = (s: QuestSnapshot, questsDone: string[]): QuestBoard => {
   const quests = getLayerQuests(s.totalAscensions);
-  const views: QuestView[] = quests.map(def => ({ def, target: def.targetFor?.(s) ?? def.target, done: questsDone.includes(def.id), met: def.done(s), progress: def.progress?.(s) ?? null, reward: def.reward?.(s) ?? null }));
+  const views: QuestView[] = quests.map(def => ({ def, aria: def.ariaFor?.(s) ?? def.aria, target: def.targetFor?.(s) ?? def.target, done: questsDone.includes(def.id), met: def.done(s), progress: def.progress?.(s) ?? null, reward: def.reward?.(s) ?? null }));
   const toComplete = views.filter(v => v.met && !v.done).map(v => v.def);
   const open = views.filter(v => !v.done && !v.met);
   const active = open.find(v => v.def.kind === "main") ?? null;
@@ -197,7 +225,7 @@ export const sumQuestRewards = (s: QuestSnapshot, quests: QuestDef[]): QuestRewa
 };
 
 export const getQuestText = (q: QuestDef, language: Language): string => pick6(language, q.text);
-export const getQuestAria = (q: QuestDef, language: Language): string | null => (q.aria ? pick6(language, q.aria) : null);
+export const getQuestAria = (q: QuestView, language: Language): string | null => (q.aria ? pick6(language, q.aria) : null);
 
 // ---- What the left panel shows (locked systems stay hidden) ----
 
@@ -237,6 +265,8 @@ export const makeQuestSnapshot = (input: {
   totalClicks: number;
   /** stats.manualSells; leave out where hand sales don't exist (the sim). */
   manualSells?: number;
+  /** story.layerSeconds. */
+  layerSeconds?: readonly number[];
   layerCost: number;
 }): QuestSnapshot => {
   const owned: Record<string, number> = {};
@@ -246,6 +276,7 @@ export const makeQuestSnapshot = (input: {
     totalAscensions: Math.max(0, Math.floor(input.totalAscensions || 0)),
     totalClicks: Number(input.totalClicks) || 0,
     manualSells: Number(input.manualSells) || 0,
+    layerSeconds: input.layerSeconds,
     data: amount("data"),
     credits: amount("credits"),
     crypto: amount("crypto"),

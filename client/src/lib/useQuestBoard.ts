@@ -22,14 +22,18 @@ export function useQuestBoard(opts: {
   totalAscensions: number;
   totalClicks: number;
   manualSells: number;
+  /** v1.05 Room Grid counts for the layer 3-4 quests. */
+  grid?: { liveLinks: number; tapWithLinks: number };
   completeQuests: (ids: string[], reward: QuestReward) => boolean;
   onQuestDone?: () => void;
 }): { board: QuestBoard; flash: QuestFlash | null; layerCost: number } {
   const { enabled, language, story, resources, upgrades, totalAscensions, totalClicks, manualSells, completeQuests, onQuestDone } = opts;
+  const gridLinks = opts.grid?.liveLinks ?? 0;
+  const gridTaps = opts.grid?.tapWithLinks ?? 0;
   const layerCost = getAscensionCost(totalAscensions);
   const snapshot = useMemo(
-    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, manualSells, layerSeconds: story.layerSeconds, layerCost }),
-    [resources, upgrades, totalAscensions, totalClicks, manualSells, story.layerSeconds, layerCost],
+    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, manualSells, layerSeconds: story.layerSeconds, layerCost, grid: { liveLinks: gridLinks, tapWithLinks: gridTaps } }),
+    [resources, upgrades, totalAscensions, totalClicks, manualSells, story.layerSeconds, layerCost, gridLinks, gridTaps],
   );
   const board = useMemo(
     () => (enabled ? getQuestBoard(snapshot, story.questsDone) : EMPTY_BOARD),

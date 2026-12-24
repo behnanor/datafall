@@ -3,6 +3,7 @@
 // Lines that name the main button use the word in BREACH_LABEL (storyText.ts): BREACH / KIR / ROMPER / ПРОБИТЬ / 突破.
 // Placeholders {n}, {layer} and {time} stay in every language.
 import type { L6 } from "./bossVariants";
+import { ROOM_GRID_TEXT } from "./roomGridText";
 
 export const QUEST_TEXT = {
   click: ["Hit the Core {n} times", "Çekirdeğe {n} kez vur", "Acerte o Núcleo {n} vezes", "Golpea el Núcleo {n} veces", "Ударь по Ядру {n} раз", "点击核心 {n} 次"],
@@ -44,6 +45,7 @@ export const QUEST_TEXT = {
 export const TEASER_TEXT: Record<number, L6> = {
   0: ["Layer {layer}: ???", "Katman {layer}: ???", "Camada {layer}: ???", "Capa {layer}: ???", "Слой {layer}: ???", "第 {layer} 层：???"],
   1: ["Layer {layer}: ??? Something is waiting behind it.", "Katman {layer}: ??? Ardında bir şey bekliyor.", "Camada {layer}: ??? Algo espera do outro lado.", "Capa {layer}: ??? Algo espera detrás.", "Слой {layer}: ??? За ним что-то ждёт.", "第 {layer} 层：??? 后面有东西在等着。"],
+  2: ROOM_GRID_TEXT.teaser,
   3: ["Layer {layer}: ??? The network shifts every run.", "Katman {layer}: ??? Ağ her turda değişiyor.", "Camada {layer}: ??? A rede muda a cada rodada.", "Capa {layer}: ??? La red cambia en cada partida.", "Слой {layer}: ??? Сеть меняется каждый забег.", "第 {layer} 层：??? 网络每一轮都会变化。"],
   4: ["Layer {layer}: ??? Your machines could think for themselves.", "Katman {layer}: ??? Makinelerin kendi kendine düşünebilir.", "Camada {layer}: ??? Suas máquinas poderiam pensar sozinhas.", "Capa {layer}: ??? Tus máquinas podrían pensar por sí mismas.", "Слой {layer}: ??? Твои машины могли бы думать сами.", "第 {layer} 层：??? 你的机器也许能自己思考。"],
   5: ["Layer {layer}: ??? Something old is buried here.", "Katman {layer}: ??? Burada eski bir şey gömülü.", "Camada {layer}: ??? Algo antigo está enterrado aqui.", "Capa {layer}: ??? Aquí hay algo antiguo enterrado.", "Слой {layer}: ??? Здесь погребено что-то древнее.", "第 {layer} 层：??? 这里埋着某种古老的东西。"],

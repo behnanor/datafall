@@ -7,6 +7,7 @@
 // Usage: sh tools/sim/full-sim.sh [active|casual|idle] [stopAsc]
 // Env toggles (all on by default, set to 0 to switch off): PROTO EVENTS CONTRACTS PARAGON BOSSES
 //   VERBOSE=1 prints every ascension, BOSSTABLE=1 prints the boss table (required clicks/s per fight).
+import { LINK_BONUS, ROOM_GRID_UNLOCK_ASCENSION, TAP_BONUS } from '../../client/src/lib/roomGrid';
 import {
   INITIAL_STATE, PRESTIGE_UPGRADES, PARAGON_UPGRADES, getAscensionCost, getHeadStartData, getPrestigeGainBreakdown,
   computeProductionRates, computeParagonBonuses, getEffectiveValue, type Upgrade,
@@ -69,6 +70,25 @@ const learnedAt = (ascensions: number): SkillId[] => {
   const bonus = getChallengeSkillPoints(challengesDone(ascensions));
   for (const path of PATH_ORDER) for (const s of SKILLS) if (s.path === path && getSkillStatus(state, ascensions, s.id, bonus) === 'available') state.learned.push(s.id);
   return state.learned;
+};
+// v1.05 Room Grid (lib/roomGrid.ts). GRID=planned: a player who builds around the Core taps (best machine of each
+// colour on a tap with up to 3 same-colour neighbours, the rest in chains of 2 links). GRID=casual: half of that.
+// Off by default (= a player who never arranges; their random links are ignored).
+const GRID = process.env.GRID ?? '';
+const gridBoosts = (ups: Upgrade[], asc: number): Record<string, number> | undefined => {
+  if (!GRID || asc < ROOM_GRID_UNLOCK_ASCENSION) return undefined;
+  const scale = GRID === 'casual' ? 0.5 : 1;
+  const out: Record<string, number> = {};
+  for (const res of ['data', 'crypto']) {
+    const fam = ups.filter(u => u.count > 0 && u.effect.type === 'production' && u.effect.resource === res)
+      .map(u => { let v = 0; for (let i = 1; i <= u.count; i++) v += getEffectiveValue({ ...u, count: i }); return { id: u.id, v }; })
+      .sort((a, b) => b.v - a.v);
+    fam.forEach((m, i) => {
+      const bonus = i === 0 ? TAP_BONUS + LINK_BONUS * Math.min(3, fam.length - 1) : (fam.length > 1 ? LINK_BONUS * (i <= 3 ? Math.min(2, fam.length - 1) : 2) : 0);
+      out[m.id] = 1 + bonus * scale;
+    });
+  }
+  return out;
 };
 const CLICKS_PER_S = process.env.CPS ? Number(process.env.CPS) : (mode === 'active' ? 5 : mode === 'casual' ? 2 : 0.5);
 // Clicks per second a player of this kind manages in a boss fight (short burst), and how many weak spots they hit.
@@ -144,7 +164,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   const recompute = () => {
     // Autopilot needs hands off the core, so the sim only counts it for players who (almost) never click.
     mods = combineRunMods(proto, evMods, getSkillRunMods(skills, { upgrades: ups, autopilot: CLICKS_PER_S < 0.05, sprint }));
-    rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto, specialistId: hasPerk(done, 'specialist') ? getSpecialistId(ups) : null });
+    rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, machineBoosts: gridBoosts(ups, asc), runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto, specialistId: hasPerk(done, 'specialist') ? getSpecialistId(ups) : null });
   };
   recompute();
   const clickValue = () => (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost * mods.click;

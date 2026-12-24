@@ -12,6 +12,8 @@
 import type { Language } from "./i18n";
 import { pick6, type L6 } from "./bossVariants";
 import { QUEST_TEXT, TEASER_TEXT } from "./questText";
+import { ROOM_GRID_TEXT } from "./roomGridText";
+import { ROOM_GRID_UNLOCK_ASCENSION } from "./roomGrid";
 import { AUTO_SELL_AFTER_MANUAL_SELLS, CLICK_TAB_MINERS, MINING_TAB_BOTNETS, MINING_TAB_DATA_PER_SECOND } from "./firstHour";
 import { SIGNAL_LAYER } from "./story";
 
@@ -33,6 +35,8 @@ export interface QuestSnapshot {
   layerCost: number;
   /** Owned count by upgrade id (this run). */
   owned: Record<string, number>;
+  /** v1.05 Room Grid (lib/roomGrid.ts): live links, and machines on a Core tap with 2+ links. Missing = 0. */
+  grid?: { liveLinks: number; tapWithLinks: number };
 }
 
 export const DATA_MACHINE_IDS = ["data_miner_v1", "data_miner_v2", "botnet_node", "quantum_server", "ai_core", "neural_network", "singularity_nexus", "overclock_core"];
@@ -57,7 +61,7 @@ export const capCryptoReward = (s: QuestSnapshot, crypto: number): number =>
 // ---- Quest definitions ----
 
 /** UI element a quest points at (same strings as the old tutorialHighlight). */
-export type QuestTarget = "core" | "upgrades" | "click_tab" | "crypto_tab" | "sell_button" | "ascend_button" | null;
+export type QuestTarget = "core" | "upgrades" | "click_tab" | "crypto_tab" | "sell_button" | "ascend_button" | "arrange_button" | null;
 
 export interface QuestDef {
   /** Stable id; layer quests carry their layer (`l3_build`) so each layer has its own. */
@@ -122,6 +126,24 @@ const FIRST_LAYER_CHAIN: QuestDef[] = [
     done: s => s.crypto >= s.layerCost, progress: s => [Math.min(s.crypto, s.layerCost), s.layerCost] },
 ];
 
+/** Room Grid intro: layer 3 teaches links, layer 4 the Core taps. Done by the layout, however it came about. */
+export const ROOM_GRID_QUESTS = { links: 3, rewardShare: 0.06 } as const;
+const roomGridQuests = (layer: number): QuestDef[] => {
+  const totalAscensions = layer - 1;
+  if (totalAscensions === ROOM_GRID_UNLOCK_ASCENSION) {
+    const n = ROOM_GRID_QUESTS.links;
+    return [{ id: `l${layer}_grid_links`, kind: "main", text: fill(ROOM_GRID_TEXT.questLinks, { n }), aria: ROOM_GRID_TEXT.ariaLinks, target: "arrange_button",
+      done: s => (s.grid?.liveLinks ?? 0) >= n, progress: s => [Math.min(s.grid?.liveLinks ?? 0, n), n],
+      reward: s => ({ crypto: capCryptoReward(s, s.layerCost * ROOM_GRID_QUESTS.rewardShare) }) }];
+  }
+  if (totalAscensions === ROOM_GRID_UNLOCK_ASCENSION + 1) {
+    return [{ id: `l${layer}_grid_tap`, kind: "main", text: ROOM_GRID_TEXT.questTap, aria: ROOM_GRID_TEXT.ariaTap, target: "arrange_button",
+      done: s => (s.grid?.tapWithLinks ?? 0) >= 1,
+      reward: s => ({ crypto: capCryptoReward(s, s.layerCost * ROOM_GRID_QUESTS.rewardShare) }) }];
+  }
+  return [];
+};
+
 /** New flow: on layer 1 no Network Event starts before this quest is done (useGame's event tick). */
 export const FIRST_EVENT_AFTER_QUEST = "l1_botnet";
 
@@ -139,6 +161,7 @@ const layerQuests = (layer: number): QuestDef[] => {
     { id: `l${layer}_halfway`, kind: "side", text: T.sideHalfway, target: null,
       done: s => s.crypto >= s.layerCost / 2, progress: s => [Math.min(s.crypto, s.layerCost / 2), s.layerCost / 2],
       reward: s => ({ crypto: capCryptoReward(s, s.layerCost * QUEST_REWARD_SHARES.halfway) }) },
+    ...roomGridQuests(layer),
     { id: `l${layer}_breach`, kind: "main", text: T.fillLayer, aria: layer === 2 ? T.ariaLayer2 : T.ariaLayer, target: "ascend_button",
       ariaFor: layer === 2 ? ariaWithLayer1Time : undefined,
       done: s => s.crypto >= s.layerCost, progress: s => [Math.min(s.crypto, s.layerCost), s.layerCost] },
@@ -271,6 +294,7 @@ export const makeQuestSnapshot = (input: {
   /** story.layerSeconds. */
   layerSeconds?: readonly number[];
   layerCost: number;
+  grid?: { liveLinks: number; tapWithLinks: number };
 }): QuestSnapshot => {
   const owned: Record<string, number> = {};
   for (const u of input.upgrades) owned[u.id] = u.count ?? 0;
@@ -287,5 +311,6 @@ export const makeQuestSnapshot = (input: {
     cryptoPerSecond: Number(input.resources.crypto?.perSecond) || 0,
     layerCost: input.layerCost,
     owned,
+    grid: input.grid,
   };
 };

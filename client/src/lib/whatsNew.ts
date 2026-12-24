@@ -26,6 +26,14 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
         "Дерево навыков: с 1-го вознесения тратьте очки на навыки Кликера, Автоматизации или Майнера, меняющие ход забега. Один бесплатный сброс за забег.",
         "技能树：从第 1 次飞升起，把技能点投入点击流、自动化或矿工技能，改变每轮的玩法。每轮可免费重置一次。",
       ] },
+      { id: "room-grid", area: "content", text: [
+        "Room Grid: from ascension 2, where machines stand matters. Same-colour neighbours link for +8% each, 3+ neighbours overheat, and glowing Core taps give +15% and never overheat. The taps move every 10 ascensions.",
+        "Oda Ağı: 2. yükselişten itibaren makinelerin yeri önemli. Yan yana aynı renk makineler bağ kurar (her biri +%8), 3+ komşusu olan ısınır, parlayan Çekirdek damarları +%15 verir ve asla ısınmaz. Damarlar her 10 yükselişte yer değiştirir.",
+        "Rede da Sala: a partir da ascensão 2, a posição das máquinas importa. Vizinhas da mesma cor se ligam (+8% cada), 3+ vizinhas superaquecem e os veios brilhantes do Núcleo dão +15% sem superaquecer. Os veios mudam a cada 10 ascensões.",
+        "Red de la Sala: desde la ascensión 2, importa dónde está cada máquina. Vecinas del mismo color se enlazan (+8% cada una), 3+ vecinas se sobrecalientan y las vetas brillantes del Núcleo dan +15% sin sobrecalentarse. Las vetas cambian cada 10 ascensiones.",
+        "Сеть комнаты: со 2-го вознесения важно, где стоят машины. Соседи одного цвета связываются (+8% каждому), 3+ соседа дают перегрев, а светящиеся жилы Ядра дают +15% без перегрева. Жилы смещаются каждые 10 вознесений.",
+        "房间网络：从第 2 次飞升起，机器的位置很重要。同色相邻机器会连接（每个 +8%），接触 3 台以上会过热，发光的核心脉点提供 +15% 且永不过热。脉点每 10 次飞升移动一次。",
+      ] },
       { id: "early-automation", area: "content", text: [
         "Auto-buy now unlocks at ascension 4. Buy modes and auto-ascend still arrive at 15.",
         "Otomatik satın alma artık 4. yükselişte açılıyor. Alım modları ve otomatik yükselme yine 15'te geliyor.",

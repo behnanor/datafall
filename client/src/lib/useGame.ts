@@ -5,6 +5,8 @@ import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, recordLayerSeconds, ty
 import { FIRST_EVENT_AFTER_QUEST, makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
 import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
 import { markTiming } from './testTiming';
+import { computeRoomGrid, moveMachineInLayout, type RoomGridState } from './roomGrid';
+import { resolveRoomMachines } from '@/components/game/roomLayout';
 import { INITIAL_SANDBOX_RUNS, SANDBOX_DURATION_SECONDS, SANDBOX_LAYER, SANDBOX_START_DATA, WEEKLY_UNLOCK_ASCENSION, getCurrentRecord, getPeriodKey, getSandboxRules, getSandboxSkills, isSandboxSaveLocked, migrateSandboxRuns, recordSandboxScore, setSandboxSaveLock, toSandboxScore, type SandboxMode, type SandboxRules, type SandboxRunsState } from './weeklyRun';
 import { CHALLENGES, CHALLENGE_SPRINT_LIMIT_SECONDS, CHALLENGE_UI, CHALLENGE_UNLOCK_ASCENSION, INITIAL_CHALLENGES, OVERCHARGE_EVERY, SPECIALIST_MULTIPLIER, WIDE_OFFER_SIZE, applyQuickBoot, getChallenge, getChallengeMods, getChallengeSkillPoints, getSpecialistId, hasPerk, isBlockedByMonoculture, migrateChallenges, type ChallengeId, type ChallengeState } from './challenges';
 import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, SKILL_TICK_SLEEP_GAP_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
@@ -872,37 +874,17 @@ const countLinearPatternSets = (values: number[], minLength: number): number => 
   return sets;
 };
 
+// Same tile resolver as the room (roomLayout.ts), so the Adjacency Matrix scores exactly what is drawn.
 const buildEffectiveMachineLayout = (
   upgrades: Upgrade[],
   savedPositions: MachinePosition[]
-): MachinePosition[] => {
-  const savedByUpgradeId = new Map<string, MachinePosition>(
-    savedPositions.map(position => [position.upgradeId, position])
-  );
-
-  const occupiedTiles = new Set<string>();
-  const resolved: MachinePosition[] = [];
-
-  upgrades.forEach(upgrade => {
-    if (upgrade.count <= 0) return;
-    if (upgrade.effect.type !== 'production' || !upgrade.effect.resource) return;
-
-    const savedPosition = savedByUpgradeId.get(upgrade.id);
-    const fallback = generateDeterministicRoomTile(upgrade.id);
-    const preferredGridX = savedPosition?.gridX ?? fallback.gridX;
-    const preferredGridY = savedPosition?.gridY ?? fallback.gridY;
-    const tile = resolveNearestFreeRoomTile(preferredGridX, preferredGridY, occupiedTiles);
-
-    occupiedTiles.add(toRoomTileKey(tile.gridX, tile.gridY));
-    resolved.push({
-      upgradeId: upgrade.id,
-      gridX: tile.gridX,
-      gridY: tile.gridY,
-    });
-  });
-
-  return resolved;
-};
+): MachinePosition[] =>
+  resolveRoomMachines(upgrades, savedPositions)
+    .filter(machine => {
+      const upgrade = upgrades.find(u => u.id === machine.upgradeId);
+      return !!upgrade && upgrade.effect.type === 'production' && !!upgrade.effect.resource;
+    })
+    .map(machine => ({ upgradeId: machine.upgradeId, gridX: machine.gridCol, gridY: machine.gridRow }));
 
 const calculateAdjacencyFormation = (positions: MachinePosition[]): AdjacencyFormationState => {
   const occupiedTiles = new Set<string>(positions.map(pos => toRoomTileKey(pos.gridX, pos.gridY)));
@@ -4826,6 +4808,8 @@ type ProductionInput = {
   paragonCryptoMultiplier: number;
   adjacencyProductionBoost: number;
   adjacencyCryptoBoost: number;
+  // v1.05 Room Grid (lib/roomGrid.ts): output multiplier per machine id from links and Core taps.
+  machineBoosts?: Record<string, number>;
   // Challenge handicap (Crypto Drought halves crypto).
   cryptoChallengeMultiplier?: number;
   // v1.04 run variety: Run Protocol and Network Event multipliers (data only / crypto only).
@@ -4837,7 +4821,16 @@ type ProductionInput = {
 
 // Every global multiplier on machine output: data machines get `data`, crypto rigs get `crypto`.
 // Shared by the production tick and the upgrade cards, so a card shows what the machine really adds.
-export const computeProductionMultipliers = (input: Omit<ProductionInput, 'upgrades'>): { data: number; crypto: number } => {
+export type ProductionMultipliers = { data: number; crypto: number; byMachine?: Record<string, number> };
+
+/** Every multiplier on one machine's output: the global data/crypto one times its Room Grid bonus. */
+export const getMachineOutputMultiplier = (
+  multipliers: ProductionMultipliers,
+  upgrade: Pick<Upgrade, 'id' | 'effect'>,
+): number =>
+  (upgrade.effect.resource === 'crypto' ? multipliers.crypto : multipliers.data) * (multipliers.byMachine?.[upgrade.id] ?? 1);
+
+export const computeProductionMultipliers = (input: Omit<ProductionInput, 'upgrades'>): ProductionMultipliers => {
   let productionMultiplier = 1;
   let cryptoMultiplier = 1;
   input.prestigeUpgrades.forEach(p => {
@@ -4854,6 +4847,7 @@ export const computeProductionMultipliers = (input: Omit<ProductionInput, 'upgra
   return {
     data: productionMultiplier * (input.runDataMultiplier ?? 1),
     crypto: productionMultiplier * cryptoMultiplier * (input.runCryptoMultiplier ?? 1),
+    byMachine: input.machineBoosts,
   };
 };
 
@@ -4872,7 +4866,7 @@ export const computeProductionRates = (input: ProductionInput): Record<'data' | 
       totalProduction += getEffectiveValue({ ...u, count: i });
     }
     if (input.specialistId && u.id === input.specialistId) totalProduction *= SPECIALIST_MULTIPLIER;
-    rates[resource] += totalProduction * (resource === 'crypto' ? multipliers.crypto : multipliers.data);
+    rates[resource] += totalProduction * getMachineOutputMultiplier(multipliers, u);
   });
   // Passive Node income: a small share of data production arrives as credits without selling.
   rates.credits += rates.data * CREDIT_TRICKLE_RATE;
@@ -5200,6 +5194,21 @@ export const useGame = () => {
     return buildEffectiveMachineLayout(upgrades, roomLayout.machinePositions);
   }, [upgrades, roomLayout.machinePositions]);
 
+  // v1.05 Room Grid: links, heat and Core taps (lib/roomGrid.ts). Weighted by each machine's output, so the
+  // panel can say what the layout adds to the whole data and crypto income.
+  const machineCountsKey = upgrades.map(u => (u.effect.type === 'production' ? u.count : 0)).join(',');
+  const roomGrid: RoomGridState = useMemo(() => {
+    const weights: Record<string, number> = {};
+    upgrades.forEach(u => {
+      if (u.effect.type !== 'production' || u.count <= 0) return;
+      let total = 0;
+      for (let i = 1; i <= u.count; i++) total += getEffectiveValue({ ...u, count: i });
+      weights[u.id] = total;
+    });
+    return computeRoomGrid(upgrades, roomLayout.machinePositions, stats.totalAscensions, weights);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [machineCountsKey, roomLayout.machinePositions, stats.totalAscensions]);
+
   const adjacencyFormation = useMemo(() => {
     return calculateAdjacencyFormation(effectiveMachineLayout);
   }, [effectiveMachineLayout]);
@@ -5357,8 +5366,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
             autopilot: true,
             sprint: (baseResources.crypto?.amount ?? 0) >= getAscensionCost(offlineAscensions) * FINAL_SPRINT_THRESHOLD,
           });
+          const offlineGrid = computeRoomGrid(offlineUpgrades, migrateRoomLayout(base.roomLayout).machinePositions, offlineAscensions);
           const rates = computeProductionRates({
             upgrades: offlineUpgrades,
+            machineBoosts: offlineGrid.boosts,
             prestigeUpgrades: offlinePrestigeUpgrades,
             cosmeticBoosts: computeRunBoosts(offlineCosmetics, migrateChallenges(base.challenges), migrateFinale(base.finale).boons),
             cryptoChallengeMultiplier: migrateChallenges(base.challenges).active === 'half_crypto' ? 0.5 : 1,
@@ -5438,13 +5449,16 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         ownsAnyUpgrade: Array.isArray(base.upgrades) && base.upgrades.some((u: any) => (u?.count ?? 0) > 0),
       });
       // Quests already true in the loaded save count as done, without reward (lib/quests.ts).
+      const loadedUpgrades = migrateUpgrades(base.upgrades);
+      const loadedGrid = computeRoomGrid(loadedUpgrades, migrateRoomLayout(base.roomLayout).machinePositions, savedAscensions);
       const questSnapshot = makeQuestSnapshot({
         resources: resourcesToApply,
-        upgrades: migrateUpgrades(base.upgrades),
+        upgrades: loadedUpgrades,
         totalAscensions: savedAscensions,
         totalClicks: Number(statsToApply.totalClicks ?? 0),
         manualSells: Number(statsToApply.manualSells ?? 0),
         layerCost: getAscensionCost(savedAscensions),
+        grid: { liveLinks: loadedGrid.liveLinks, tapWithLinks: loadedGrid.tapWithLinks },
       });
       setStory({ ...loadedStory, questsDone: primeQuestsOnLoad(questSnapshot, loadedStory.questsDone) });
     }
@@ -6434,9 +6448,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     paragonCryptoMultiplier: activeParagonBonuses.cryptoMultiplier,
     adjacencyProductionBoost: activeAdjacencyProductionBoost,
     adjacencyCryptoBoost: activeAdjacencyCryptoBoost,
+    machineBoosts: roomGrid.boosts,
     runDataMultiplier: runMods.data,
     runCryptoMultiplier: runMods.crypto,
-  }), [prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
+  }), [roomGrid.boosts, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
   const productionRates = useMemo(() => computeProductionRates({
     upgrades,
     cryptoChallengeMultiplier: challenges.active === 'half_crypto' ? 0.5 : 1,
@@ -6446,10 +6461,11 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     paragonCryptoMultiplier: activeParagonBonuses.cryptoMultiplier,
     adjacencyProductionBoost: activeAdjacencyProductionBoost,
     adjacencyCryptoBoost: activeAdjacencyCryptoBoost,
+    machineBoosts: roomGrid.boosts,
     runDataMultiplier: runMods.data,
     runCryptoMultiplier: runMods.crypto,
     specialistId: hasPerk(challenges.completed, 'specialist') ? getSpecialistId(upgrades) : null,
-  }), [challenges.completed, upgrades, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
+  }), [roomGrid.boosts, challenges.completed, upgrades, prestigeUpgrades, activeCosmeticBoosts, activeAdjacencyProductionBoost, activeAdjacencyCryptoBoost, activeParagonBonuses.productionMultiplier, activeParagonBonuses.cryptoMultiplier, challenges.active, runMods.data, runMods.crypto]);
 
   const dataAmountRef = useRef(resources.data.amount);
   dataAmountRef.current = resources.data.amount;
@@ -7072,7 +7088,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     const resource = machine.effect.resource as 'data' | 'crypto';
     let perSecond = 0;
     for (let i = 1; i <= machine.count; i++) perSecond += getEffectiveValue({ ...machine, count: i });
-    const gain = perSecond * (resource === 'crypto' ? productionMultipliers.crypto : productionMultipliers.data) * CHAIN_REACTION_SECONDS;
+    const gain = perSecond * getMachineOutputMultiplier(productionMultipliers, machine) * CHAIN_REACTION_SECONDS;
     setResources(prev => ({ ...prev, [resource]: { ...prev[resource], amount: prev[resource].amount + gain } }));
     setStats(s => (resource === 'crypto'
       ? { ...s, totalCryptoMined: s.totalCryptoMined + gain }
@@ -7505,7 +7521,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     if (upgrade.effect.type === 'production') {
       const previewResource = getResourceLabel(String(upgrade.effect.resource || ''), language);
       // v1.04: include prestige/cosmetic/Paragon multipliers, so the card shows what you really get.
-      const multiplier = upgrade.effect.resource === 'crypto' ? productionMultipliers.crypto : productionMultipliers.data;
+      const multiplier = getMachineOutputMultiplier(productionMultipliers, upgrade);
       return t('useGame.preview.production', { value: formatNumber(nextValue * multiplier), resource: previewResource });
     } else if (upgrade.effect.type === 'click') {
       return t('useGame.preview.click', { value: formatNumber(nextValue) });
@@ -7557,7 +7573,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       const tempUpgrade = { ...upgrade, count: levelAfterBuy };
       totalProduction += getEffectiveValue(tempUpgrade);
     }
-    return totalProduction * (upgrade.effect.resource === 'crypto' ? productionMultipliers.crypto : productionMultipliers.data);
+    return totalProduction * getMachineOutputMultiplier(productionMultipliers, upgrade);
   }, [productionMultipliers]);
 
   const addDebugData = useCallback((amount: number = 5000000) => {
@@ -9340,6 +9356,16 @@ useEffect(() => {
     });
   }, []);
 
+  // v1.05 Room Grid: drag in the room. Saves the whole floor as it stands, swaps with a machine on the target tile.
+  const arrangeMachine = useCallback((upgradeId: string, gridX: number, gridY: number) => {
+    const col = Math.max(0, Math.min(GRID_SIZE - 1, Math.floor(gridX)));
+    const row = Math.max(0, Math.min(GRID_SIZE - 1, Math.floor(gridY)));
+    setRoomLayout(prev => ({
+      version: ROOM_LAYOUT_VERSION,
+      machinePositions: moveMachineInLayout(upgradesRef.current, prev.machinePositions, upgradeId, row, col),
+    }));
+  }, []);
+
   const removeMachinePosition = useCallback((upgradeId: string) => {
     setRoomLayout(prev => ({
       version: ROOM_LAYOUT_VERSION,
@@ -10212,6 +10238,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, roomGrid, arrangeMachine, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult };
 };
 

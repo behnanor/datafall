@@ -179,7 +179,9 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const toggleAssist = () => setAssistOn(prev => { writeBossAssist(!prev); return !prev; });
   // v1.05: every chapter boss brings a new fight style (lib/bossFights.ts); "let the machines fight" skips the clicking.
   const fightStyle = getFightStyle(ascensionLevel, kind);
-  const autoAllowed = kind === "normal" && ascensionLevel >= AUTO_FIGHT_UNLOCK_ASCENSION;
+  // Chapter bosses (layers 10-50) are the set pieces that bring in each fight style: always fought by hand.
+  const chapterBossFight = kind === "normal" && isChapterBossAscension(ascensionLevel);
+  const autoAllowed = kind === "normal" && ascensionLevel >= AUTO_FIGHT_UNLOCK_ASCENSION && !chapterBossFight;
   const [autoOn, setAutoOn] = useState<boolean>(() => readAutoFight());
   const autoActive = autoAllowed && autoOn;
   const toggleAuto = () => setAutoOn(prev => { writeAutoFight(!prev); return !prev; });
@@ -700,7 +702,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
       className={`w-full rounded-lg border px-3 py-2 text-left text-xs transition-colors ${!autoAllowed ? 'cursor-not-allowed border-slate-700 bg-slate-900/40 text-slate-500' : autoOn ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-100' : 'border-slate-600 bg-slate-900/50 text-slate-300 hover:border-slate-400'}`}
     >
       <span className="font-bold">{pick6(language, FIGHT_TEXT.autoToggle)}: {autoActive ? pick6(language, ['ON', 'AÇIK', 'LIGADO', 'ACTIVADO', 'ВКЛ', '开']) : pick6(language, ['OFF', 'KAPALI', 'DESLIGADO', 'DESACTIVADO', 'ВЫКЛ', '关'])}</span>
-      <span className="ml-2 opacity-80">{autoAllowed ? pick6(language, FIGHT_TEXT.autoDesc) : pick6(language, FIGHT_TEXT.autoLocked)}</span>
+      <span className="ml-2 opacity-80">{autoAllowed ? pick6(language, FIGHT_TEXT.autoDesc) : pick6(language, chapterBossFight && ascensionLevel >= AUTO_FIGHT_UNLOCK_ASCENSION ? FIGHT_TEXT.autoChapterBoss : FIGHT_TEXT.autoLocked)}</span>
     </button>
   ) : null;
 

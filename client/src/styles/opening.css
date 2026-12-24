@@ -1,0 +1,165 @@
+/* v1.05 new flow: opening scene (components/game/OpeningScene.tsx). Prefix df-op-. */
+.df-op-root {
+  position: fixed; inset: 0; z-index: 95; cursor: pointer; overflow: hidden; user-select: none;
+  --df-op-x: 50%; --df-op-y: 53%;
+}
+.df-op-root.is-cracked { pointer-events: none; cursor: default; }
+.df-op-root.is-out { opacity: 0; transition: opacity 500ms ease; }
+
+/* Dark shade over the whole game. After the crack a hole grows from the Core (--df-op-r, set from JS). */
+.df-op-shade {
+  position: absolute; inset: 0; --df-op-r: 0px;
+  background:
+    radial-gradient(circle at var(--df-op-x) var(--df-op-y), rgba(34, 211, 238, 0.08), transparent 38%),
+    #02040a;
+}
+.df-op-root.is-cracked .df-op-shade {
+  -webkit-mask-image: radial-gradient(circle at var(--df-op-x) var(--df-op-y), transparent var(--df-op-r), #000 calc(var(--df-op-r) + 120px));
+  mask-image: radial-gradient(circle at var(--df-op-x) var(--df-op-y), transparent var(--df-op-r), #000 calc(var(--df-op-r) + 120px));
+}
+.df-op-root.is-reduced.is-cracked .df-op-shade { -webkit-mask-image: none; mask-image: none; opacity: 0; transition: opacity 900ms ease 200ms; }
+
+/* CRT scanlines + vignette, only while dark. */
+.df-op-scan {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7));
+  transition: opacity 700ms ease;
+}
+.df-op-root.is-cracked .df-op-scan { opacity: 0; }
+
+/* Terminal lines above the Core. */
+.df-op-terminal {
+  position: absolute; left: 50%; top: calc(var(--df-op-y) - 270px); transform: translateX(-50%);
+  width: min(620px, 88vw); min-height: 120px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 17px; line-height: 1.55;
+  transition: opacity 400ms ease, transform 400ms ease;
+}
+.df-op-root.is-cracked .df-op-terminal { opacity: 0; transform: translate(-50%, -12px); }
+.df-op-line { margin: 0 0 6px; white-space: pre-wrap; }
+.df-op-line.is-system { color: rgba(147, 164, 196, 0.75); font-size: 14px; letter-spacing: 0.04em; }
+.df-op-line.is-aria { font-size: 19px; color: #cffafe; text-shadow: 0 0 12px rgba(34, 211, 238, 0.45); }
+.df-op-speaker {
+  display: inline-block; margin-right: 10px; padding: 0 6px; border-radius: 4px;
+  font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; vertical-align: 1px;
+  color: #050814; background: #22d3ee;
+}
+.df-op-caret {
+  display: inline-block; width: 9px; height: 1.05em; margin-left: 2px; vertical-align: -2px;
+  background: #67e8f9; animation: df-op-blink 900ms steps(2, start) infinite;
+}
+@keyframes df-op-blink { to { visibility: hidden; } }
+
+/* The Core. */
+.df-op-core {
+  position: absolute; left: var(--df-op-x); top: var(--df-op-y); width: 200px; height: 200px;
+  transform: translate(-50%, -50%);
+}
+.df-op-core-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.df-op-core-glow {
+  position: absolute; inset: -60px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.35), rgba(34, 211, 238, 0.08) 45%, transparent 70%);
+  animation: df-op-breathe 2.4s ease-in-out infinite;
+}
+.df-op-root.is-low-glow .df-op-core-glow { opacity: 0.45; }
+@keyframes df-op-breathe { 50% { transform: scale(1.08); opacity: 0.75; } }
+
+.df-op-crystal { transform-origin: 100px 100px; animation: df-op-flicker 3.2s linear infinite; }
+.df-op-heart { animation: df-op-breathe 1.2s ease-in-out infinite; transform-origin: 100px 100px; }
+/* Unsteady signal: mostly on, with short drops. */
+@keyframes df-op-flicker {
+  0%, 18%, 22%, 61%, 64%, 66%, 100% { opacity: 1; }
+  20% { opacity: 0.35; }
+  63% { opacity: 0.55; }
+  65% { opacity: 0.2; }
+}
+.df-op-ring { transform-origin: 100px 100px; }
+.df-op-ring-a { animation: df-op-spin 18s linear infinite; }
+.df-op-ring-b { animation: df-op-spin 11s linear infinite reverse; }
+@keyframes df-op-spin { to { transform: rotate(360deg); } }
+.df-op-root:not(.is-cracked):hover .df-op-crystal { filter: brightness(1.15); }
+
+.df-op-cracks path {
+  fill: none; stroke: #ffffff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0;
+}
+.df-op-root.is-cracked .df-op-cracks path { animation: df-op-crack 260ms ease-out forwards; }
+@keyframes df-op-crack { 0% { opacity: 1; stroke-dashoffset: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+
+/* After the cracks, the Core bursts: crystal swells and fades, shards fly out. */
+.df-op-root.is-cracked .df-op-crystal,
+.df-op-root.is-cracked .df-op-cracks,
+.df-op-root.is-cracked .df-op-ring { animation: df-op-burst 700ms ease-in 300ms forwards; }
+.df-op-root.is-cracked .df-op-core-glow { animation: df-op-glow-burst 1100ms ease-out 280ms forwards; }
+@keyframes df-op-burst { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 1; transform: scale(1.12); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes df-op-glow-burst { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(3.2); opacity: 0.9; } 100% { transform: scale(5); opacity: 0; } }
+
+.df-op-shard {
+  position: absolute; left: 50%; top: 50%; opacity: 0;
+  background: linear-gradient(135deg, #e0fbff, #22d3ee 60%, #0e7490);
+  clip-path: polygon(50% 0, 100% 100%, 0 70%);
+}
+.df-op-root.is-cracked .df-op-shard { animation: df-op-shard 900ms cubic-bezier(0.15, 0.7, 0.3, 1) 300ms forwards; }
+@keyframes df-op-shard {
+  0% { opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)); }
+}
+
+.df-op-prompt {
+  position: absolute; left: 50%; top: calc(100% + 34px); transform: translateX(-50%);
+  font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: 0.32em; padding-left: 0.32em;
+  color: #a5f3fc; text-shadow: 0 0 14px rgba(34, 211, 238, 0.8);
+  opacity: 0; transition: opacity 600ms ease;
+}
+.df-op-prompt.is-on { opacity: 1; animation: df-op-prompt 1.4s ease-in-out infinite; }
+@keyframes df-op-prompt { 50% { opacity: 0.45; } }
+
+/* White flash at the moment of the break. */
+.df-op-flash {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--df-op-x) var(--df-op-y), #ffffff, rgba(165, 243, 252, 0.7) 30%, rgba(34, 211, 238, 0.15) 70%);
+}
+.df-op-root.is-cracked .df-op-flash { animation: df-op-flash 650ms ease-out 300ms forwards; }
+.df-op-root.is-low-glow.is-cracked .df-op-flash { animation-name: df-op-flash-low; }
+@keyframes df-op-flash { 0% { opacity: 0; } 12% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes df-op-flash-low { 0% { opacity: 0; } 12% { opacity: 0.4; } 100% { opacity: 0; } }
+
+/* Data rain over the lit room. */
+.df-op-rain { position: absolute; inset: 0; pointer-events: none; }
+.df-op-rain span {
+  position: absolute; top: 0; white-space: pre; text-align: center;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 15px; line-height: 1.1; font-weight: 700;
+  color: rgba(34, 211, 238, 0.55); opacity: 0;
+  animation-name: df-op-fall; animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6); animation-fill-mode: forwards;
+}
+.df-op-rain span.is-bright { color: #cffafe; text-shadow: 0 0 8px rgba(34, 211, 238, 0.9); }
+.df-op-root.is-low-glow .df-op-rain span.is-bright { text-shadow: none; }
+@keyframes df-op-fall {
+  0% { opacity: 0; transform: translateY(-20vh); }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(105vh); }
+}
+
+/* ARIA's line after the break, under the Core. */
+.df-op-after {
+  position: absolute; left: 50%; top: calc(var(--df-op-y) + 150px); transform: translateX(-50%);
+  max-width: min(700px, 90vw); margin: 0; padding: 10px 18px; border-radius: 10px;
+  font-family: var(--font-body, inherit); font-size: 19px; line-height: 1.35; text-align: center; color: #ecfeff;
+  background: rgba(3, 6, 16, 0.72); border: 1px solid rgba(34, 211, 238, 0.4);
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.18);
+  opacity: 0; animation: df-op-rise 500ms ease-out 900ms forwards;
+}
+@keyframes df-op-rise { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.df-op-skip {
+  position: absolute; right: 22px; bottom: 18px;
+  font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: 0.06em; color: rgba(147, 164, 196, 0.45);
+}
+
+.df-op-root.is-reduced .df-op-crystal,
+.df-op-root.is-reduced .df-op-ring,
+.df-op-root.is-reduced .df-op-core-glow,
+.df-op-root.is-reduced .df-op-heart { animation: none; }
+.df-op-root.is-reduced.is-cracked .df-op-core { opacity: 0; transition: opacity 600ms ease 200ms; }

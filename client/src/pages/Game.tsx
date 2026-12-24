@@ -23,6 +23,9 @@ import { usePublishLiveResources } from '@/lib/liveResources';
 import { useStableCallback } from '@/lib/useStableCallback';
 import { FloatingPickup } from '@/components/game/FloatingPickup';
 import { TutorialPanel } from '@/components/game/TutorialPanel';
+import { OpeningScene } from '@/components/game/OpeningScene';
+import { STORY_FLOW_ENABLED } from '@/lib/story';
+import { getSkipOpening } from '@/lib/openingPrefs';
 import { NetworkEventBanner, RunProtocolPicker, RunProtocolChip } from '@/components/game/RunVarietyHud';
 import { SkillHud, SkillProcLayer, SkillTreeDialog } from '@/components/game/SkillTree';
 import { hasLearnableSkill } from '@/lib/skillTree';
@@ -176,7 +179,8 @@ export default function GamePage() {
       skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive,
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
-      completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, 
+      completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
+      story, markOpeningDone, replayStory,
       resetGame, setFullscreen, setWindowed, 
       saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
     } = useGame();
@@ -250,9 +254,30 @@ export default function GamePage() {
     }
   }, [stats.totalDataCollected, stats.totalUpgradesPurchased, userClosedLeftPanel]);
 
+  // v1.05 new flow: the opening scene plays once on a brand new save (and again from Settings > Story).
+  // While it is up, pickups and Network Events wait (setPickupSpawningPaused also holds the event timer),
+  // so the first event can't land on ARIA's first lines.
+  const [openingReplay, setOpeningReplay] = useState(false);
+  const openingPending = STORY_FLOW_ENABLED && loadReady && saveLoadError === null && !story.openingDone;
+  const openingActive = openingPending && (openingReplay || !getSkipOpening());
   useEffect(() => {
-    setPickupSpawningPaused(isBossEncounterActive);
-  }, [isBossEncounterActive, setPickupSpawningPaused]);
+    // "Opening on a new game: Skip" in Settings: a fresh save starts straight in the room.
+    if (openingPending && !openingActive) markOpeningDone();
+  }, [openingPending, openingActive, markOpeningDone]);
+  const handleOpeningDone = useCallback(() => {
+    setOpeningReplay(false);
+    markOpeningDone();
+  }, [markOpeningDone]);
+  const handleOpeningCoreClick = useCallback(() => { clickResource('data'); }, [clickResource]);
+  const handleReplayOpening = useCallback(() => {
+    setIsSettingsOpen(false);
+    setOpeningReplay(true);
+    replayStory();
+  }, [replayStory]);
+
+  useEffect(() => {
+    setPickupSpawningPaused(isBossEncounterActive || openingActive);
+  }, [isBossEncounterActive, openingActive, setPickupSpawningPaused]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1959,6 +1984,7 @@ export default function GamePage() {
           reduceSceneGlow={reduceSceneGlow}
           onSetReduceSceneGlow={handleSetReduceSceneGlow}
           onResetGame={resetGame}
+          storyFlow={STORY_FLOW_ENABLED ? { onReplayOpening: handleReplayOpening } : undefined}
         />
       </Suspense>
 
@@ -2116,8 +2142,8 @@ export default function GamePage() {
           onDone={() => setCelebration(null)}
         />
       )}
-      {IS_DEMO_BUILD && !showDemoEnd && <DemoPrompts language={language} hideButton={isSettingsOpen} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
-      {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && (
+      {IS_DEMO_BUILD && !showDemoEnd && !openingActive && <DemoPrompts language={language} hideButton={isSettingsOpen} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
+      {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && !openingActive && (
         <WhatsNewDialog language={language} ascensions={stats.totalAscensions} giftClaimed={whatsNew.giftClaimed}
           seenVersion={whatsNew.seenVersion} manual={isWhatsNewManualOpen && whatsNew.seenVersion === WHATS_NEW_VERSION}
           onClaimGift={() => {
@@ -2506,7 +2532,7 @@ export default function GamePage() {
       <SkillProcLayer hidden={isBossEncounterActive} />
       {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
+        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}
@@ -2521,6 +2547,16 @@ export default function GamePage() {
         onStart={startTutorial}
         isTutorialComplete={isTutorialComplete}
       />
+
+      {openingActive && (
+        <OpeningScene
+          language={language}
+          onCoreClick={handleOpeningCoreClick}
+          onDone={handleOpeningDone}
+          playSound={playSound}
+          reduceGlow={reduceSceneGlow}
+        />
+      )}
 
       {/* Offline Progress Modal */}
       <Suspense fallback={null}>

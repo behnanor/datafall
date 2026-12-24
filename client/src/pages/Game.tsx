@@ -192,7 +192,7 @@ export default function GamePage() {
       clearOfflineProgress, contracts, refreshContracts, updateContractProgress, 
       networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, firstCacheLoot, clearFirstCacheLoot,
       skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, completeQuests,
-      claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
+      claimContractReward, roomLayout, roomGrid, arrangeMachine, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
       markOpeningDone, replayStory, markChapterSeen, markDemoCliffhangerSeen, markHintSeen,
@@ -1850,6 +1850,7 @@ export default function GamePage() {
     totalAscensions: stats.totalAscensions,
     totalClicks: stats.totalClicks,
     manualSells: stats.manualSells ?? 0,
+    grid: { liveLinks: roomGrid.liveLinks, tapWithLinks: roomGrid.tapWithLinks },
     completeQuests,
     onQuestDone: () => playSound('job_claim'),
   });
@@ -2015,7 +2016,7 @@ export default function GamePage() {
   const mvHandleClearPickupToast = useStableCallback(handleClearPickupToast);
   const mvClearTimeWarpFeedback = useStableCallback(clearTimeWarpFeedback);
   const mvOnTimeWarpMiniGameClick = useStableCallback(onTimeWarpMiniGameClick);
-  const mvUpdateMachinePosition = useStableCallback(updateMachinePosition);
+  const mvUpdateMachinePosition = useStableCallback(arrangeMachine);
   const mvRemoveMachinePosition = useStableCallback(removeMachinePosition);
   const mvHandleOpenBlackMarket = useStableCallback(handleOpenBlackMarket);
   const mvHandleOpenCryptoRelicShop = useStableCallback(handleOpenCryptoRelicShop);
@@ -2657,6 +2658,8 @@ export default function GamePage() {
           machinePositions={roomLayout.machinePositions}
           onUpdatePosition={mvUpdateMachinePosition}
           onRemovePosition={mvRemoveMachinePosition}
+          roomGrid={roomGrid}
+          showArrangeButton={!STORY_FLOW_ENABLED || roomGrid.enabled}
           tutorialHighlight={tutorialHighlight}
           showBlackMarketShip={isBlackMarketUnlocked}
           reduceSceneGlow={reduceSceneGlow}

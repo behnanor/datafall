@@ -11,8 +11,8 @@ import {
 import type { OrbitalPlanetConfig } from '../CyberpunkRoom';
 import { RoomSky } from './RoomSky';
 import {
-  MAX_MACHINES, MAX_RIPPLES, beamFrag, beamVert, compositeFrag, downFrag, floorFrag, floorVert, hazeFrag, holoFrag, holoVert,
-  lineFrag, particleFrag, particleVert, screenVert, towerFrag, towerVert, upFrag,
+  MAX_CORE_TAPS, MAX_GRID_LINKS, MAX_MACHINES, MAX_RIPPLES, beamFrag, beamVert, compositeFrag, downFrag, floorFrag, floorVert, hazeFrag, holoFrag, holoVert,
+  gridFrag, gridVert, lineFrag, particleFrag, particleVert, screenVert, towerFrag, towerVert, upFrag,
 } from './shaders';
 
 // The room as a real 3D scene, seen by a camera that matches the old isometric drawing pixel for pixel:
@@ -95,6 +95,14 @@ interface Hologram {
   uniforms: Record<string, IUniform>;
 }
 
+/** What the floor needs from the Room Grid (lib/roomGrid.ts). */
+export interface RoomGridView {
+  links: Array<{ a: { row: number; col: number }; b: { row: number; col: number }; family: 'data' | 'crypto'; live: boolean }>;
+  taps: Array<{ row: number; col: number }>;
+  /** Overheated machine ids. */
+  hot: string[];
+}
+
 export interface RoomSceneOptions {
   /** Let software renderers through (screenshots on machines without a graphics card). */
   allowSoftware?: boolean;
@@ -118,6 +126,14 @@ export class RoomScene {
   private lightColor = Array.from({ length: MAX_MACHINES }, () => new Vector3());
   private lightCount = { value: 0 };
   private flash: number[] = new Array(MAX_MACHINES).fill(0);
+  private heat: number[] = new Array(MAX_MACHINES).fill(0);
+  private hotIds = new Set<string>();
+  private gridLinks = Array.from({ length: MAX_GRID_LINKS }, () => new Vector4());
+  private gridLinkInfo = Array.from({ length: MAX_GRID_LINKS }, () => new Vector2());
+  private gridTaps = Array.from({ length: MAX_CORE_TAPS }, () => new Vector3());
+  private gridView: RoomGridView | null = null;
+  private gridShow = 0;
+  private gridMeshes: Mesh[] = [];
   private flashById = new Map<string, number>();
   private ripples = Array.from({ length: MAX_RIPPLES }, () => new Vector4());
   private rippleColors = Array.from({ length: MAX_RIPPLES }, () => new Vector3());
@@ -210,7 +226,7 @@ export class RoomScene {
     this.towers.instanceCount = 0;
     const towerMesh = new Mesh(this.towers, new ShaderMaterial({
       glslVersion: GLSL3, vertexShader: towerVert, fragmentShader: towerFrag, side: DoubleSide,
-      uniforms: { uTime: this.time, uFlash: { value: this.flash }, uMirror: this.isMirror, ...lightUniforms },
+      uniforms: { uTime: this.time, uFlash: { value: this.flash }, uHeat: { value: this.heat }, uMirror: this.isMirror, ...lightUniforms },
     }));
     towerMesh.frustumCulled = false;
     towerMesh.layers.enable(LAYER_MIRRORED);
@@ -230,6 +246,11 @@ export class RoomScene {
       uCharacter: { value: new Vector3(4, 4, 1) },
       uCharacterColor: { value: new Vector3() },
       uTarget: { value: new Vector3() },
+      uLinks: { value: this.gridLinks },
+      uLinkInfo: { value: this.gridLinkInfo },
+      uLinkCount: { value: 0 },
+      uTaps: { value: this.gridTaps },
+      uGridShow: { value: 0 },
       ...lightUniforms,
     };
     const half = FLOOR_GRID_SIZE / 2;
@@ -382,6 +403,8 @@ export class RoomScene {
       if (!seen.has(id)) this.removeHologram(hologram);
     });
     this.lightCount.value = this.machines.length;
+    this.syncHeat();
+    this.buildGridMeshes();
     this.towers.instanceCount = n;
     this.beams.instanceCount = this.machines.length;
     for (const attribute of [base, shape, color, color2, info, beam, beamColor]) attribute.needsUpdate = true;
@@ -449,6 +472,79 @@ export class RoomScene {
     const { x, z, fromX, fromZ, start, seconds } = this.character;
     const t = seconds > 0 ? Math.min(1, Math.max(0, (now - start) / seconds)) : 1;
     return { x: fromX + (x - fromX) * t, z: fromZ + (z - fromZ) * t };
+  }
+
+  /** Room Grid: cables, Core taps and overheated towers. `show` 0 hides it, above 1 while arranging. */
+  setGrid(grid: RoomGridView | null, show: number) {
+    this.floorUniforms.uGridShow.value = grid ? show : 0;
+    const links = grid?.links.slice(0, MAX_GRID_LINKS) ?? [];
+    links.forEach((link, i) => {
+      this.gridLinks[i].set(link.a.col + 0.5, link.a.row + 0.5, link.b.col + 0.5, link.b.row + 0.5);
+      this.gridLinkInfo[i].set(link.family === 'crypto' ? 1 : 0, link.live ? 1 : 0);
+    });
+    this.floorUniforms.uLinkCount.value = links.length;
+    this.gridTaps.forEach((tap, i) => {
+      const t = grid?.taps[i];
+      tap.set(t ? t.col + 0.5 : 0, t ? t.row + 0.5 : 0, t ? 1 : 0);
+    });
+    this.hotIds = new Set(grid?.hot ?? []);
+    this.gridView = grid;
+    this.gridShow = grid ? show : 0;
+    this.syncHeat();
+    this.buildGridMeshes();
+  }
+
+  /**
+   * Links also show as a light bridge from tower top to tower top (the floor cable hides under the towers), and a
+   * machine on a Core tap wears an amber ring on its top.
+   */
+  private buildGridMeshes() {
+    for (const mesh of this.gridMeshes) {
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as ShaderMaterial).dispose();
+    }
+    this.gridMeshes = [];
+    const grid = this.gridView;
+    if (!grid || this.gridShow <= 0) return;
+    const indexByTile = new Map(this.machines.map((m, i) => [`${m.gridRow}:${m.gridCol}`, i]));
+    const top = (row: number, col: number) => {
+      const i = indexByTile.get(`${row}:${col}`);
+      return i === undefined ? null : new Vector3(col + 0.5, this.lightPos[i].y + 0.06, row + 0.5);
+    };
+    const material = (color: Rgb, gain: number) => new ShaderMaterial({
+      glslVersion: GLSL3, vertexShader: gridVert, fragmentShader: gridFrag, transparent: true, depthWrite: false,
+      blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+      uniforms: { uTime: this.time, uColor: { value: new Vector3(...color) }, uGain: { value: gain * Math.min(this.gridShow, 1.3) } },
+    });
+    for (const link of grid.links.slice(0, MAX_GRID_LINKS)) {
+      const a = top(link.a.row, link.a.col);
+      const b = top(link.b.row, link.b.col);
+      if (!a || !b) continue;
+      const length = a.distanceTo(b);
+      const bridge = new Mesh(new BoxGeometry(0.05, 0.05, length), material(link.family === 'crypto' ? [1.0, 0.30, 0.22] : [0.15, 0.85, 1.0], link.live ? 1 : 0.22));
+      bridge.position.copy(a).add(b).multiplyScalar(0.5);
+      bridge.lookAt(b);
+      bridge.frustumCulled = false;
+      bridge.renderOrder = 2;
+      this.scene.add(bridge);
+      this.gridMeshes.push(bridge);
+    }
+    for (const tap of grid.taps) {
+      const at = top(tap.row, tap.col);
+      if (!at) continue;
+      const ring = new Mesh(new TorusGeometry(0.34, 0.03, 6, 32).rotateX(Math.PI / 2), material([1.0, 0.62, 0.16], 1));
+      ring.position.copy(at);
+      ring.frustumCulled = false;
+      ring.renderOrder = 2;
+      this.scene.add(ring);
+      this.gridMeshes.push(ring);
+    }
+  }
+
+  private syncHeat() {
+    this.heat.fill(0);
+    this.machineOrder.forEach((id, i) => { if (this.hotIds.has(id)) this.heat[i] = 1; });
   }
 
   setDropTarget(tile: { row: number; col: number; blocked: boolean } | null) {
@@ -622,6 +718,8 @@ export class RoomScene {
 
   dispose() {
     this.holograms.forEach(hologram => this.removeHologram(hologram));
+    this.gridView = null;
+    this.buildGridMeshes();
     this.sky.dispose();
     this.scene.traverse(object => {
       const mesh = object as Mesh;

@@ -1,3 +1,5 @@
+import { RoomGridPanel, getRoomGridButtonLabel } from './RoomGridPanel';
+import type { RoomGridState } from '@/lib/roomGrid';
 import { getClickEffectsEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
 import { bumpElement, clickJuiceAllowed, shakeElement } from '@/lib/juice';
 import { shiftColorHue } from '@/lib/colorEra';
@@ -84,6 +86,10 @@ interface MainViewProps {
   machinePositions?: MachinePosition[];
   onUpdatePosition?: (upgradeId: string, gridX: number, gridY: number) => void;
   onRemovePosition?: (upgradeId: string) => void;
+  /** v1.05 Room Grid: links, heat and Core taps of the current layout. */
+  roomGrid?: RoomGridState;
+  /** Arrange Room button (new flow: hidden until the Room Grid unlocks). */
+  showArrangeButton?: boolean;
   tutorialHighlight?: string | null;
   showBlackMarketShip?: boolean;
   onOpenBlackMarket?: () => void;
@@ -273,7 +279,7 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
   );
 });
 
-export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false }: MainViewProps) {
+export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, roomGrid, showArrangeButton = true, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false }: MainViewProps) {
   const { language } = useI18n();
   const l = useCallback((en: string, tr: string, pt: string, es?: string, ru?: string) => (
     localizeInlineText(language, en, tr, pt, es, ru)
@@ -315,6 +321,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
   const [isPanning, setIsPanning] = useState(false);
   const [lastPanPosition, setLastPanPosition] = useState({ x: 0, y: 0 });
   const [editMode, setEditMode] = useState(false);
+  const gridButtonLabel = getRoomGridButtonLabel(roomGrid, language);
   const dataLabel = l('Data', 'Veri', 'Dados', 'Datos');
   const nodesLabel = l('Nodes', 'Dizin', 'Nodes', 'Nodos');
   const clickPowerLabel = l('Click Power', 'Tıklama Gücü', 'Poder de Clique', 'Poder de Clic');
@@ -947,6 +954,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
       debugTileCenters={editMode}
       editMode={editMode}
       onUpdateMachinePosition={onUpdatePosition}
+      roomGrid={roomGrid}
       reduceSceneGlow={reduceSceneGlow}
       layer={layer}
     />
@@ -969,6 +977,8 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
             <RoomCanvas
               upgrades={upgrades}
               machinePositions={machinePositions}
+              roomGrid={roomGrid}
+              editMode={editMode}
               machineColorSkin={activeMachineBoxSkin?.colors}
               themeColors={themeColors ?? DEFAULT_THEME}
               characterColor={(skinPalette ?? DEFAULT_SKIN).primary}
@@ -1386,11 +1396,11 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
       </AnimatePresence>
       
       {/* Edit Mode Toggle Button */}
-      {onUpdatePosition && (
+      {onUpdatePosition && showArrangeButton && (
         <motion.button
-          className={`df-hud df-c-violet absolute bottom-5 right-5 z-30 font-display font-semibold transition-colors ${
+          className={`df-hud df-c-violet !absolute bottom-5 right-5 z-30 font-display font-semibold transition-colors ${
             editMode ? 'text-white' : 'text-slate-300 hover:text-white'
-          }`}
+          } ${tutorialHighlight === 'arrange_button' && !editMode ? 'tutorial-highlight' : ''}`}
           onClick={() => setEditMode(!editMode)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
@@ -1406,6 +1416,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
               <>
                 <Settings2 className="w-5 h-5" />
                 <span className="text-sm font-medium">{liveEditLabel}</span>
+                {gridButtonLabel && <span className="text-xs font-semibold text-emerald-300" data-testid="room-grid-button-gain">{gridButtonLabel}</span>}
               </>
             )}
           </div>
@@ -1421,10 +1432,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
             exit={{ opacity: 0, y: 20 }}
             className="absolute bottom-32 left-1/2 -translate-x-1/2 z-30 df-panel !absolute df-c-violet px-5 py-2.5"
           >
-            <p className="text-center text-sm text-slate-100">
-              <span className="font-semibold">{l('Edit Mode:', 'Düzenleme Modu:', 'Modo de Edição:', 'Modo de Edición:')}</span>{' '}
-              {l('Drag miners directly on the floor tiles', 'Madencileri doğrudan zemin karelerine sürükle', 'Arraste os mineradores diretamente para os pisos', 'Arrastra los mineros directamente sobre las baldosas del suelo')}
-            </p>
+            <RoomGridPanel grid={roomGrid} language={language} />
           </motion.div>
         )}
       </AnimatePresence>

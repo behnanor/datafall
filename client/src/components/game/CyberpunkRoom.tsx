@@ -15,6 +15,9 @@ import { Loop, Wearable } from './wearables';
 import { getPetArt } from '@/lib/uiArt';
 import { useI18n } from '@/lib/i18n';
 import { emitRoomFx } from '@/lib/roomFx';
+import type { RoomGridState } from '@/lib/roomGrid';
+import { ROOM_GRID_TEXT } from '@/lib/roomGridText';
+import { pick6 } from '@/lib/bossVariants';
 export type CharacterReaction = 'idle' | 'checkpoint' | 'crit' | 'achievement' | 'pickup';
 
 // The machine bodies are static on purpose: everything that blinks lives in MachineLights.tsx.
@@ -1556,12 +1559,93 @@ interface CyberpunkRoomProps {
   cameraFollowCharacter?: boolean;
   cameraZoom?: number;
   onUpdateMachinePosition?: (upgradeId: string, gridX: number, gridY: number) => void;
+  /** v1.05 Room Grid: links, heat and Core taps (cables and taps are drawn here only in the classic room). */
+  roomGrid?: RoomGridState;
   reduceSceneGlow?: boolean;
   /**
    * 'all' is the classic room. 'actors' is the part on top of the WebGL room: character, pets and drag handles.
    */
   layer?: 'all' | 'actors';
 }
+
+// ---- v1.05 Room Grid in the HTML room ----
+
+const tileCentre = (row: number, col: number, offsetX: number) => {
+  const { x, y } = gridToScreen(row, col);
+  return { x: x + offsetX + TILE_WIDTH / 2, y: y + TILE_HEIGHT / 2 };
+};
+
+/** Classic room only (the WebGL room draws these in its floor shader): Core taps and link cables. */
+const RoomGridFloor = React.memo(function RoomGridFloor({ grid, offsetX, width, height, bright }: {
+  grid: RoomGridState; offsetX: number; width: number; height: number; bright: boolean;
+}) {
+  const hw = TILE_WIDTH / 2;
+  const hh = TILE_HEIGHT / 2;
+  return (
+    <svg className="absolute left-0 top-0 pointer-events-none" width={width} height={height} style={{ zIndex: 5, overflow: 'visible', opacity: bright ? 1 : 0.8 }}>
+      {grid.taps.map(tap => {
+        const c = tileCentre(tap.row, tap.col, offsetX);
+        return (
+          <g key={`tap-${tap.row}-${tap.col}`} className="animate-pulse">
+            <polygon points={`${c.x},${c.y - hh} ${c.x + hw},${c.y} ${c.x},${c.y + hh} ${c.x - hw},${c.y}`} fill="rgba(251,191,36,0.18)" stroke="rgba(251,191,36,0.9)" strokeWidth={1.5} />
+            <path d={`M${c.x - 14},${c.y - 2} L${c.x - 4},${c.y + 3} L${c.x + 3},${c.y - 4} L${c.x + 14},${c.y + 2}`} stroke="rgba(254,215,170,0.95)" strokeWidth={1.6} fill="none" />
+          </g>
+        );
+      })}
+      {grid.links.map(link => {
+        const a = tileCentre(link.a.row, link.a.col, offsetX);
+        const b = tileCentre(link.b.row, link.b.col, offsetX);
+        const color = link.family === 'crypto' ? '255,77,56' : '34,211,238';
+        return (
+          <line key={`link-${link.a.row}-${link.a.col}-${link.b.row}-${link.b.col}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            stroke={`rgba(${color},${link.live ? 0.95 : 0.3})`} strokeWidth={link.live ? 3 : 2} strokeLinecap="round"
+            style={{ filter: link.live ? `drop-shadow(0 0 4px rgba(${color},0.9))` : undefined }} />
+        );
+      })}
+    </svg>
+  );
+});
+
+/**
+ * While arranging: one chip on each machine's floor tile with its Room Grid bonus. The chips sit above every tower,
+ * so a machine hidden behind a taller one can still be grabbed by its chip.
+ */
+const RoomGridChips = React.memo(function RoomGridChips({ grid, offsetX, hotLabel, draggingId, onGrab }: {
+  grid: RoomGridState; offsetX: number; hotLabel: string; draggingId: string | null;
+  onGrab: (event: React.PointerEvent<HTMLDivElement>, upgradeId: string) => void;
+}) {
+  return (
+    <>
+      {grid.machines.map(m => {
+        const c = tileCentre(m.row, m.col, offsetX);
+        const color = m.family === 'crypto' ? 'border-red-400/80 text-red-100' : 'border-cyan-300/80 text-cyan-50';
+        const label = !grid.enabled ? '' : m.overheated ? hotLabel : `${m.onTap ? '⚡' : ''}+${Math.round(m.bonus * 100)}%`;
+        return (
+          <div
+            key={m.upgradeId}
+            data-testid={`grid-chip-${m.upgradeId}`}
+            data-row={m.row}
+            data-col={m.col}
+            onPointerDown={event => onGrab(event, m.upgradeId)}
+            className={`absolute flex h-[18px] min-w-[26px] items-center justify-center rounded-full border px-1.5 font-display text-[10px] font-bold leading-none shadow-lg ${
+              m.overheated ? 'border-red-500 bg-red-950/90 text-red-200 animate-pulse' : `${color} bg-slate-950/85`
+            } ${m.bonus <= 0 && !m.overheated ? 'opacity-70' : ''}`}
+            style={{
+              left: c.x,
+              top: c.y,
+              transform: 'translate(-50%, -50%)',
+              zIndex: 5000,
+              cursor: draggingId === m.upgradeId ? 'grabbing' : 'grab',
+              opacity: draggingId === m.upgradeId ? 0.6 : undefined,
+            }}
+          >
+            {label || '•'}
+          </div>
+        );
+      })}
+    </>
+  );
+});
 
 const WALK_STEP_INTERVAL_MS = 1400;
 const WALK_BOB_DURATION_MS = 520;
@@ -1696,6 +1780,7 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
   cameraFollowCharacter = false,
   cameraZoom = 1,
   onUpdateMachinePosition,
+  roomGrid,
   reduceSceneGlow = false,
   layer = 'all',
 }: CyberpunkRoomProps) {
@@ -1751,13 +1836,6 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
     [machineColorSkin]
   );
 
-  const occupiedTileOwnerMap = useMemo(() => {
-    const byTile = new Map<string, string>();
-    unlockedMachines.forEach(machine => {
-      byTile.set(toTileKey(machine.gridRow, machine.gridCol), machine.upgradeId);
-    });
-    return byTile;
-  }, [unlockedMachines]);
 
   const floorRef = useRef<HTMLDivElement>(null);
   const [draggingMachineId, setDraggingMachineId] = useState<string | null>(null);
@@ -1784,10 +1862,8 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
     return { row, col };
   }, [floorHeight, floorOffsetX, floorWidth]);
 
-  const isTileBlocked = useCallback((row: number, col: number, upgradeId: string): boolean => {
-    const occupant = occupiedTileOwnerMap.get(toTileKey(row, col));
-    return occupant !== undefined && occupant !== upgradeId;
-  }, [occupiedTileOwnerMap]);
+  // v1.05: dropping on another machine swaps the two (useGame arrangeMachine), so no tile is blocked.
+  const isTileBlocked = useCallback((_row: number, _col: number, _upgradeId: string): boolean => false, []);
 
   const beginMachineDrag = useCallback((event: React.PointerEvent<HTMLDivElement>, upgradeId: string) => {
     if (!editMode || !onUpdateMachinePosition) return;
@@ -1964,6 +2040,19 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                 />
               );
             })()}
+
+            {layer === 'all' && roomGrid?.enabled && (
+              <RoomGridFloor grid={roomGrid} offsetX={floorOffsetX} width={floorWidth} height={floorHeight} bright={editMode} />
+            )}
+            {editMode && roomGrid && (
+              <RoomGridChips
+                grid={roomGrid}
+                offsetX={floorOffsetX}
+                hotLabel={pick6(language, ROOM_GRID_TEXT.chipHot)}
+                draggingId={draggingMachineId}
+                onGrab={beginMachineDrag}
+              />
+            )}
 
             {unlockedMachines.map((machine, machineIndex) => {
               const isMining = machine.variant.startsWith('mining');

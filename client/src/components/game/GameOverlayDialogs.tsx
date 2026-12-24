@@ -387,7 +387,7 @@ export function CosmeticsMarketDialog({
 
               <div className="df-stage df-stage--fill h-auto min-h-[240px] flex-1">
                 <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                  <div style={{ transform: 'scale(6.2)', transformOrigin: 'center center' }}>
+                  <div className="df-figure-big">
                     <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}>
                       <CSSCharacter
                         reaction="idle"
@@ -550,7 +550,7 @@ export function LootBoxDialog({
           exit={{ opacity: 0, scale: 0.8, y: 12 }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.96 }}
-          className={`fixed bottom-4 z-[70] h-12 w-12 rounded-full border backdrop-blur-sm shadow-[0_0_20px_rgba(251,191,36,0.35)] ${rightPanelOpen ? (leftPanelOpen ? 'left-[336px]' : 'left-4') : 'right-4'} bg-amber-500/20 border-amber-400/60 text-amber-200`}
+          className={`fixed bottom-4 z-[70] h-12 w-12 rounded-full border ${rightPanelOpen ? (leftPanelOpen ? 'left-[336px]' : 'left-4') : 'right-4'} bg-amber-500/20 border-amber-400/60 text-amber-200`}
           title={l('Loot box ready - click to reopen', 'Kutu hazır - yeniden açmak için tıkla', 'Loot box pronta. Clique para reabrir', 'Loot box lista: haz clic para reabrir')}
           data-testid="lootbox-reopen-bubble"
         >

@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Settings2, X } from 'lucide-react';
 import { formatNumber } from '@/lib/useGame';
 import { useLiveResource, type LiveResources } from '@/lib/liveResources';
-import { getShipArt, getUpgradeArt } from '@/lib/uiArt';
+import { getFloaterArt, getShipArt, getUpgradeArt } from '@/lib/uiArt';
 import { getResourceLabel } from '@/lib/gameText';
 import { ResourceHud } from './ResourceHud';
 import type { ResourceType, TimeWarpMiniGameState, TimeWarpResolutionFeedback } from '@/lib/useGame';
@@ -228,18 +228,12 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
             exit={{ opacity: 0, y: -20, scale: 0.8 }}
             className="absolute top-[162px] left-1/2 transform -translate-x-1/2 z-20"
           >
-            <div className="bg-fuchsia-500/20 border border-fuchsia-400/60 rounded-lg px-4 py-2 backdrop-blur-sm shadow-[0_0_20px_rgba(232,121,249,0.3)]">
+            <div className="df-hud df-c-pink !py-1">
               <div className="flex items-center gap-3">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                  className="text-fuchsia-400"
-                >
-                  ⚡
-                </motion.div>
+                <img src={getFloaterArt('autoclick')} alt="" draggable={false} />
                 <div className="text-center">
-                  <div className="text-fuchsia-300 text-xs uppercase tracking-wider">{autoClickActiveLabel}</div>
-                  <div className="text-fuchsia-400 font-mono font-bold text-xl">
+                  <div className="text-xs text-fuchsia-200">{autoClickActiveLabel}</div>
+                  <div className="df-num text-xl font-bold leading-none text-fuchsia-200">
                     {(autoClickRemainingTime / 1000).toFixed(1)}s
                   </div>
                 </div>
@@ -258,18 +252,12 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
             exit={{ opacity: 0, y: -20, scale: 0.8 }}
             className="absolute top-[230px] left-1/2 transform -translate-x-1/2 z-20"
           >
-            <div className="bg-yellow-500/20 border border-yellow-400/60 rounded-lg px-4 py-2 backdrop-blur-sm shadow-[0_0_20px_rgba(250,204,21,0.3)]">
+            <div className="df-hud df-c-amber !py-1">
               <div className="flex items-center gap-3">
-                <motion.div
-                  animate={{ scale: [1, 1.18, 1] }}
-                  transition={{ duration: 0.55, repeat: Infinity, ease: "easeInOut" }}
-                  className="text-yellow-300"
-                >
-                  ✦
-                </motion.div>
+                <img src={getFloaterArt('crit')} alt="" draggable={false} />
                 <div className="text-center">
-                  <div className="text-yellow-200 text-xs uppercase tracking-wider">{critBoostActiveLabel}</div>
-                  <div className="text-yellow-300 font-mono font-bold text-xl">
+                  <div className="text-xs text-yellow-100">{critBoostActiveLabel}</div>
+                  <div className="df-num text-xl font-bold leading-none text-yellow-200">
                     {(critRemainingTime / 1000).toFixed(1)}s
                   </div>
                 </div>
@@ -1174,10 +1162,10 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
                   />
                 </div>
 
-                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-violet-200 drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
+                <div className="font-display text-base font-bold text-violet-100 drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
                   {timeWarpAnomalyLabel}
                 </div>
-                <div className="text-xs font-mono text-cyan-200 drop-shadow-[0_0_8px_rgba(34,211,238,0.55)]">
+                <div className="df-num text-sm text-cyan-100">
                   {language === 'tr'
                     ? `Tıklama: ${activeTimeWarpMiniGame.clicks} | Sarmal: ${formatWarpDuration(activeTimeWarpMiniGame.projectedSeconds)}`
                     : language === 'es'
@@ -1194,11 +1182,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
                         ? `${collapseLabel} ${(timeWarpRemainingMs / 1000).toFixed(1)}с`
                       : `${collapseLabel} ${(timeWarpRemainingMs / 1000).toFixed(1)}s`}
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-violet-950/55">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-violet-500 transition-all duration-75"
-                      style={{ width: `${timeWarpRemainingRatio * 100}%` }}
-                    />
+                  <div className="df-bar df-c-violet">
+                    <i style={{ width: `${timeWarpRemainingRatio * 100}%` }} />
                   </div>
                 </div>
               </div>
@@ -1233,11 +1218,11 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
               transition={{ duration: 0.28, ease: 'easeOut' }}
               className="absolute left-1/2 top-1/2 w-[min(88vw,34rem)] -translate-x-1/2 -translate-y-1/2"
             >
-              <div className="rounded-2xl border border-cyan-400/40 bg-slate-950/72 px-5 py-4 text-center shadow-[0_0_40px_rgba(34,211,238,0.22)] backdrop-blur-md">
-                <div className="mb-2 text-[11px] font-mono uppercase tracking-[0.28em] text-cyan-200/85">
+              <div className="df-dialog df-c-cyan px-6 py-5 text-center">
+                <div className="mb-2 font-display text-base font-semibold text-cyan-200">
                   {warpReleasedLabel}
                 </div>
-                <div className="text-2xl font-mono font-bold text-white drop-shadow-[0_0_10px_rgba(34,211,238,0.42)]">
+                <div className="df-num text-4xl font-bold text-white">
                   +{Math.floor(timeWarpFeedback.bonusSeconds / 60)}m
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
@@ -1366,10 +1351,10 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             } : { opacity: 0, y: -120 }}
             exit={{ opacity: 0 }}
             transition={popClickNumbers ? { duration: 1.2, times: [0, 0.1, 0.65, 1], ease: 'easeOut' } : { duration: 1.2, ease: 'linear' }}
-            className={`absolute pointer-events-none font-mono font-bold z-50 whitespace-nowrap ${
+            className={`absolute pointer-events-none font-display font-bold z-50 whitespace-nowrap ${
               click.isCrit 
-                ? 'text-red-400 text-2xl drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]' 
-                : 'text-yellow-300 text-lg drop-shadow-[0_0_8px_rgba(253,224,71,0.6)]'
+                ? 'text-red-300 text-3xl drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]' 
+                : 'text-yellow-200 text-xl drop-shadow-[0_0_8px_rgba(253,224,71,0.6)]'
             }`}
             style={{ 
               left: `${click.x}px`,
@@ -1403,15 +1388,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             transition={{ duration: 0.6, ease: "easeOut" }}
             className="fixed right-96 top-20 pointer-events-none z-[9999]"
           >
-            <div className="relative px-6 py-3 bg-gradient-to-r from-violet-500/30 to-cyan-500/30 border border-violet-400/70 rounded-lg backdrop-blur-md shadow-xl shadow-violet-500/30">
-              {/* Glow background */}
-              <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-violet-500/10 to-cyan-500/10 blur-md -z-10" />
-              
-              <div className="text-sm font-mono font-bold uppercase tracking-wider whitespace-nowrap">
-                <span className="bg-gradient-to-r from-violet-300 via-cyan-300 to-violet-300 bg-clip-text text-transparent drop-shadow-lg">
-                  ✓ {upgrade.text}
-                </span>
-              </div>
+            <div className="df-panel df-c-green whitespace-nowrap px-6 py-3 font-display text-sm font-semibold text-emerald-100">
+              ✓ {upgrade.text}
             </div>
           </motion.div>
         )}
@@ -1451,9 +1429,9 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-purple-900/80 border border-purple-500/50 rounded-lg px-4 py-2 backdrop-blur-sm"
+            className="absolute bottom-32 left-1/2 -translate-x-1/2 z-30 df-panel !absolute df-c-violet px-5 py-2.5"
           >
-            <p className="text-purple-300 text-sm text-center">
+            <p className="text-center text-sm text-slate-100">
               <span className="font-semibold">{l('Edit Mode:', 'Düzenleme Modu:', 'Modo de Edição:', 'Modo de Edición:')}</span>{' '}
               {l('Drag miners directly on the floor tiles', 'Madencileri doğrudan zemin karelerine sürükle', 'Arraste os mineradores diretamente para os pisos', 'Arrastra los mineros directamente sobre las baldosas del suelo')}
             </p>

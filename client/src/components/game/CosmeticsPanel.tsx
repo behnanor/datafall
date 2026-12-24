@@ -1059,6 +1059,17 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
 
   return (
     <div className="h-full min-h-0 flex flex-col" data-testid="cosmetics-panel">
+      <div className="df-tabs df-c-violet mb-3">
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} data-state={activeTab === tab.id ? 'active' : 'inactive'} data-testid={`tab-${tab.id}`}>
+            <tab.icon className="h-4 w-4" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto space-y-6 pr-2">
+        <div>
       <CosmeticsGuide language={language} credits={credits} prestige={ascension} formatNumber={formatNumber} />
 
       {(() => {
@@ -1081,17 +1092,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
           </div>
         );
       })()}
-
-      <div className="df-tabs df-c-violet mb-3">
-        {tabs.map((tab) => (
-          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} data-state={activeTab === tab.id ? 'active' : 'inactive'} data-testid={`tab-${tab.id}`}>
-            <tab.icon className="h-4 w-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto space-y-6 pr-2">
+        </div>
         {activeTab === 'character' && (
           <>
             <section>

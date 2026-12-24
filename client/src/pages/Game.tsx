@@ -528,7 +528,7 @@ export default function GamePage() {
   // Test builds only: console hooks for checking Network Events quickly.
   useEffect(() => {
     if (!IS_TEST_BUILD) return;
-    (window as unknown as Record<string, unknown>).__datafallDebug = { forceDebugNetworkEvent, addDebugData, addDebugCredits, addDebugCrypto, addDebugAscensionCount, buyUpgrade, ascendVictory };
+    (window as unknown as Record<string, unknown>).__datafallDebug = { forceDebugNetworkEvent, addDebugData, addDebugCredits, addDebugCrypto, addDebugAscensionCount, buyUpgrade, ascendVictory, spawnAllDebugPickups, forceDebugTimeWarp };
   });
 
   // Test builds only: Ctrl+Shift+F9 toggles a popup-free room view for screenshots.

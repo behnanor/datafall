@@ -280,3 +280,6 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
 .df-boss-go { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 /* A whole character on a small stage. */
 .df-stage--figure { --stage-zoom: 1.45; }
+/* The character in the cosmetics preview. */
+.df-figure-big { transform: scale(6.2); }
+@media (max-height: 860px) { .df-figure-big { transform: scale(3.4); } }

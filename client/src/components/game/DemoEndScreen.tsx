@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import type { Language } from "@/lib/i18n";
+import { getBossArt } from "@/lib/uiArt";
 import { pick6, type L6 } from "@/lib/bossVariants";
 import { DEMO_END_FIRST_FEATURE, DEMO_END_LAYERS } from "@/lib/chapterText";
 
@@ -30,24 +31,25 @@ export function DemoEndScreen({ language, ascensions, onQuit, storyFlow = false 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center df-overlay" data-testid="demo-end-screen">
       <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="w-[min(560px,92vw)] df-dialog df-c-cyan p-6 text-center">
-        <p className="text-[11px] font-mono uppercase tracking-[0.3em] text-cyan-300/80">DataFall · Demo</p>
+        <img src={getBossArt("core")} alt="" className="mx-auto -mt-2 mb-1 h-36 w-auto" />
+        <p className="text-[11px] uppercase tracking-[0.3em] text-cyan-300/80">DataFall · Demo</p>
         <h2 className="df-dialog-title mt-2 justify-center">
           {pick6(language, ["You reached the end of the demo", "Demonun sonuna ulaştın", "Você chegou ao fim da demo", "Has llegado al final de la demo", "Вы дошли до конца демо", "你已完成试玩内容"])}
         </h2>
-        <p className="mt-2 text-sm text-slate-300">
+        <p className="mt-2 text-base text-slate-200">
           {storyFlow ? pick6(language, DEMO_END_LAYERS).replace("{n}", String(ascensions)) : pick6(language, [`Ascensions done: ${ascensions}. The grid keeps falling in the full game:`, `${ascensions} yükseliş tamamlandı. Tam sürümde ağ düşmeye devam ediyor:`, `Ascensões concluídas: ${ascensions}. A grade continua caindo no jogo completo:`, `Ascensiones completadas: ${ascensions}. La red sigue cayendo en el juego completo:`, `Завершено вознесений: ${ascensions}. В полной версии сеть продолжает падать:`, `已完成 ${ascensions} 次飞升。完整版中网络仍在坠落：`])}
         </p>
-        <ul className="mt-4 space-y-1.5 text-left text-sm text-slate-200">
+        <ul className="df-well mt-4 space-y-2 p-4 text-left text-[15px] text-slate-100">
           {features.map((f, i) => <li key={i} className="flex gap-2"><span className="text-cyan-400">▸</span>{pick6(language, f)}</li>)}
         </ul>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <Button onClick={openFullGameStore} className="h-11 flex-1 df-btn-main" data-testid="button-demo-store">
             {pick6(language, ["Get the full game on Steam", "Tam sürümü Steam'de al", "Obter o jogo completo na Steam", "Consigue el juego completo en Steam", "Полная версия в Steam", "在 Steam 获取完整版"])}
           </Button>
-          <Button variant="outline" onClick={() => openUrl(DISCORD_URL)} className="h-11 sm:w-36 border-cyan-500/40 text-cyan-100" data-testid="button-demo-discord">
+          <Button variant="outline" onClick={() => openUrl(DISCORD_URL)} className="h-11 px-4" data-testid="button-demo-discord">
             {pick6(language, ["Join Discord", "Discord'a katıl", "Entrar no Discord", "Unirse a Discord", "Discord", "加入 Discord"])}
           </Button>
-          <Button variant="ghost" onClick={onQuit} className="h-11 sm:w-28 text-slate-300" data-testid="button-demo-quit">
+          <Button variant="ghost" onClick={onQuit} className="h-11 px-4 text-slate-300" data-testid="button-demo-quit">
             {pick6(language, ["Quit", "Çık", "Sair", "Salir", "Выйти", "退出"])}
           </Button>
         </div>

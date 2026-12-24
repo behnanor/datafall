@@ -1,6 +1,7 @@
 import { HelpCircle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Language } from "@/lib/i18n";
+import { getResourceIcon } from "@/lib/uiArt";
 import { pick6, type L6 } from "@/lib/bossVariants";
 
 // v1.04 UX: a small "?" next to each currency that says where it comes from, what it buys,
@@ -30,6 +31,8 @@ const HELP: Record<CurrencyHelpKind, { get: L6; use: L6; reset: boolean }> = {
   },
 };
 
+const ACCENT: Record<CurrencyHelpKind, string> = { data: 'df-c-cyan', credits: 'df-c-amber', crypto: 'df-c-red', prestige: 'df-c-amber' };
+
 const RESETS: L6 = ["Resets when you ascend.", "Yükselişte sıfırlanır.", "Zera ao ascender.", "Se reinicia al ascender.", "Сгорает при вознесении.", "飞升时清零。"];
 const KEPT: L6 = ["Kept forever.", "Kalıcıdır.", "Fica para sempre.", "Se conserva para siempre.", "Остаётся навсегда.", "永久保留。"];
 
@@ -40,13 +43,18 @@ export function CurrencyHelp({ kind, language, className = "" }: { kind: Currenc
       <Tooltip>
         <TooltipTrigger asChild>
           <button type="button" aria-label="?" className={`inline-flex items-center opacity-60 hover:opacity-100 focus:opacity-100 ${className}`} data-testid={`currency-help-${kind}`}>
-            <HelpCircle className="h-3 w-3" />
+            <HelpCircle className="h-3.5 w-3.5" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-[240px] border border-cyan-500/40 bg-slate-950 text-slate-200 normal-case tracking-normal font-normal">
-          <p>{pick6(language, h.get)}</p>
-          <p className="mt-1">{pick6(language, h.use)}</p>
-          <p className={`mt-1 font-semibold ${h.reset ? "text-amber-300" : "text-emerald-300"}`}>{pick6(language, h.reset ? RESETS : KEPT)}</p>
+        <TooltipContent side="bottom" className={`w-[290px] !p-3 text-[13px] font-normal normal-case leading-snug tracking-normal ${ACCENT[kind]}`}>
+          <div className="flex gap-3">
+            <img src={getResourceIcon(kind)} alt="" className="h-12 w-12 shrink-0" />
+            <div className="space-y-1.5">
+              <p className="font-semibold text-white">{pick6(language, h.get)}</p>
+              <p className="text-slate-200">{pick6(language, h.use)}</p>
+            </div>
+          </div>
+          <p className={`df-well mt-2.5 px-2 py-1 text-center font-semibold ${h.reset ? "text-amber-300" : "text-emerald-300"}`}>{pick6(language, h.reset ? RESETS : KEPT)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

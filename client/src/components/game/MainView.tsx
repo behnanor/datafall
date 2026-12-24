@@ -35,6 +35,8 @@ interface MainViewProps {
     meta?: { timestamp?: number; source?: 'manual' | 'autoclick'; intervalMs?: number }
   ) => { processedClicks: number; totalValue: number; hadCrit: boolean; critCount: number };
   onRightClick?: () => void;
+  /** Data from one normal click with every current bonus (no crit). */
+  dataPerClick: number;
   onAddDebugData?: (amount: number) => void;
   onAddDebugCredits?: (amount: number) => void;
   onAddDebugCrypto?: (amount: number) => void;
@@ -271,7 +273,7 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
   );
 });
 
-export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false }: MainViewProps) {
+export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false }: MainViewProps) {
   const { language } = useI18n();
   const l = useCallback((en: string, tr: string, pt: string, es?: string, ru?: string) => (
     localizeInlineText(language, en, tr, pt, es, ru)
@@ -774,18 +776,6 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
     };
   }, [autoClickBoostEndTime, characterReaction, onAutoClickBurst, onClick, pushFloatingText, spawnClickBurst, triggerCritReaction]);
 
-  const getClickPowerMultiplier = () => {
-    let multiplier = 1;
-    upgrades.forEach((u: any) => {
-      if (u.count > 0 && u.effect.type === 'click_multiplier') {
-        multiplier += u.effect.value * u.count;
-      }
-    });
-    return multiplier;
-  };
-
-  const clickPower = clicks.reduce((sum, c) => sum + c.value, 0) * getClickPowerMultiplier();
-
   useEffect(() => {
     if (lastUpgradeInfo) {
       const upgradeFloat: FloatingText = {
@@ -1261,7 +1251,7 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       <div className="df-hud df-c-amber absolute bottom-5 left-5 z-20 pointer-events-none">
         <img src={getUpgradeArt('manual_override')} alt="" draggable={false} />
         <div>
-          <b>{formatNumber(Math.floor(clickPower))}</b>
+          <b>{formatNumber(dataPerClick < 10 ? Math.round(dataPerClick * 10) / 10 : Math.floor(dataPerClick))}</b>
           <small>{clickPowerLabel}</small>
         </div>
       </div>

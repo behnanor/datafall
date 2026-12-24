@@ -1,0 +1,162 @@
+/* v1.05 new flow: chapter scenes (StoryScene.tsx, prefix df-st-) and the fall after each breach
+   (DescentOverlay.tsx, prefix df-dc-). Same palette and type as opening.css. Coloured parts are drawn in cyan and
+   hue-rotated to the colour era (colorEra.ts), like the room. */
+
+/* ---------- Chapter scene ---------- */
+.df-st-root {
+  position: fixed; inset: 0; z-index: 96; overflow: hidden; user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(4, 10, 24, 0.86), rgba(2, 4, 10, 0.97) 70%);
+  animation: df-st-in 450ms ease-out both;
+}
+.df-st-root.is-out { opacity: 0; transition: opacity 380ms ease; }
+@keyframes df-st-in { from { opacity: 0; } }
+
+.df-st-tint { position: absolute; inset: 0; filter: hue-rotate(var(--df-st-hue, 0deg)); pointer-events: none; }
+.df-st-tint::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 46%, rgba(34, 211, 238, 0.16), transparent 46%);
+  animation: df-st-breathe 3.2s ease-in-out infinite;
+}
+.df-st-root.is-low-glow .df-st-tint::before { opacity: 0.5; }
+@keyframes df-st-breathe { 50% { opacity: 0.6; transform: scale(1.05); } }
+
+/* Slow light streaks rising past the screen: the descent continues behind the text. */
+.df-st-streaks span {
+  position: absolute; bottom: -260px; width: 2px; border-radius: 2px;
+  background: linear-gradient(0deg, transparent, rgba(34, 211, 238, 0.5), transparent);
+  animation: df-st-rise linear infinite;
+}
+.df-st-streaks span.is-bright { width: 3px; background: linear-gradient(0deg, transparent, rgba(207, 250, 254, 0.85), transparent); }
+@keyframes df-st-rise { to { transform: translateY(calc(-100vh - 320px)); } }
+
+.df-st-scan {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.65));
+}
+
+.df-st-card { position: relative; width: min(680px, 90vw); text-align: center; }
+.df-st-eyebrow {
+  margin: 0; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 13px; letter-spacing: 0.42em;
+  color: rgba(165, 243, 252, 0.75); animation: df-st-up 600ms 100ms ease-out both;
+}
+.df-st-title {
+  margin: 10px 0 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(34px, 5.4vw, 60px);
+  line-height: 1.05; letter-spacing: 0.04em; text-transform: uppercase; color: #ecfeff;
+  text-shadow: 0 0 28px rgba(34, 211, 238, 0.55), 0 0 2px rgba(255, 255, 255, 0.9);
+  animation: df-st-glitch 900ms 200ms ease-out both;
+}
+.df-st-root.is-low-glow .df-st-title { text-shadow: none; }
+.df-st-subtitle { margin: 10px 0 0; font-size: 16px; color: rgba(203, 213, 225, 0.85); font-style: italic; animation: df-st-up 600ms 550ms ease-out both; }
+.df-st-rule {
+  margin: 22px auto 0; height: 1px; width: min(420px, 70%);
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.6), transparent);
+  animation: df-st-grow 700ms 650ms ease-out both;
+}
+@keyframes df-st-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes df-st-grow { from { transform: scaleX(0); opacity: 0; } }
+/* Title lands with a short RGB split, like a signal locking on. */
+@keyframes df-st-glitch {
+  0% { opacity: 0; transform: translateY(-10px) scale(1.04); filter: blur(4px); }
+  35% { opacity: 1; text-shadow: -4px 0 rgba(244, 63, 94, 0.7), 4px 0 rgba(34, 211, 238, 0.8); }
+  55% { transform: translateX(2px); }
+  70% { transform: translateX(-1px); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+.df-st-terminal {
+  margin: 22px auto 0; width: min(600px, 100%); min-height: 150px; text-align: left;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 16px; line-height: 1.55;
+}
+.df-st-line { margin: 0 0 8px; white-space: pre-wrap; animation: df-st-up 220ms ease-out both; }
+.df-st-line.is-system { color: rgba(147, 164, 196, 0.75); font-size: 13px; letter-spacing: 0.04em; }
+.df-st-line.is-aria { font-size: 18px; color: #cffafe; text-shadow: 0 0 12px rgba(34, 211, 238, 0.4); }
+.df-st-root.is-low-glow .df-st-line.is-aria { text-shadow: none; }
+.df-st-speaker {
+  display: inline-block; margin-right: 10px; padding: 0 6px; border-radius: 4px;
+  font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; vertical-align: 1px;
+  color: #050814; background: #22d3ee;
+}
+.df-st-caret {
+  display: inline-block; width: 9px; height: 1.05em; margin-left: 2px; vertical-align: -2px;
+  background: #67e8f9; animation: df-st-blink 900ms steps(2, start) infinite;
+}
+@keyframes df-st-blink { to { visibility: hidden; } }
+
+.df-st-actions { margin-top: 18px; height: 48px; }
+.df-st-continue {
+  --ac: #22d3ee; height: 46px; min-width: 200px; padding: 0 28px; font-size: 16px; cursor: pointer;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 300ms ease, transform 300ms ease, filter 0.13s;
+}
+.df-st-continue.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.df-st-skip { position: absolute; right: 22px; bottom: 16px; font: 12px ui-monospace, Consolas, monospace; color: rgba(148, 163, 184, 0.55); }
+
+.df-st-root.is-reduced, .df-st-root.is-reduced * { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+
+/* ---------- Fall after a breach ---------- */
+.df-dc-root { position: fixed; inset: 0; z-index: 185; pointer-events: none; overflow: hidden; }
+.df-dc-tint {
+  position: absolute; inset: 0; filter: hue-rotate(var(--df-dc-to));
+  animation: df-dc-fade var(--df-dc-ms) ease-out both;
+}
+/* Chapter change: the colour sweeps from the old era to the new one while falling. */
+.df-dc-root.is-era .df-dc-tint { animation: df-dc-fade var(--df-dc-ms) ease-out both, df-dc-hue calc(var(--df-dc-ms) * 0.55) ease-in-out both; }
+@keyframes df-dc-hue { from { filter: hue-rotate(var(--df-dc-from)); } to { filter: hue-rotate(var(--df-dc-to)); } }
+@keyframes df-dc-fade { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
+.df-dc-flash {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(2, 6, 16, 0.85), rgba(2, 6, 16, 0.25) 30%, rgba(2, 6, 16, 0.25) 70%, rgba(2, 6, 16, 0.85)),
+    radial-gradient(ellipse at 50% 30%, rgba(34, 211, 238, 0.28), transparent 60%);
+  animation: df-dc-dim var(--df-dc-ms) ease-out both;
+}
+.df-dc-root.is-era .df-dc-flash::after {
+  content: ''; position: absolute; inset: 0; background: rgba(207, 250, 254, 0.55);
+  animation: df-dc-pop 700ms 150ms ease-out both;
+}
+.df-dc-root.is-low-glow .df-dc-flash::after { opacity: 0.35; }
+@keyframes df-dc-dim { 0% { opacity: 0; } 10% { opacity: 1; } 65% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes df-dc-pop { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Fast streaks rushing up: the room drops one layer. */
+.df-dc-streaks span {
+  position: absolute; bottom: -400px; width: 2px; border-radius: 2px;
+  background: linear-gradient(0deg, transparent, rgba(34, 211, 238, 0.75), transparent);
+  animation: df-dc-rush linear 2 both;
+}
+.df-dc-streaks span.is-bright { width: 3px; background: linear-gradient(0deg, transparent, #e0fbff, transparent); }
+.df-dc-root.is-era .df-dc-streaks span { animation-iteration-count: 3; }
+@keyframes df-dc-rush { from { transform: translateY(0); } to { transform: translateY(calc(-100vh - 500px)); } }
+
+/* A bright scan band passing upward: the floor of the layer we just broke. */
+.df-dc-band {
+  position: absolute; left: 0; right: 0; height: 120px; bottom: -140px;
+  background: linear-gradient(0deg, transparent, rgba(34, 211, 238, 0.35) 45%, rgba(224, 251, 255, 0.7) 50%, rgba(34, 211, 238, 0.35) 55%, transparent);
+  animation: df-dc-band 900ms 120ms ease-in both;
+}
+@keyframes df-dc-band { from { transform: translateY(0); opacity: 1; } to { transform: translateY(calc(-100vh - 160px)); opacity: 0.4; } }
+
+.df-dc-text {
+  position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: min(760px, 92vw); text-align: center;
+  animation: df-dc-text var(--df-dc-ms) ease-out both;
+}
+@keyframes df-dc-text {
+  0% { opacity: 0; transform: translate(-50%, -26px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  78% { opacity: 1; transform: translate(-50%, 4px); }
+  100% { opacity: 0; transform: translate(-50%, 14px); }
+}
+.df-dc-title {
+  margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 4.4vw, 50px); letter-spacing: 0.08em;
+  color: #ecfeff; text-shadow: 0 0 26px rgba(34, 211, 238, 0.75), 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.df-dc-sub {
+  margin: 6px 0 0; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 16px; letter-spacing: 0.06em;
+  color: #cffafe; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+.df-dc-aria { margin: 12px 0 0; font-size: 15px; color: #fde68a; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.df-dc-root.is-low-glow .df-dc-title { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+.df-dc-root.is-reduced .df-dc-streaks, .df-dc-root.is-reduced .df-dc-band { display: none; }

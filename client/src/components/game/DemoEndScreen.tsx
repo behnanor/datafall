@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import type { Language } from "@/lib/i18n";
 import { pick6, type L6 } from "@/lib/bossVariants";
+import { DEMO_END_FIRST_FEATURE, DEMO_END_LAYERS } from "@/lib/chapterText";
 
 // v1.03: end screen for the demo build (VITE_DEMO_BUILD=true). Points players to the full game's store page.
 export const FULL_GAME_APP_ID = 4291910;
@@ -23,7 +24,9 @@ const DISCORD_URL = "https://discord.com/invite/N4sHghSxuY";
 const openUrl = (url: string) => { window.open(url, "_blank"); };
 
 // Like the March demo: the demo ends at its ascension cap; the screen stays (also on relaunch) with store / Discord / quit.
-export function DemoEndScreen({ language, ascensions, onQuit }: { language: Language; ascensions: number; onQuit: () => void }) {
+// storyFlow (v1.05 new flow): the same screen told as the descent (layers broken, ARIA still below).
+export function DemoEndScreen({ language, ascensions, onQuit, storyFlow = false }: { language: Language; ascensions: number; onQuit: () => void; storyFlow?: boolean }) {
+  const features = storyFlow ? [DEMO_END_FIRST_FEATURE, ...FEATURES.slice(1)] : FEATURES;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center df-overlay" data-testid="demo-end-screen">
       <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="w-[min(560px,92vw)] df-dialog df-c-cyan p-6 text-center">
@@ -32,10 +35,10 @@ export function DemoEndScreen({ language, ascensions, onQuit }: { language: Lang
           {pick6(language, ["You reached the end of the demo", "Demonun sonuna ulaştın", "Você chegou ao fim da demo", "Has llegado al final de la demo", "Вы дошли до конца демо", "你已完成试玩内容"])}
         </h2>
         <p className="mt-2 text-sm text-slate-300">
-          {pick6(language, [`Ascensions done: ${ascensions}. The grid keeps falling in the full game:`, `${ascensions} yükseliş tamamlandı. Tam sürümde ağ düşmeye devam ediyor:`, `Ascensões concluídas: ${ascensions}. A grade continua caindo no jogo completo:`, `Ascensiones completadas: ${ascensions}. La red sigue cayendo en el juego completo:`, `Завершено вознесений: ${ascensions}. В полной версии сеть продолжает падать:`, `已完成 ${ascensions} 次飞升。完整版中网络仍在坠落：`])}
+          {storyFlow ? pick6(language, DEMO_END_LAYERS).replace("{n}", String(ascensions)) : pick6(language, [`Ascensions done: ${ascensions}. The grid keeps falling in the full game:`, `${ascensions} yükseliş tamamlandı. Tam sürümde ağ düşmeye devam ediyor:`, `Ascensões concluídas: ${ascensions}. A grade continua caindo no jogo completo:`, `Ascensiones completadas: ${ascensions}. La red sigue cayendo en el juego completo:`, `Завершено вознесений: ${ascensions}. В полной версии сеть продолжает падать:`, `已完成 ${ascensions} 次飞升。完整版中网络仍在坠落：`])}
         </p>
         <ul className="mt-4 space-y-1.5 text-left text-sm text-slate-200">
-          {FEATURES.map((f, i) => <li key={i} className="flex gap-2"><span className="text-cyan-400">▸</span>{pick6(language, f)}</li>)}
+          {features.map((f, i) => <li key={i} className="flex gap-2"><span className="text-cyan-400">▸</span>{pick6(language, f)}</li>)}
         </ul>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <Button onClick={openFullGameStore} className="h-11 flex-1 df-btn-main" data-testid="button-demo-store">

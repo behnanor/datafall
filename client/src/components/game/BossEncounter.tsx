@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Shield, Zap, Skull, Trophy, AlertTriangle, Target, Keyboard } from "lucide-react";
 import { localizeInlineText, localizeText, useI18n, type LocalizedText } from "@/lib/i18n";
-import { getChapterBossText, isChapterBossAscension } from "@/lib/story";
+import { LAYER_COUNT, STORY_FLOW_ENABLED, getChapter, getChapterBossText, getLayerName, isChapterBossAscension } from "@/lib/story";
+import { BOSS_DEFEAT_NOTE, BOSS_DEFEAT_SHORT, BOSS_LAYER_LINE, BOSS_VICTORY_NEXT, BOSS_VICTORY_NEXT_CORE, BOSS_VICTORY_TITLE, CHAPTER_BOSS_INTROS, CHAPTER_BOSS_TAG } from "@/lib/chapterText";
+import { AriaLine } from "./AriaLine";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
 import { getBossArt, getUiIcon } from '@/lib/uiArt';
 
@@ -82,6 +84,7 @@ const LATE_BOSSES: Array<{ name: LocalizedText; baseClicks: number; bossMultipli
   { name: { en: "Kernel Phantom", tr: "Kernel Hayaleti", "pt-BR": "Fantasma do Kernel", es: "Fantasma del Kernel", ru: "Призрак ядра ОС", "zh-CN": "内核幽灵" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#e879f9", shape: "square" },
   { name: { en: "Root Tyrant", tr: "Kök Tiranı", "pt-BR": "Tirano Raiz", es: "Tirano Raíz", ru: "Корневой тиран", "zh-CN": "根权暴君" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 15, color: "#991b1b", shape: "hexagon" },
 ];
+const chapterBossCache = new Map<number, (typeof LATE_BOSSES)[number] | (typeof BOSS_LEVELS)[number]>();
 const getRegularBoss = (ascensionLevel: number) => {
   const boss = ascensionLevel >= LATE_BOSS_FIRST_INDEX
     ? LATE_BOSSES[(ascensionLevel - LATE_BOSS_FIRST_INDEX) % LATE_BOSSES.length]
@@ -89,8 +92,14 @@ const getRegularBoss = (ascensionLevel: number) => {
   // v1.05 new flow: the fight that breaks layer 10, 20, 30, 40 or 50 is announced as that chapter's boss
   // (layer 50: The Architect). Only the name changes; stats, look and modifiers stay as they are.
   if (!isChapterBossAscension(ascensionLevel)) return boss;
+  // Cached: the encounter resets itself when currentBoss changes identity, so a fresh object on every render
+  // sent a chapter boss fight back to its intro screen right after INITIATE HACK.
+  const cached = chapterBossCache.get(ascensionLevel);
+  if (cached) return cached;
   const [en, tr, pt, es, ru, zh] = getChapterBossText(ascensionLevel);
-  return { ...boss, name: { en, tr, "pt-BR": pt, es, ru, "zh-CN": zh } };
+  const named = { ...boss, name: { en, tr, "pt-BR": pt, es, ru, "zh-CN": zh } };
+  chapterBossCache.set(ascensionLevel, named);
+  return named;
 };
 const WEAK_SPOT_MULTIPLIER = 10 / 3; // One-third of previous 10x weak-spot bonus
 const WEAK_SPOT_LIFETIME_MS = 3000;
@@ -167,6 +176,15 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const timeLimit = Math.round(currentBoss.timeLimit * (mods.has("swift") ? 0.8 : 1) * (assistActive ? BOSS_ASSIST_TIME_MULTIPLIER : 1)) + Math.max(0, Math.floor(bonusTimeSeconds));
   const echoTier = kind === "echo" ? Math.max(1, Math.floor((variant?.depth ?? 10) / 10)) : 0;
   // v1.04: deeper Core Echoes carry a tier number (CORE ECHO II, III, ...).
+  // v1.05 new flow: regular fights are told as breaking a layer; the fight that ends a chapter gets a tag and an
+  // ARIA intro. Signal, Echo and the finale keep their own text.
+  const storyFight = STORY_FLOW_ENABLED && !isFinale && kind === "normal" && ascensionLevel < LAYER_COUNT;
+  const storyLayer = ascensionLevel + 1;
+  const chapterBossNumber = storyFight && isChapterBossAscension(ascensionLevel) ? getChapter(ascensionLevel).number : null;
+  const storyLayerLine = storyFight ? pick6(language, BOSS_LAYER_LINE).replace("{layer}", String(storyLayer)).replace("{name}", getLayerName(storyLayer, language)) : "";
+  const storyNextLine = !storyFight ? "" : storyLayer >= LAYER_COUNT
+    ? pick6(language, BOSS_VICTORY_NEXT_CORE)
+    : pick6(language, BOSS_VICTORY_NEXT).replace("{next}", String(storyLayer + 1)).replace("{name}", getLayerName(storyLayer + 1, language));
   const currentBossName = kind === "echo" && echoTier > 1 ? `${localizeText(currentBoss.name, language)} ${getEchoTierLabel(variant?.depth ?? 10)}` : localizeText(currentBoss.name, language);
   
   // Balanced difficulty scaling:
@@ -643,11 +661,22 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               </motion.div>
               
               <div className="space-y-2">
+                {chapterBossNumber !== null && (
+                  <motion.p
+                    className="mx-auto w-fit rounded border border-rose-400/60 bg-rose-950/40 px-3 py-1 font-display text-xs font-bold tracking-[0.3em] text-rose-200"
+                    initial={{ opacity: 0, scale: 1.4, letterSpacing: '0.8em' }}
+                    animate={{ opacity: 1, scale: 1, letterSpacing: '0.3em' }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
+                    data-testid="chapter-boss-tag"
+                  >
+                    {pick6(language, CHAPTER_BOSS_TAG).replace("{n}", String(chapterBossNumber))}
+                  </motion.p>
+                )}
                 <h2 className="df-dialog-title justify-center !text-3xl">
                   {currentBossName}
                 </h2>
                 <p className="text-muted-foreground">
-                  {isFinale ? l('FINAL BREACH: break the Core', 'SON SIZMA: Çekirdeği kır', 'INVASÃO FINAL: quebre o Núcleo', 'BRECHA FINAL: rompe el Núcleo', 'ФИНАЛЬНЫЙ ВЗЛОМ: сломай Ядро') : kind === 'signal' ? pick6(language, ['The Core is calling. Silence its signal: the final Core loses 15% HP.', 'Çekirdek çağırıyor. Sinyalini sustur: son Çekirdek %15 can kaybeder.', 'O Núcleo está chamando. Cale o sinal: o Núcleo final perde 15% de vida.', 'El Núcleo llama. Silencia su señal: el Núcleo final pierde un 15% de vida.', 'Ядро зовёт. Заглуши сигнал: финальное Ядро теряет 15% HP.', '核心在呼唤。压制它的信号：最终核心生命 -15%。']) : kind === 'echo' ? pick6(language, [`Endless depth ${variant?.depth}: an echo of the Core. Win for x${echoPrestigeMultiplier} prestige.`, `Sonsuz derinlik ${variant?.depth}: Çekirdeğin yankısı. Kazanırsan x${echoPrestigeMultiplier} prestij.`, `Profundidade infinita ${variant?.depth}: um eco do Núcleo. Vença para x${echoPrestigeMultiplier} de prestígio.`, `Profundidad infinita ${variant?.depth}: un eco del Núcleo. Gana para x${echoPrestigeMultiplier} de prestigio.`, `Бесконечная глубина ${variant?.depth}: эхо Ядра. Победа даёт x${echoPrestigeMultiplier} престижа.`, `无尽深度 ${variant?.depth}：核心的回响。获胜可得 x${echoPrestigeMultiplier} 声望。`]) : l(
+                  {storyFight ? storyLayerLine : isFinale ? l('FINAL BREACH: break the Core', 'SON SIZMA: Çekirdeği kır', 'INVASÃO FINAL: quebre o Núcleo', 'BRECHA FINAL: rompe el Núcleo', 'ФИНАЛЬНЫЙ ВЗЛОМ: сломай Ядро') : kind === 'signal' ? pick6(language, ['The Core is calling. Silence its signal: the final Core loses 15% HP.', 'Çekirdek çağırıyor. Sinyalini sustur: son Çekirdek %15 can kaybeder.', 'O Núcleo está chamando. Cale o sinal: o Núcleo final perde 15% de vida.', 'El Núcleo llama. Silencia su señal: el Núcleo final pierde un 15% de vida.', 'Ядро зовёт. Заглуши сигнал: финальное Ядро теряет 15% HP.', '核心在呼唤。压制它的信号：最终核心生命 -15%。']) : kind === 'echo' ? pick6(language, [`Endless depth ${variant?.depth}: an echo of the Core. Win for x${echoPrestigeMultiplier} prestige.`, `Sonsuz derinlik ${variant?.depth}: Çekirdeğin yankısı. Kazanırsan x${echoPrestigeMultiplier} prestij.`, `Profundidade infinita ${variant?.depth}: um eco do Núcleo. Vença para x${echoPrestigeMultiplier} de prestígio.`, `Profundidad infinita ${variant?.depth}: un eco del Núcleo. Gana para x${echoPrestigeMultiplier} de prestigio.`, `Бесконечная глубина ${variant?.depth}: эхо Ядра. Победа даёт x${echoPrestigeMultiplier} престижа.`, `无尽深度 ${variant?.depth}：核心的回响。获胜可得 x${echoPrestigeMultiplier} 声望。`]) : l(
                     `Ascension Level ${ascensionLevel + 1} Boss`,
                     `Yükseliş ${ascensionLevel + 1} Bossu`,
                     `Chefe da Ascensão ${ascensionLevel + 1}`,
@@ -656,6 +685,11 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   )}
                 </p>
               </div>
+              {chapterBossNumber !== null && (
+                <div className="mx-auto max-w-md rounded-lg border border-cyan-400/30 bg-cyan-950/30 px-4 py-3 text-left">
+                  <AriaLine text={pick6(language, CHAPTER_BOSS_INTROS[chapterBossNumber - 1])} testId="chapter-boss-aria" />
+                </div>
+              )}
               {modList.length > 0 && (
                 <div className="flex flex-wrap justify-center gap-2" data-testid="boss-modifiers">
                   {modList.map(id => (
@@ -723,7 +757,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   <Skull className="w-5 h-5 mx-auto mb-1 text-red-400" />
                   <p className="text-red-400 font-bold">{l('Defeat', 'Yenilgi', 'Derrota', 'Derrota', 'Поражение')}</p>
                   <p className="text-xs text-muted-foreground">+{penaltyPrestige} {l('Prestige', 'Prestij', 'Prestígio', 'Prestigio', 'Престиж')} ({pick6(language, [`keep ${keptPercent}%`, `%${keptPercent} korunur`, `mantém ${keptPercent}%`, `conservas ${keptPercent}%`, `сохраняется ${keptPercent}%`, `保留 ${keptPercent}%`])})</p>
-                  <p className="text-xs text-red-300">{pick6(language, ['Ascension still counts, no loot box', 'Yükseliş yine sayılır, ganimet kutusu yok', 'A ascensão conta, sem caixa de recompensa', 'La ascensión cuenta, sin caja de botín', 'Вознесение засчитывается, без лутбокса', '飞升仍计入，无战利品箱'])}</p>
+                  <p className="text-xs text-red-300">{storyFight ? pick6(language, BOSS_DEFEAT_SHORT) : pick6(language, ['Ascension still counts, no loot box', 'Yükseliş yine sayılır, ganimet kutusu yok', 'A ascensão conta, sem caixa de recompensa', 'La ascensión cuenta, sin caja de botín', 'Вознесение засчитывается, без лутбокса', '飞升仍计入，无战利品箱'])}</p>
                   {!isFinale && retriesLeft > 0 && (
                     <p className="text-xs text-cyan-300">{pick6(language, [`${retriesLeft} free retry if you lose`, `Kaybedersen ${retriesLeft} ücretsiz tekrar`, `${retriesLeft} nova tentativa grátis se perder`, `${retriesLeft} reintento gratis si pierdes`, `${retriesLeft} бесплатная попытка при поражении`, `失败可免费重试 ${retriesLeft} 次`])}</p>
                   )}
@@ -1074,7 +1108,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               </motion.div>
               
               <div className="space-y-2">
-                <h2 className="text-3xl font-bold text-emerald-400">{l('FIREWALL BREACHED!', 'GÜVENLİK AŞILDI!', 'FIREWALL ROMPIDO!', '¡FIREWALL ROTO!', 'ФАЙРВОЛ ВЗЛОМАН!')}</h2>
+                <h2 className="text-3xl font-bold text-emerald-400">{storyFight ? pick6(language, BOSS_VICTORY_TITLE) : l('FIREWALL BREACHED!', 'GÜVENLİK AŞILDI!', 'FIREWALL ROMPIDO!', '¡FIREWALL ROTO!', 'ФАЙРВОЛ ВЗЛОМАН!')}</h2>
                 <p className="text-muted-foreground">
                   {l(
                     `${currentBossName} defeated in ${clicks} clicks`,
@@ -1095,7 +1129,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 <p className="text-sm text-muted-foreground mb-2">{l('Prestige Reward', 'Prestij Ödülü', 'Recompensa de Prestígio', 'Recompensa de Prestigio', 'Награда престижа')}</p>
                 <p className="text-4xl font-bold text-emerald-400">+{victoryPrestige}</p>
                 <p className="text-sm text-cyan-400 mt-2">
-                  {l(
+                  {storyFight ? storyNextLine : l(
                     `Ascending to Level ${ascensionLevel + 2}!`,
                     `${ascensionLevel + 2}. seviyeye yükseliyorsun!`,
                     `Ascendendo para o Nível ${ascensionLevel + 2}!`,
@@ -1171,7 +1205,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                  ])}</p>
                  <p className="text-3xl font-bold text-amber-400">+{penaltyPrestige}</p>
                  <p className="text-xs text-muted-foreground mt-3">
-                   {pick6(language, [
+                   {storyFight ? `${pick6(language, BOSS_DEFEAT_NOTE)} ${storyNextLine}` : pick6(language, [
                      `You still reach ascension ${ascensionLevel + 1}, but get no loot box.`,
                      `Yine de ${ascensionLevel + 1}. yükselişe ulaşırsın, ama ganimet kutusu yok.`,
                      `Você ainda chega à ascensão ${ascensionLevel + 1}, mas sem caixa de recompensa.`,
@@ -1180,9 +1214,9 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                      `你仍会达到第 ${ascensionLevel + 1} 次飞升，但没有战利品箱。`,
                    ])}
                  </p>
-                 <p className="text-xs text-cyan-400 mt-1">
+                 {!storyFight && <p className="text-xs text-cyan-400 mt-1">
                    {l('Run resets - try again to break through!', 'Koşu sıfırlanır - yeniden dene ve aş!', 'A run reinicia. Tente de novo para romper a defesa!', 'La partida se reinicia. Vuelve a intentarlo para romper la defensa!', 'Забег будет сброшен — попробуйте снова, чтобы прорваться!')}
-                  </p>
+                  </p>}
               </motion.div>
               )}
 

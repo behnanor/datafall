@@ -7,8 +7,8 @@ export const ROOM_HINT_TEXT: Record<RoomHintId, L6> = {
   right_click: [
     "Tip: right-click the Core too. Both mouse buttons hack.",
     "İpucu: Çekirdeğe sağ tıkla da. İki fare tuşu da hackler.",
-    "Dica: clique com o botão direito no Núcleo também. Os dois botões do mouse hackeiam.",
-    "Consejo: haz clic derecho en el Núcleo también. Los dos botones del ratón hackean.",
+    "Dica: use também o botão direito no Núcleo. Os dois botões hackeiam.",
+    "Consejo: usa también el clic derecho en el Núcleo. Ambos botones hackean.",
     "Совет: жмите по Ядру и правой кнопкой. Обе кнопки мыши взламывают.",
     "提示：也可以右键点击核心，鼠标左右键都能入侵。",
   ],

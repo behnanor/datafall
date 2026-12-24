@@ -9,6 +9,7 @@ import { NextGoal } from "./NextGoal";
 import { CurrencyHelp, getCurrencyHelpText } from "./CurrencyHelp";
 import { getAbyssBoon, getAbyssBoonName, groupAbyssBoons, ABYSS_BOON_EVERY_DEPTHS, getAbyssBoonPicksEarned, type AbyssBoonId } from "@/lib/abyssBoons";
 import { getEndlessTitle, getNextEndlessRewardDepth, getUnlockedAbyssVariants, ABYSS_VARIANT_NAMES, ABYSS_VARIANT_HUES } from "@/lib/endless";
+import { BREACH_DIALOG_BODY } from "@/lib/storyText";
 import { ECHO_EVERY_DEPTHS, getEchoPrestigeMultiplier, pick6 } from "@/lib/bossVariants";
 import { SKILL_TREE_UI, SKILL_TREE_UNLOCK_ASCENSION } from "@/lib/skillTree";
 
@@ -564,7 +565,7 @@ export const ResourcePanel = memo(function ResourcePanel({
               {storyFlow ? storyFlow.breachLabel : t('resourcePanel.confirmAscension')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {t('resourcePanel.confirmAscensionBody')}
+              {storyFlow ? pick6(language, BREACH_DIALOG_BODY) : t('resourcePanel.confirmAscensionBody')}
             </DialogDescription>
           </DialogHeader>
           

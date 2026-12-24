@@ -611,7 +611,7 @@ export default function GamePage() {
     if (loss && pos.kind !== 'abyss') info.aria = pick6(language, DESCENT_LOSS_ARIA);
     // Layer 2 broken: say how much faster than layer 1 (plan: the moment players understand prestige).
     const speedup = asc === 2 ? getLayerSpeedup(story, 2) : null;
-    if (speedup !== null && speedup >= 1.2) info.aria = pick6(language, DESCENT_FASTER).replace('{x}', speedup.toFixed(1));
+    if (speedup !== null && speedup >= 1.2) info.aria = pick6(language, DESCENT_FASTER).replace('{x}', speedup.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
     setDescent(info);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats.totalAscensions]);

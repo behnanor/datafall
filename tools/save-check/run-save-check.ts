@@ -202,6 +202,11 @@ console.log('\nQuests:');
   const half = getQuestBoard({ totalAscensions: 8, totalClicks: 0, manualSells: 1, data: 0, credits: 0, crypto: l9cost / 2, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: l9cost, owned: {} }, []);
   const paid = sumQuestRewards({ totalAscensions: 8, totalClicks: 0, manualSells: 1, data: 0, credits: 0, crypto: l9cost / 2, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: l9cost, owned: {} }, half.toComplete);
   check('layer 9 signal reward', half.toComplete.some(q => q.id === 'l9_signal') && Math.abs(paid.crypto - l9cost * 0.25) < 1, `paid ${paid.crypto} of cost ${l9cost}`);
+  const oldSave = migrateStory(undefined, { totalAscensions: 3, totalClicks: 50, ownsAnyUpgrade: true });
+  const newSave = migrateStory(undefined, { totalAscensions: 0, totalClicks: 0, ownsAnyUpgrade: false });
+  const cleaned = migrateStory({ openingDone: true, hintsSeen: ['camera', 'camera', 'bogus', 3] }, { totalAscensions: 0, totalClicks: 5, ownsAnyUpgrade: true });
+  check('room hints', same(oldSave.hintsSeen, ['right_click', 'camera']) && same(newSave.hintsSeen, []) && same(cleaned.hintsSeen, ['camera']),
+    `old ${JSON.stringify(oldSave.hintsSeen)} new ${JSON.stringify(newSave.hintsSeen)} cleaned ${JSON.stringify(cleaned.hintsSeen)}`);
   console.log(`\nLayer 2 line: "${l2Aria}"; layer 9 signal pays ${(100 * paid.crypto / l9cost).toFixed(0)}% of the layer`);
 }
 

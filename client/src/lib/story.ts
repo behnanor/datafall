@@ -142,7 +142,13 @@ export interface StoryState {
   demoCliffhangerSeen: boolean;
   /** Play time in seconds of each broken layer, index = layer - 1, first TIMED_LAYERS layers only (0 = unknown). */
   layerSeconds: number[];
+  /** One-time room tips already shown (ROOM_HINT_IDS). */
+  hintsSeen: string[];
 }
+
+/** One-time room tips of the new flow (Game.tsx shows them when they're needed). */
+export const ROOM_HINT_IDS = ["right_click", "camera"] as const;
+export type RoomHintId = (typeof ROOM_HINT_IDS)[number];
 
 export const INITIAL_STORY: StoryState = {
   version: STORY_VERSION,
@@ -151,6 +157,7 @@ export const INITIAL_STORY: StoryState = {
   questsDone: [],
   demoCliffhangerSeen: false,
   layerSeconds: [],
+  hintsSeen: [],
 };
 
 /** Keeps the play time of a layer the player just broke (layers past TIMED_LAYERS are not kept). */
@@ -211,7 +218,7 @@ export const migrateStory = (saved: unknown, ctx: StoryLoadContext): StoryState 
   const progress = hasRealProgress(ctx);
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
     return progress
-      ? { ...INITIAL_STORY, openingDone: true, chaptersSeen: chaptersUpTo(ctx.totalAscensions) }
+      ? { ...INITIAL_STORY, openingDone: true, chaptersSeen: chaptersUpTo(ctx.totalAscensions), hintsSeen: [...ROOM_HINT_IDS] }
       : { ...INITIAL_STORY };
   }
   const raw = saved as Partial<Record<keyof StoryState, unknown>>;
@@ -224,5 +231,6 @@ export const migrateStory = (saved: unknown, ctx: StoryLoadContext): StoryState 
     layerSeconds: Array.isArray(raw.layerSeconds)
       ? raw.layerSeconds.slice(0, TIMED_LAYERS).map(n => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0))
       : [],
+    hintsSeen: uniqueStrings(raw.hintsSeen).filter(id => (ROOM_HINT_IDS as readonly string[]).includes(id)),
   };
 };

@@ -122,6 +122,9 @@ const FIRST_LAYER_CHAIN: QuestDef[] = [
     done: s => s.crypto >= s.layerCost, progress: s => [Math.min(s.crypto, s.layerCost), s.layerCost] },
 ];
 
+/** New flow: on layer 1 no Network Event starts before this quest is done (useGame's event tick). */
+export const FIRST_EVENT_AFTER_QUEST = "l1_botnet";
+
 /** Layers 2+: side goals scale with the run (machines reset each run, so counts are run-local). */
 const layerQuests = (layer: number): QuestDef[] => {
   const build = 10 + 5 * Math.min(layer, 10);

@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Clock, Database, Coins, Bitcoin, Zap } from "lucide-react";
+import { Clock, Zap } from "lucide-react";
+import { CurrencyIcon } from "./CurrencyIcon";
 import type { OfflineProgress } from "@/lib/useGame";
 import { localizeInlineText, useI18n, type Language } from "@/lib/i18n";
 
@@ -144,7 +145,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.1 }}
                     >
-                      <Database className="w-5 h-5 text-cyan-400" />
+                      <CurrencyIcon kind="data" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{dataLabel}</p>
                         <p className="text-sm font-bold text-cyan-400">+{formatNumber(progress.dataEarned)}</p>
@@ -159,7 +160,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.2 }}
                     >
-                      <Coins className="w-5 h-5 text-amber-400" />
+                      <CurrencyIcon kind="credits" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{nodesLabel}</p>
                         <p className="text-sm font-bold text-amber-400">+{formatNumber(progress.creditsEarned)}</p>
@@ -174,7 +175,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.4 }}
                     >
-                      <Bitcoin className="w-5 h-5 text-orange-400" />
+                      <CurrencyIcon kind="crypto" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{l('Crypto', 'Kripto', 'Cripto')}</p>
                         <p className="text-sm font-bold text-orange-400">+{formatNumber(progress.cryptoEarned)}</p>

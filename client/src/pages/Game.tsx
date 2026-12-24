@@ -38,6 +38,9 @@ import { useQuestBoard } from '@/lib/useQuestBoard';
 import { NetworkEventBanner, RunProtocolPicker, RunProtocolChip } from '@/components/game/RunVarietyHud';
 import { SkillHud, SkillProcLayer, SkillTreeDialog } from '@/components/game/SkillTree';
 import { hasLearnableSkill } from '@/lib/skillTree';
+import { CHALLENGES, CHALLENGE_TEXT, CHALLENGE_UI } from '@/lib/challenges';
+import { WEEKLY_UI, WEEKLY_UNLOCK_ASCENSION, getSandboxLeaderboardName } from '@/lib/weeklyRun';
+import { SandboxResultDialog, SandboxRunHud, SandboxRunPanel } from '@/components/game/SandboxRun';
 import { CSSCharacter } from '@/components/game/CyberpunkRoom';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
 import { getUiIcon, type UiIcon } from '@/lib/uiArt';
@@ -185,7 +188,7 @@ export default function GamePage() {
       getActivePet, getActiveAscensionPet, getActiveClickEffect, getActiveLootBoxSkin, getActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, 
       clearOfflineProgress, contracts, refreshContracts, updateContractProgress, 
       networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, firstCacheLoot, clearFirstCacheLoot,
-      skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, completeQuests,
+      skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, completeQuests, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult,
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
@@ -430,7 +433,7 @@ export default function GamePage() {
     playSound('prestige_realm');
     startTransition(() => setIsSkillTreeOpen(true));
   }, [playSound]);
-  const canLearnSkill = hasLearnableSkill(skillTree, stats.totalAscensions);
+  const canLearnSkill = hasLearnableSkill(skillTree, stats.totalAscensions, skillBonusPoints);
 
   const handleClearAchievementToast = useCallback(() => {
     setAchievementUnlocked(false);
@@ -471,7 +474,11 @@ export default function GamePage() {
     setShowDemoCliffhanger(false);
     setShowDemoEnd(true);
   }, [markDemoCliffhangerSeen]);
+  const sandboxActiveRef = React.useRef(false);
+  sandboxActiveRef.current = sandboxRun !== null;
   const handleStartBossEncounter = useCallback(() => {
+    // Weekly/daily run: no breaching, the score is the crypto mined.
+    if (sandboxActiveRef.current) return;
     if (skipBossFightRef.current()) return;
     setIsBossEncounterActive(true);
   }, []);
@@ -559,27 +566,33 @@ export default function GamePage() {
 
   // Celebrate each new system the moment its ascension requirement is reached (not on load).
   const celebratedAscensionRef = React.useRef<number | null>(null);
+  // Jumping into or out of a weekly/daily run changes the ascension count without an ascension: ignore that.
+  const celebratedEpochRef = React.useRef(sandboxEpoch);
+  const descentEpochRef = React.useRef(sandboxEpoch);
   useEffect(() => {
     const previous = celebratedAscensionRef.current;
     celebratedAscensionRef.current = stats.totalAscensions;
+    if (celebratedEpochRef.current !== sandboxEpoch) { celebratedEpochRef.current = sandboxEpoch; return; }
     // Only a real ascension (+1) celebrates; loading a save jumps from 0 to the saved count.
     if (previous === null || stats.totalAscensions - previous !== 1) return;
     const unlocks: Array<[number, string]> = [
       [RUN_PROTOCOL_UNLOCK_ASCENSION, pick6(language, ['Run Protocols unlocked', 'Tur Protokolleri açıldı', 'Protocolos liberados', 'Protocolos desbloqueados', 'Протоколы открыты', '本轮协议已解锁'])],
       [AUTO_BUY_UNLOCK_ASCENSION, pick6(language, ['Auto-buy unlocked', 'Otomatik satın alma açıldı', 'Compra automática liberada', 'Compra automática desbloqueada', 'Автопокупка открыта', '自动购买已解锁'])],
       [5, l('Relic Shop unlocked', 'Relik Dükkanı açıldı', 'Loja de Relíquias liberada', 'Tienda de Reliquias desbloqueada')],
-      [CHALLENGE_UNLOCK_ASCENSION, pick6(language, ['First challenge unlocked', 'İlk meydan okuma açıldı', 'Primeiro desafio liberado', 'Primer desafío desbloqueado', 'Первое испытание открыто', '首个挑战已解锁'])],
       [10, l('Black Market unlocked', 'Karaborsa açıldı', 'Mercado Negro liberado', 'Mercado Negro desbloqueado')],
       [AUTOMATION_UNLOCK_ASCENSION, pick6(language, ['Full automation unlocked', 'Tam otomasyon açıldı', 'Automação completa liberada', 'Automatización completa desbloqueada', 'Полная автоматизация открыта', '完整自动化已解锁'])],
       [20, l('Paragon Lab unlocked', 'Paragon Lab açıldı', 'Paragon Lab liberado', 'Paragon Lab desbloqueado')],
-      [30, pick6(language, ['Last challenge unlocked', 'Son meydan okuma açıldı', 'Último desafio liberado', 'Último desafío desbloqueado', 'Последнее испытание открыто', '最后一个挑战已解锁'])],
       [35, pick6(language, ['Paragon III unlocked', 'Paragon III açıldı', 'Paragon III liberado', 'Paragon III desbloqueado', 'Paragon III открыт', 'Paragon III 已解锁'])],
       [40, l('Overclock tier unlocked', 'Overclock seviyesi açıldı', 'Nível Overclock liberado', 'Nivel Overclock desbloqueado')],
       [50, l('The Core awaits', 'Çekirdek seni bekliyor', 'O Núcleo te espera', 'El Núcleo te espera')],
     ];
-    const reached = unlocks.filter(([level]) => previous < level && stats.totalAscensions >= level).pop();
-    if (reached) celebrate('shop', reached[1]);
-  }, [stats.totalAscensions, celebrate, l, language]);
+    // v1.05: every challenge says so when it opens (10 of them between ascensions 8 and 30).
+    CHALLENGES.forEach(c => unlocks.push([c.unlockAscension, `${pick6(language, CHALLENGE_UI.unlocked)}: ${pick6(language, CHALLENGE_TEXT[c.id].name)}`]));
+    if (stats.totalAscensions >= WEEKLY_UNLOCK_ASCENSION && previous < WEEKLY_UNLOCK_ASCENSION && !IS_DEMO_BUILD) unlocks.push([WEEKLY_UNLOCK_ASCENSION, pick6(language, WEEKLY_UI.unlocked)]);
+    // Several systems can open at the same ascension (10: Black Market, a challenge, the weekly run): show them together.
+    const reached = unlocks.filter(([level]) => previous < level && stats.totalAscensions >= level);
+    if (reached.length > 0) celebrate('shop', reached.map(([, text]) => text).join(' · '));
+  }, [stats.totalAscensions, celebrate, l, language, sandboxEpoch]);
 
   // v1.05 new flow: the fall after every breach (won, lost or skipped fight), in the colour of the era the player
   // lands in. Only on a real +1 ascension, never on load.
@@ -588,6 +601,7 @@ export default function GamePage() {
   useEffect(() => {
     const previous = descentAscRef.current;
     descentAscRef.current = stats.totalAscensions;
+    if (descentEpochRef.current !== sandboxEpoch) { descentEpochRef.current = sandboxEpoch; return; }
     if (!STORY_FLOW_ENABLED || !story.openingDone || previous === null || stats.totalAscensions - previous !== 1) return;
     const asc = stats.totalAscensions;
     const loss = lastBreachOutcomeRef.current === 'loss';
@@ -607,12 +621,12 @@ export default function GamePage() {
     if (loss && pos.kind !== 'abyss') info.aria = pick6(language, DESCENT_LOSS_ARIA);
     setDescent(info);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stats.totalAscensions]);
+  }, [stats.totalAscensions, sandboxEpoch]);
   const clearDescent = useCallback(() => setDescent(null), []);
 
   // v1.05 new flow: chapter scenes (chapter 2-5 intros, the Core after layer 50). Read from the saved state, so a
   // scene cut off by a quit shows on the next load. Waits for the fall, the boss screen and the opening.
-  const pendingStoryScene = STORY_FLOW_ENABLED && loadReady && saveLoadError === null && story.openingDone && !IS_DEMO_BUILD
+  const pendingStoryScene = STORY_FLOW_ENABLED && loadReady && saveLoadError === null && story.openingDone && !IS_DEMO_BUILD && !sandboxRun
     ? getPendingStoryScene(stats.totalAscensions, finale.completed, story.chaptersSeen)
     : null;
   const storySceneShown = pendingStoryScene !== null && !openingActive && !isBossEncounterActive && descent === null;
@@ -654,12 +668,18 @@ export default function GamePage() {
   }, []);
 
   useEffect(() => {
-    if (!isSteamAvailable() || DISABLE_STEAM_LEADERBOARD_UPLOADS || !finale.completed) return;
+    if (!isSteamAvailable() || DISABLE_STEAM_LEADERBOARD_UPLOADS || !finale.completed || sandboxRun) return;
     const depth = getEndlessDepth(stats.totalAscensions);
     if (depth === lastSubmittedEndlessRef.current) return;
     lastSubmittedEndlessRef.current = depth;
     void setSteamLeaderboardScore(ENDLESS_LEADERBOARD, depth, { keepBest: true });
-  }, [finale.completed, stats.totalAscensions]);
+  }, [finale.completed, stats.totalAscensions, sandboxRun]);
+
+  // v1.05 weekly/daily run: send the score (best of the period counts; Steam creates the board on first use).
+  useEffect(() => {
+    if (!sandboxResult || !isSteamAvailable() || DISABLE_STEAM_LEADERBOARD_UPLOADS) return;
+    void setSteamLeaderboardScore(getSandboxLeaderboardName(sandboxResult.mode, sandboxResult.key), sandboxResult.score, { keepBest: true });
+  }, [sandboxResult]);
 
   const refreshLeaderboard = useCallback(async (
     mode: 'global' | 'friends' = 'global',
@@ -779,6 +799,7 @@ export default function GamePage() {
   useEffect(() => {
     if (!isSteamAvailable()) return;
     if (DISABLE_STEAM_LEADERBOARD_UPLOADS) return;
+    if (sandboxRun) return; // the weekly/daily run plays at layer 10, not the player's real count
 
     const now = new Date();
     const currentDailyDate = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`;
@@ -840,7 +861,7 @@ export default function GamePage() {
         refreshLeaderboard('global', 'today', LEADERBOARD_PANEL_LIMIT),
       ]);
     })();
-  }, [refreshLeaderboard, stats.totalAscensions]);
+  }, [refreshLeaderboard, stats.totalAscensions, sandboxRun]);
 
   const ownedSkinsSet = useMemo(() => new Set([...cosmetics.ownedSkins, ...cosmetics.ownedAscensionSkins]), [cosmetics.ownedSkins, cosmetics.ownedAscensionSkins]);
   const ownedThemesSet = useMemo(() => new Set([...cosmetics.ownedThemes, ...cosmetics.ownedAscensionThemes]), [cosmetics.ownedThemes, cosmetics.ownedAscensionThemes]);
@@ -2127,6 +2148,7 @@ export default function GamePage() {
         onOpenChange={setIsSkillTreeOpen}
         state={skillTree}
         ascensions={stats.totalAscensions}
+        bonusPoints={skillBonusPoints}
         language={language}
         onLearn={learnSkill}
         onReset={resetSkills}
@@ -2249,6 +2271,17 @@ export default function GamePage() {
         </Suspense>
       )}
       <JuiceBanners language={language} reduced={reduceSceneGlow} playSound={playSound} />
+      {sandboxRun && (
+        <SandboxRunHud
+          language={language}
+          rules={sandboxRun.rules}
+          endsAt={sandboxRun.endsAt}
+          crypto={resources.crypto.amount}
+          cryptoPerSecond={resources.crypto.perSecond}
+          onEnd={endSandboxRun}
+        />
+      )}
+      <SandboxResultDialog language={language} result={sandboxResult} onClose={clearSandboxResult} />
       {celebration && (
         <Celebration
           key={celebration.key}
@@ -2430,8 +2463,17 @@ export default function GamePage() {
             floaterPaceMultiplier={upgradePaceDelayMultiplier}
             automation={automation}
             onSetAutomation={setAutomation}
-            challenges={challenges}
+            challenges={sandboxRun ? undefined : challenges}
             onStartChallenge={startChallenge}
+            sandboxSlot={!IS_DEMO_BUILD && !sandboxRun ? (
+              <SandboxRunPanel
+                language={language}
+                ascensions={stats.totalAscensions}
+                records={sandboxRuns}
+                canStart={canStartSandboxRun && !isBossEncounterActive}
+                onStart={mode => { void startSandboxRun(mode); }}
+              />
+            ) : undefined}
             finaleCompleted={finale.completed}
             finaleWeaken={getFinaleWeaken(finale)}
             abyssVariant={finale.abyssVariant}
@@ -2481,7 +2523,7 @@ export default function GamePage() {
             leaderboardMyRank={leaderboardMyRank}
             onRefreshLeaderboard={handleRefreshLeaderboardPanel}
             onOpenLeaderboard={handleOpenLeaderboard}
-            questPanel={questsOn ? (
+            questPanel={questsOn && !sandboxRun ? (
               <QuestPanel
                 language={language}
                 board={questBoard}

@@ -22,8 +22,9 @@ const SKILL_ICONS: Record<SkillId, LucideIcon> = {
   data_interest: Percent, power_grid: PlugZap, final_sprint: Flag,
 };
 
-function SkillCard({ skill, color, state, ascensions, language, onLearn }: {
+function SkillCard({ skill, color, state, ascensions, bonusPoints = 0, language, onLearn }: {
   skill: SkillDef;
+  bonusPoints?: number;
   color: string;
   state: SkillTreeState;
   ascensions: number;
@@ -31,7 +32,7 @@ function SkillCard({ skill, color, state, ascensions, language, onLearn }: {
   onLearn: (id: SkillId) => void;
 }) {
   const ui = (key: keyof typeof SKILL_TREE_UI) => pick6(language, SKILL_TREE_UI[key]);
-  const status = getSkillStatus(state, ascensions, skill.id);
+  const status = getSkillStatus(state, ascensions, skill.id, bonusPoints);
   const Icon = SKILL_ICONS[skill.id];
   const learned = status === "learned";
   const available = status === "available";
@@ -65,8 +66,10 @@ function SkillCard({ skill, color, state, ascensions, language, onLearn }: {
   );
 }
 
-export function SkillTreeDialog({ open, onOpenChange, state, ascensions, language, onLearn, onReset }: {
+export function SkillTreeDialog({ open, onOpenChange, state, ascensions, bonusPoints = 0, language, onLearn, onReset }: {
   open: boolean;
+  // Extra points from challenge perks.
+  bonusPoints?: number;
   onOpenChange: (open: boolean) => void;
   state: SkillTreeState;
   ascensions: number;
@@ -75,7 +78,7 @@ export function SkillTreeDialog({ open, onOpenChange, state, ascensions, languag
   onReset: () => void;
 }) {
   const ui = (key: keyof typeof SKILL_TREE_UI) => pick6(language, SKILL_TREE_UI[key]);
-  const free = getFreeSkillPoints(state, ascensions);
+  const free = getFreeSkillPoints(state, ascensions, bonusPoints);
   const next = getNextSkillPointAscension(ascensions);
   const canReset = canResetSkills(state, ascensions);
   const resetSpent = state.resetAt === ascensions;
@@ -90,7 +93,7 @@ export function SkillTreeDialog({ open, onOpenChange, state, ascensions, languag
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-2.5">
           <p className="max-w-md text-sm text-slate-200">{ui("subtitle")}</p>
           <div className="text-right">
-            <p className="text-lg font-bold tabular-nums text-emerald-200" data-testid="skill-points">◆ {free} / {getTotalSkillPoints(ascensions)} <span className="text-xs font-normal text-emerald-200/80">{ui("points")}</span></p>
+            <p className="text-lg font-bold tabular-nums text-emerald-200" data-testid="skill-points">◆ {free} / {getTotalSkillPoints(ascensions, bonusPoints)} <span className="text-xs font-normal text-emerald-200/80">{ui("points")}</span></p>
             <p className="text-[11px] text-slate-400">{next === null ? ui("allPoints") : `${ui("nextPoint")} ${next}`}</p>
           </div>
         </div>
@@ -104,11 +107,11 @@ export function SkillTreeDialog({ open, onOpenChange, state, ascensions, languag
           ))}
           {([1, 2, 3] as const).flatMap(tier => SKILL_PATHS.map(path => {
             const skill = SKILLS.find(s => s.path === path.id && s.tier === tier)!;
-            const linked = getSkillStatus(state, ascensions, skill.id) !== "need_previous";
+            const linked = getSkillStatus(state, ascensions, skill.id, bonusPoints) !== "need_previous";
             return (
               <div key={skill.id} className="flex flex-col">
                 {tier > 1 && <div className="mx-auto h-4 w-0.5" style={{ background: linked ? path.color : "rgba(100,116,139,0.45)" }} />}
-                <SkillCard skill={skill} color={path.color} state={state} ascensions={ascensions} language={language} onLearn={onLearn} />
+                <SkillCard skill={skill} color={path.color} state={state} ascensions={ascensions} bonusPoints={bonusPoints} language={language} onLearn={onLearn} />
               </div>
             );
           }))}

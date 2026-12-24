@@ -158,12 +158,13 @@ const seededRandom = (seed: number) => {
   let s = ((seed + 1) * 2246822519) >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 };
-export const rollProtocolOffer = (ascensions: number, previous: RunProtocolId | null): RunProtocolId[] => {
+// size: the Wide Offer challenge perk shows 4 instead of 3.
+export const rollProtocolOffer = (ascensions: number, previous: RunProtocolId | null, size: number = RUN_PROTOCOL_OFFER_SIZE): RunProtocolId[] => {
   const r = seededRandom(ascensions * 7919 + 17);
   // Don't offer the protocol of the run that just ended, so consecutive runs differ.
   const pool = RUN_PROTOCOLS.map(p => p.id).filter(id => id !== previous);
   const out: RunProtocolId[] = [];
-  while (out.length < RUN_PROTOCOL_OFFER_SIZE && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  while (out.length < size && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   return out;
 };
 

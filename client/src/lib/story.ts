@@ -73,6 +73,23 @@ export const isChapterBossAscension = (totalAscensions: number): boolean => {
   return pos.kind === "layer" && pos.isChapterEnd;
 };
 
+// ---- Chapter scenes ----
+
+/** Id in `chaptersSeen` of the scene after layer 50 (all layers broken, the Core is next). Chapters use 1-5. */
+export const CORE_SCENE_ID = CHAPTER_COUNT + 1;
+
+/**
+ * Scene the player has not seen yet for where they are now: the intro of chapter 2-5 (it also closes the chapter
+ * before), or the Core scene once all 50 layers are broken. Chapter 1 has none: the opening scene is its intro.
+ * Nothing in the Abyss. Works from the saved state, so a scene that was cut off (quit, crash) shows on the next
+ * load, and "Watch the story again" (chaptersSeen = []) shows the current chapter's scene once more.
+ */
+export const getPendingStoryScene = (totalAscensions: number, finaleCompleted: boolean, chaptersSeen: readonly number[]): number | null => {
+  const pos = getStoryPosition(totalAscensions, finaleCompleted);
+  const id = pos.kind === "core" ? CORE_SCENE_ID : pos.kind === "layer" && pos.chapter.number >= 2 ? pos.chapter.number : null;
+  return id !== null && !chaptersSeen.includes(id) ? id : null;
+};
+
 // ---- Names ----
 
 /** Main button and its window title ("BREACH" / "KIR"). Stats, achievements and Steam keep "Ascension". */
@@ -144,9 +161,12 @@ const uniqueInts = (value: unknown, min: number, max: number): number[] =>
 const uniqueStrings = (value: unknown): string[] =>
   Array.isArray(value) ? Array.from(new Set(value.filter((s): s is string => typeof s === "string" && s.length > 0))) : [];
 
-/** Chapters 1..current, so an old save does not replay the intros of chapters it already played. */
-const chaptersUpTo = (totalAscensions: number): number[] =>
-  Array.from({ length: getChapter(totalAscensions).number }, (_, i) => i + 1);
+/** Chapters 1..current, so an old save does not replay the intros of chapters it already played. From layer 50 on
+ * the Core scene (CORE_SCENE_ID) counts as seen too. */
+const chaptersUpTo = (totalAscensions: number): number[] => {
+  const seen = Array.from({ length: getChapter(totalAscensions).number }, (_, i) => i + 1);
+  return clampAsc(totalAscensions) >= LAYER_COUNT ? [...seen, CORE_SCENE_ID] : seen;
+};
 
 /**
  * Load the story slice. Rules (see /mnt/project-files/datafall/v1.05-yeni-akis/1-kod-ve-kayit-incelemesi.md):
@@ -168,7 +188,7 @@ export const migrateStory = (saved: unknown, ctx: StoryLoadContext): StoryState 
   return {
     version: STORY_VERSION,
     openingDone: raw.openingDone === true || clampAsc(ctx.totalAscensions) > 0 || (typeof raw.openingDone !== "boolean" && progress),
-    chaptersSeen: uniqueInts(raw.chaptersSeen, 1, CHAPTER_COUNT),
+    chaptersSeen: uniqueInts(raw.chaptersSeen, 1, CORE_SCENE_ID),
     questsDone: uniqueStrings(raw.questsDone),
     demoCliffhangerSeen: raw.demoCliffhangerSeen === true,
   };

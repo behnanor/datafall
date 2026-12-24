@@ -10,7 +10,7 @@ import { basename, join } from 'node:path';
 import { finishLegacyTutorial, getAscensionCost, migrateTutorial } from '../../client/src/lib/useGame';
 import { getQuestBoard, makeQuestSnapshot, primeQuestsOnLoad, sumQuestRewards, type QuestSnapshot } from '../../client/src/lib/quests';
 import {
-  formatDepth, getBreachLabel, getChapter, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
+  formatDepth, getBreachLabel, getChapter, getPendingStoryScene, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
   type StoryState,
 } from '../../client/src/lib/story';
 import { isClickTabRevealed, isMiningRevealed } from '../../client/src/lib/firstHour';
@@ -29,7 +29,7 @@ const EXPECT: Record<string, Expect> = {
   'v104-asc3.json': { openingDone: true, chaptersSeen: [1], chapter: 1, target: 'Cache Ring', tutorialFinished: true },
   'old-demo-asc1.json': { openingDone: true, chaptersSeen: [1], chapter: 1, target: 'Guest Network', tutorialFinished: true },
   'v104-chapter-end-asc19.json': { openingDone: true, chaptersSeen: [1, 2], chapter: 2, target: 'Deep Gate', tutorialFinished: true },
-  'endless-asc57.json': { openingDone: true, chaptersSeen: [1, 2, 3, 4, 5], chapter: 5, target: 'The Abyss', tutorialFinished: true },
+  'endless-asc57.json': { openingDone: true, chaptersSeen: [1, 2, 3, 4, 5, 6], chapter: 5, target: 'The Abyss', tutorialFinished: true },
   'v105-quit-mid-opening.json': { openingDone: false, chaptersSeen: [], chapter: 1, tutorialFinished: false },
   'v105-story-garbage.json': { openingDone: true, chaptersSeen: [1, 2], questsDone: ['first_miner'], demoCliffhangerSeen: false, chapter: 2 },
 };
@@ -72,6 +72,10 @@ for (const f of files) {
   if (e.target !== undefined) check(f, r.target === e.target, `target "${r.target}", expected "${e.target}"`);
   if (e.tutorialFinished !== undefined) check(f, tutorialFinished(r.tutorial) === e.tutorialFinished, `tutorial finished = ${tutorialFinished(r.tutorial)}`);
 
+  // An old save never opens on a chapter scene; a garbage slice may (it lost what was seen), nothing else.
+  const pending = getPendingStoryScene(r.asc, !!save.finale?.completed, r.story.chaptersSeen);
+  if (save.story === undefined) check(f, pending === null, `chapter scene ${pending} would play on load`);
+
   // Saving and loading again must not change the story slice.
   const again = migrateStory(JSON.parse(JSON.stringify(r.story)), { totalAscensions: r.asc, totalClicks: Number(save.stats?.totalClicks ?? 0), ownsAnyUpgrade: false });
   check(f, same(again, r.story), `story changes on a second load: ${JSON.stringify(again)}`);
@@ -109,6 +113,16 @@ check('chapter bosses', bosses.indexOf('The Architect') === 4 && bosses.lastInde
 check('depth label', formatDepth(getStoryPosition(3, false), 'en') === 'Depth 3 / 50', formatDepth(getStoryPosition(3, false), 'en'));
 const names = new Set(Array.from({ length: 50 }, (_, i) => getLayerName(i + 1, 'en')));
 check('layer names', names.size === 50, `${names.size} unique English layer names, expected 50`);
+
+// Chapter scenes: chapter 2-5 intros and the Core scene, never chapter 1 (the opening) or the Abyss.
+const sceneCases: Array<[number, boolean, number[], number | null]> = [
+  [0, false, [], null], [9, false, [1], null], [10, false, [1], 2], [10, false, [1, 2], null], [25, false, [], 3],
+  [40, false, [1, 2, 3, 4], 5], [49, false, [1, 2, 3, 4, 5], null], [50, false, [1, 2, 3, 4, 5], 6], [57, true, [], null],
+];
+for (const [asc, won, seen, want] of sceneCases) {
+  const got = getPendingStoryScene(asc, won, seen);
+  check(`scene asc ${asc} seen [${seen}]`, got === want, `scene ${got}, expected ${want}`);
+}
 
 // 3. Quests: state-based, primed on load without reward, never pointing backwards.
 console.log('\nQuests:');

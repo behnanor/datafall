@@ -28,7 +28,11 @@ import { OpeningScene } from '@/components/game/OpeningScene';
 import { getSkipOpening } from '@/lib/openingPrefs';
 import { QuestPanel } from '@/components/game/QuestPanel';
 import { ASCENSION_MILESTONES } from '@/components/game/NextGoal';
-import { STORY_FLOW_ENABLED, getBreachLabel } from '@/lib/story';
+import { CORE_SCENE_ID, STORY_FLOW_ENABLED, getBreachLabel, getChapterName, getChapterTagline, getLayerName, getPendingStoryScene, getStoryPosition, CHAPTERS } from '@/lib/story';
+import { getAscensionEraHue } from '@/lib/colorEra';
+import { CHAPTER_SCENES, CORE_SCENE, DEMO_CLIFFHANGER_SCENE, DESCENT_ABYSS_NEXT, DESCENT_ABYSS_TITLE, DESCENT_CORE, DESCENT_LOSS_ARIA, DESCENT_NEXT, DESCENT_TITLE_LOSS, DESCENT_TITLE_WIN, type SceneText } from '@/lib/chapterText';
+import { StoryScene, type BreachOutcome, type ResolvedScene } from '@/components/game/StoryScene';
+import { DescentOverlay, type DescentInfo } from '@/components/game/DescentOverlay';
 import { getPanelReveal, getTeaser, makeQuestSnapshot } from '@/lib/quests';
 import { useQuestBoard } from '@/lib/useQuestBoard';
 import { NetworkEventBanner, RunProtocolPicker, RunProtocolChip } from '@/components/game/RunVarietyHud';
@@ -185,7 +189,7 @@ export default function GamePage() {
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
-      markOpeningDone, replayStory,
+      markOpeningDone, replayStory, markChapterSeen, markDemoCliffhangerSeen,
       resetGame, setFullscreen, setWindowed, 
       saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
     } = useGame();
@@ -442,15 +446,31 @@ export default function GamePage() {
 
   const skipBossFightRef = React.useRef<() => boolean>(() => false);
   const [showDemoEnd, setShowDemoEnd] = useState(false);
+  // v1.05 new flow: how the last boss fight ended, so the fall and the scenes after it read right after a loss
+  // (a lost fight still breaks the layer). null after a reload.
+  const lastBreachOutcomeRef = React.useRef<BreachOutcome | null>(null);
+  // Demo, new flow: ARIA's cliffhanger plays once before the end screen (story.demoCliffhangerSeen).
+  const [showDemoCliffhanger, setShowDemoCliffhanger] = useState(false);
+  const demoCliffhangerSeenRef = React.useRef(story.demoCliffhangerSeen);
+  demoCliffhangerSeenRef.current = story.demoCliffhangerSeen;
   // Demo: once the ascension cap is reached (win or loss), the end screen stays, also after a relaunch.
   useEffect(() => {
     if (!IS_DEMO_BUILD || stats.totalAscensions < DEMO_ASCENSION_LIMIT) return;
     // Right after the ascension, let the ASCENDED celebration finish first; on load show it at once.
     const delay = performance.now() < 15000 ? 0 : 3500;
     // Close the loot box dialog first: its modal overlay would otherwise swallow the first click on the end screen.
-    const id = setTimeout(() => { setIsLootBoxDialogOpen(false); setShowDemoEnd(true); }, delay);
+    const id = setTimeout(() => {
+      setIsLootBoxDialogOpen(false);
+      if (STORY_FLOW_ENABLED && !demoCliffhangerSeenRef.current) setShowDemoCliffhanger(true);
+      else setShowDemoEnd(true);
+    }, delay);
     return () => clearTimeout(id);
   }, [stats.totalAscensions]);
+  const handleDemoCliffhangerDone = useCallback(() => {
+    markDemoCliffhangerSeen();
+    setShowDemoCliffhanger(false);
+    setShowDemoEnd(true);
+  }, [markDemoCliffhangerSeen]);
   const handleStartBossEncounter = useCallback(() => {
     if (skipBossFightRef.current()) return;
     setIsBossEncounterActive(true);
@@ -492,13 +512,15 @@ export default function GamePage() {
     const bounty = fought && variant.modifiers.includes('bounty') ? BOUNTY_PRESTIGE_MULTIPLIER : 1;
     // v1.04: Echo Hunter boons raise the Echo payout; Crown Harvest boons raise every boss victory.
     const echoMultiplier = getEchoPrestigeMultiplier(variant.depth ?? 10) + abyssBoonTotals.echoBonus;
+    lastBreachOutcomeRef.current = 'win';
     const reward = ascendVictory((variant.kind === 'echo' ? echoMultiplier : 1) * abyssBoonTotals.prestigeMultiplier * bounty);
     if (variant.kind === 'signal') {
       clearCoreSignal();
       celebrate('legendary', pick6(language, ['CORE SIGNAL SILENCED', 'ÇEKİRDEK SİNYALİ SUSTURULDU', 'SINAL DO NÚCLEO SILENCIADO', 'SEÑAL DEL NÚCLEO SILENCIADA', 'СИГНАЛ ЯДРА ЗАГЛУШЕН', '核心信号已压制']), pick6(language, ['The final Core loses 15% HP', 'Son Çekirdek %15 can kaybeder', 'O Núcleo final perde 15% de vida', 'El Núcleo final pierde un 15% de vida', 'Финальное Ядро теряет 15% HP', '最终核心生命 -15%']));
     } else if (variant.kind === 'echo') {
       celebrate('legendary', pick6(language, ['CORE ECHO SHATTERED', 'ÇEKİRDEK YANKISI KIRILDI', 'ECO DO NÚCLEO DESTRUÍDO', 'ECO DEL NÚCLEO DESTRUIDO', 'ЭХО ЯДРА РАЗБИТО', '核心回响已粉碎']), pick6(language, [`x${echoMultiplier} prestige`, `x${echoMultiplier} prestij`, `x${echoMultiplier} prestígio`, `x${echoMultiplier} prestigio`, `x${echoMultiplier} престижа`, `x${echoMultiplier} 声望`]));
-    } else {
+    } else if (!STORY_FLOW_ENABLED) {
+      // New flow: the fall (DescentOverlay) takes the place of this burst.
       celebrate('ascend', l('ASCENDED', 'YÜKSELDİN', 'ASCENDEU', 'ASCENDISTE'));
     }
     setIsBossEncounterActive(false);
@@ -558,6 +580,60 @@ export default function GamePage() {
     const reached = unlocks.filter(([level]) => previous < level && stats.totalAscensions >= level).pop();
     if (reached) celebrate('shop', reached[1]);
   }, [stats.totalAscensions, celebrate, l, language]);
+
+  // v1.05 new flow: the fall after every breach (won, lost or skipped fight), in the colour of the era the player
+  // lands in. Only on a real +1 ascension, never on load.
+  const [descent, setDescent] = useState<DescentInfo | null>(null);
+  const descentAscRef = React.useRef<number | null>(null);
+  useEffect(() => {
+    const previous = descentAscRef.current;
+    descentAscRef.current = stats.totalAscensions;
+    if (!STORY_FLOW_ENABLED || !story.openingDone || previous === null || stats.totalAscensions - previous !== 1) return;
+    const asc = stats.totalAscensions;
+    const loss = lastBreachOutcomeRef.current === 'loss';
+    const pos = getStoryPosition(asc, finale.completed);
+    const fill = (text: string) => text.replace('{n}', String(Math.min(asc, 50)));
+    const info: DescentInfo = pos.kind === 'abyss'
+      ? { key: Date.now(), title: pick6(language, DESCENT_ABYSS_TITLE).replace('{depth}', String(pos.depth)), subtitle: pick6(language, DESCENT_ABYSS_NEXT), fromHue: getAscensionEraHue(asc - 1), toHue: getAscensionEraHue(asc) }
+      : {
+        key: Date.now(),
+        title: fill(pick6(language, loss ? DESCENT_TITLE_LOSS : DESCENT_TITLE_WIN)),
+        subtitle: pos.kind === 'layer'
+          ? pick6(language, DESCENT_NEXT).replace('{next}', String(pos.layer)).replace('{name}', getLayerName(pos.layer, language))
+          : pick6(language, DESCENT_CORE),
+        fromHue: getAscensionEraHue(asc - 1),
+        toHue: getAscensionEraHue(asc),
+      };
+    if (loss && pos.kind !== 'abyss') info.aria = pick6(language, DESCENT_LOSS_ARIA);
+    setDescent(info);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats.totalAscensions]);
+  const clearDescent = useCallback(() => setDescent(null), []);
+
+  // v1.05 new flow: chapter scenes (chapter 2-5 intros, the Core after layer 50). Read from the saved state, so a
+  // scene cut off by a quit shows on the next load. Waits for the fall, the boss screen and the opening.
+  const pendingStoryScene = STORY_FLOW_ENABLED && loadReady && saveLoadError === null && story.openingDone && !IS_DEMO_BUILD
+    ? getPendingStoryScene(stats.totalAscensions, finale.completed, story.chaptersSeen)
+    : null;
+  const storySceneShown = pendingStoryScene !== null && !openingActive && !isBossEncounterActive && descent === null;
+  const resolvedStoryScene = useMemo<ResolvedScene | null>(() => {
+    if (pendingStoryScene === null) return null;
+    const resolve = (text: SceneText, chapterNumber?: number): ResolvedScene => {
+      const chapter = chapterNumber ? CHAPTERS[chapterNumber - 1] : undefined;
+      return {
+        eyebrow: pick6(language, text.eyebrow).replace('{n}', String(chapterNumber ?? '')),
+        title: text.title ? pick6(language, text.title) : chapter ? getChapterName(chapter, language) : '',
+        subtitle: text.subtitle ? pick6(language, text.subtitle) : chapter ? getChapterTagline(chapter, language) : '',
+        lines: text.lines,
+      };
+    };
+    return pendingStoryScene === CORE_SCENE_ID ? resolve(CORE_SCENE) : resolve(CHAPTER_SCENES[pendingStoryScene - 2], pendingStoryScene);
+  }, [pendingStoryScene, language]);
+  const handleStorySceneDone = useCallback(() => {
+    if (pendingStoryScene !== null) markChapterSeen(pendingStoryScene);
+  }, [pendingStoryScene, markChapterSeen]);
+  // Loot box, protocol picker and pet unlock wait while a scene is due, so the scene comes first and stays clickable.
+  const storyHold = pendingStoryScene !== null || showDemoCliffhanger;
 
   // Test builds only: console hooks for checking Network Events quickly.
   useEffect(() => {
@@ -2203,7 +2279,38 @@ export default function GamePage() {
           onClose={() => { markWhatsNewSeen(); setIsWhatsNewManualOpen(false); }} />
       )}
       {saveLoadError !== null && <SaveLoadErrorScreen language={language} reason={saveLoadError} onRetry={retrySaveLoad} onOpenFolder={openSaveFolder} onContinueWithout={continueWithoutUnreadableSave} />}
-      {showDemoEnd && !isBossEncounterActive && <DemoEndScreen language={language} ascensions={stats.totalAscensions} onQuit={() => { void saveGame(); setTimeout(() => window.close(), 300); }} />}
+      {descent && <DescentOverlay info={descent} reduceGlow={reduceSceneGlow} onDone={clearDescent} />}
+      {storySceneShown && resolvedStoryScene && (
+        <StoryScene
+          key={pendingStoryScene}
+          language={language}
+          scene={resolvedStoryScene}
+          outcome={lastBreachOutcomeRef.current}
+          hue={getAscensionEraHue(stats.totalAscensions)}
+          onDone={handleStorySceneDone}
+          playSound={playSound}
+          reduceGlow={reduceSceneGlow}
+          testId={pendingStoryScene === CORE_SCENE_ID ? 'story-scene-core' : `story-scene-chapter-${pendingStoryScene}`}
+        />
+      )}
+      {showDemoCliffhanger && !isBossEncounterActive && (
+        <StoryScene
+          language={language}
+          scene={{
+            eyebrow: pick6(language, DEMO_CLIFFHANGER_SCENE.eyebrow),
+            title: pick6(language, DEMO_CLIFFHANGER_SCENE.title!),
+            subtitle: pick6(language, DEMO_CLIFFHANGER_SCENE.subtitle!),
+            lines: DEMO_CLIFFHANGER_SCENE.lines,
+          }}
+          outcome={lastBreachOutcomeRef.current}
+          hue={getAscensionEraHue(stats.totalAscensions)}
+          onDone={handleDemoCliffhangerDone}
+          playSound={playSound}
+          reduceGlow={reduceSceneGlow}
+          testId="story-scene-demo"
+        />
+      )}
+      {showDemoEnd && !isBossEncounterActive && <DemoEndScreen language={language} ascensions={stats.totalAscensions} storyFlow={STORY_FLOW_ENABLED} onQuit={() => { void saveGame(); setTimeout(() => window.close(), 300); }} />}
       {isAbyssBoonOpen && pendingAbyssBoons > 0 && !isBossEncounterActive && (
         <AbyssBoonDialog
           language={language}
@@ -2255,7 +2362,7 @@ export default function GamePage() {
       {/* Loot Box Modal */}
       <Suspense fallback={null}>
         <LootBoxDialog
-          open={lootBoxReward !== null && isLootBoxDialogOpen}
+          open={lootBoxReward !== null && isLootBoxDialogOpen && !storyHold}
           onOpenChange={handleLootBoxDialogOpenChange}
           l={l}
           language={language}
@@ -2444,6 +2551,7 @@ export default function GamePage() {
                 setIsBossEncounterActive(false);
                 return;
               }
+              lastBreachOutcomeRef.current = 'loss';
               ascendDefeat();
               setIsBossEncounterActive(false);
               setActiveUpgradeTab('fabrication');
@@ -2588,7 +2696,7 @@ export default function GamePage() {
       <SkillProcLayer hidden={isBossEncounterActive} />
       {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
+        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}
@@ -2625,7 +2733,7 @@ export default function GamePage() {
       {/* Ascension Pet Unlock Modal */}
       <Suspense fallback={null}>
         <AscensionPetUnlockDialog
-          open={!!newlyUnlockedAscensionPet && !showDemoEnd}
+          open={!!newlyUnlockedAscensionPet && !showDemoEnd && !storyHold}
           onOpenChange={(open: boolean) => {
             if (!open) claimAscensionPetUnlock();
           }}

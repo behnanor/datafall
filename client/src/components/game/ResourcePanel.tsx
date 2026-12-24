@@ -1,4 +1,5 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
+import type { PanelReveal } from "@/lib/quests";
 import { Resource, ResourceType, formatNumber, Upgrade, getAscensionCost, type PrestigeGainBreakdown, type AutomationSettings, AUTO_BUY_MODES, AUTO_BUY_UNLOCK_ASCENSION, AUTOMATION_UNLOCK_ASCENSION, AUTO_ASCEND_MULTIPLE_OPTIONS, type ChallengeId, type ChallengeState, CHALLENGES, RARITY_ECONOMY, CHALLENGE_UNLOCK_ASCENSION, CHALLENGE_SPRINT_LIMIT_SECONDS, FINALE_UNLOCK_ASCENSION, getEndlessDepth } from "@/lib/useGame";
 import { getBoostLines } from "@/lib/gameLocale";
 
@@ -32,7 +33,7 @@ const CHALLENGE_TEXT: Record<ChallengeId, { name: LocalizedTuple; rule: Localize
 };
 import type { SteamLeaderboardEntry } from "@/lib/steamIntegration";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, ChevronsUp, Keyboard, Lock, RotateCcw } from "lucide-react";
+import { AlertTriangle, ChevronsDown, ChevronsUp, Keyboard, Lock, RotateCcw } from "lucide-react";
 import { getUiIcon } from "@/lib/uiArt";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -102,6 +103,10 @@ interface ResourcePanelProps {
   leaderboardMyRank?: number | null;
   onRefreshLeaderboard?: () => void;
   onOpenLeaderboard?: () => void;
+  /** v1.05 new flow: the quest panel replaces the Next goal card. */
+  questPanel?: ReactNode;
+  /** v1.05 new flow: BREACH label on the main button, and what stays hidden until earned. */
+  storyFlow?: { breachLabel: string; reveal: PanelReveal } | null;
 }
 
 function LockNote({ level }: { level: number }) {
@@ -172,6 +177,8 @@ export const ResourcePanel = memo(function ResourcePanel({
   leaderboardMyRank = null,
   onRefreshLeaderboard,
   onOpenLeaderboard,
+  questPanel,
+  storyFlow = null,
 }: ResourcePanelProps) {
   const { language, t } = useI18n();
   const [isAscendDialogOpen, setIsAscendDialogOpen] = useState(false);
@@ -257,8 +264,9 @@ export const ResourcePanel = memo(function ResourcePanel({
       </div>
 
       <div className="df-panel df-c-violet shrink-0 space-y-2.5 p-3">
-        {!finaleCompleted && <NextGoal language={language} resources={resources} upgrades={upgrades} ascensionLevel={ascensionLevel} />}
-        {finaleCompleted && (
+        {questPanel}
+        {!questPanel && !finaleCompleted && <NextGoal language={language} resources={resources} upgrades={upgrades} ascensionLevel={ascensionLevel} />}
+        {!questPanel && finaleCompleted && (
           <div className="flex items-center justify-between gap-2 text-[13px]">
             <span className="df-dim">{t('resourcePanel.required')}: <b className="df-num text-white">{formatNumber(ascensionCost)}</b> {t('common.crypto')}</span>
             <span className={`font-semibold ${canAscend ? 'text-emerald-300' : 'text-violet-200/70'}`}>{canAscend ? t('common.ready') : t('common.locked')}</span>
@@ -272,10 +280,10 @@ export const ResourcePanel = memo(function ResourcePanel({
             className={`df-btn-main h-12 min-w-0 flex-1 px-2 text-[16px] ${canAscend ? 'ascend-glow' : ''} ${tutorialHighlight === 'ascend_button' ? 'tutorial-highlight' : ''}`}
             data-testid="button-ascend"
           >
-            <ChevronsUp className="h-6 w-6 shrink-0" strokeWidth={3} />
-            <span className="truncate">{t('resourcePanel.ascend')}</span>
+            {storyFlow ? <ChevronsDown className="h-6 w-6 shrink-0" strokeWidth={3} /> : <ChevronsUp className="h-6 w-6 shrink-0" strokeWidth={3} />}
+            <span className="truncate">{storyFlow ? storyFlow.breachLabel : t('resourcePanel.ascend')}</span>
           </button>
-          <button
+          {(!storyFlow || storyFlow.reveal.prestige) && <button
             type="button"
             className={`df-btn-main df-c-amber h-12 shrink-0 gap-1 px-2.5 text-[17px] ${tutorialHighlight === 'prestige_button' ? 'tutorial-highlight' : ''}`}
             data-idle="true"
@@ -285,11 +293,11 @@ export const ResourcePanel = memo(function ResourcePanel({
           >
             <img src={getUiIcon('prestige')} alt="" className="h-9 w-9" draggable={false} />
             <span className="text-white">{formatNumber(Math.floor(prestigeAmount))}</span>
-          </button>
+          </button>}
         </div>
       </div>
 
-      <div className={`df-panel df-c-cyan shrink-0 p-3 ${tutorialHighlight === 'sell_button' ? 'tutorial-highlight' : ''}`}>
+      {(!storyFlow || storyFlow.reveal.convert) && <div className={`df-panel df-c-cyan shrink-0 p-3 ${tutorialHighlight === 'sell_button' ? 'tutorial-highlight' : ''}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="df-title">{t('resourcePanel.convertLabel')}</h3>
           <span className="flex items-center gap-1 text-[13px] font-semibold text-slate-200">
@@ -333,16 +341,16 @@ export const ResourcePanel = memo(function ResourcePanel({
             {localizeInlineText(language, `Catch-up: floaters x${(1 / floaterPaceMultiplier).toFixed(1)} faster`, `Telafi: yüzenler x${(1 / floaterPaceMultiplier).toFixed(1)} daha hızlı`, `Recuperação: itens x${(1 / floaterPaceMultiplier).toFixed(1)} mais rápidos`, `Recuperación: objetos x${(1 / floaterPaceMultiplier).toFixed(1)} más rápido`, `Догоняющий бонус: бонусы x${(1 / floaterPaceMultiplier).toFixed(1)} быстрее`)}
           </div>
         )}
-      </div>
+      </div>}
 
       <nav className="grid shrink-0 grid-cols-3 gap-1.5">
-        <button type="button" className="df-tile df-c-green" onClick={onOpenSkillTree} disabled={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION || !onOpenSkillTree}
+        {!(storyFlow && ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION) && <button type="button" className="df-tile df-c-green" onClick={onOpenSkillTree} disabled={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION || !onOpenSkillTree}
           title={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION ? lockedAt(SKILL_TREE_UNLOCK_ASCENSION) : undefined} data-testid="button-skill-tree">
           <img src={getUiIcon('skill_tree')} alt="" draggable={false} />
           <span>{pick6(language, SKILL_TREE_UI.title)}</span>
           {ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION && <LockNote level={SKILL_TREE_UNLOCK_ASCENSION} />}
           {canLearnSkill && <i className="df-badge not-italic" data-testid="skill-tree-badge">!</i>}
-        </button>
+        </button>}
         <button type="button" className={`df-tile df-c-pink ${tutorialHighlight === 'cosmetics_button' ? 'tutorial-highlight' : ''}`} onClick={onCosmeticsClick} data-testid="button-cosmetics">
           <img src={getUiIcon('cosmetics')} alt="" draggable={false} />
           <span>{pick6(language, ['Cosmetics', 'Kozmetik', 'Cosméticos', 'Cosméticos', 'Косметика', '装扮'])}</span>
@@ -353,34 +361,34 @@ export const ResourcePanel = memo(function ResourcePanel({
           <em>{achievementCount.unlocked}/{achievementCount.total}</em>
           {unclaimedAchievements > 0 && <i className="df-badge not-italic">{unclaimedAchievements > 9 ? '9+' : unclaimedAchievements}</i>}
         </button>
-        <button type="button" className="df-tile df-c-red" onClick={onCryptoRelicsClick} disabled={!cryptoRelicShopUnlocked || !onCryptoRelicsClick}
+        {!(storyFlow && !cryptoRelicShopUnlocked) && <button type="button" className="df-tile df-c-red" onClick={onCryptoRelicsClick} disabled={!cryptoRelicShopUnlocked || !onCryptoRelicsClick}
           title={cryptoRelicShopUnlocked ? undefined : lockedAt(cryptoRelicUnlockRequirement)} data-testid="button-crypto-relic-shop">
           <img src={getUiIcon('relic_forge')} alt="" draggable={false} />
           <span>{sentenceCase(t('resourcePanel.relicForge'), language)}</span>
           {!cryptoRelicShopUnlocked && <LockNote level={cryptoRelicUnlockRequirement} />}
-        </button>
-        <button type="button" className="df-tile df-c-pink" onClick={onOpenBlackMarket} disabled={!isBlackMarketUnlocked || !onOpenBlackMarket}
+        </button>}
+        {!(storyFlow && !isBlackMarketUnlocked) && <button type="button" className="df-tile df-c-pink" onClick={onOpenBlackMarket} disabled={!isBlackMarketUnlocked || !onOpenBlackMarket}
           title={isBlackMarketUnlocked ? undefined : lockedAt(blackMarketUnlockRequirement)} data-testid="button-black-market-ship">
           <img src={getUiIcon('black_market')} alt="" draggable={false} />
           <span>{sentenceCase(t('resourcePanel.blackMarket'), language)}</span>
           {!isBlackMarketUnlocked && <LockNote level={blackMarketUnlockRequirement} />}
-        </button>
-        <button type="button" className="df-tile df-c-violet" onClick={onOpenParagonLab} disabled={!paragonLabUnlocked || !onOpenParagonLab}
+        </button>}
+        {!(storyFlow && !paragonLabUnlocked) && <button type="button" className="df-tile df-c-violet" onClick={onOpenParagonLab} disabled={!paragonLabUnlocked || !onOpenParagonLab}
           title={paragonLabUnlocked ? undefined : lockedAt(paragonLabUnlockRequirement)} data-testid="button-paragon-lab">
           <img src={getUiIcon('paragon')} alt="" draggable={false} />
           <span>{sentenceCase(t('resourcePanel.paragonLab'), language)}</span>
           {!paragonLabUnlocked && <LockNote level={paragonLabUnlockRequirement} />}
-        </button>
-        <UpgradePathVisualizer upgrades={upgrades} resources={resources} />
-        <button type="button" className="df-tile df-c-cyan" onClick={onStatsClick} data-testid="button-stats">
+        </button>}
+        {(!storyFlow || storyFlow.reveal.ascensionTiles) && <UpgradePathVisualizer upgrades={upgrades} resources={resources} />}
+        {(!storyFlow || storyFlow.reveal.ascensionTiles) && <button type="button" className="df-tile df-c-cyan" onClick={onStatsClick} data-testid="button-stats">
           <img src={getUiIcon('stats')} alt="" draggable={false} />
           <span>{t('common.stats')}</span>
-        </button>
-        <button type="button" className="df-tile df-c-orange" onClick={onOpenLeaderboard} data-testid="button-open-leaderboards">
+        </button>}
+        {(!storyFlow || storyFlow.reveal.ascensionTiles) && <button type="button" className="df-tile df-c-orange" onClick={onOpenLeaderboard} data-testid="button-open-leaderboards">
           <img src={getUiIcon('leaderboard')} alt="" draggable={false} />
           <span>{pick6(language, ['Leaderboard', 'Sıralama', 'Ranking', 'Clasificación', 'Рейтинг', '排行榜'])}</span>
           {leaderboardMyRank !== null && leaderboardMyRank > 0 && <em>#{leaderboardMyRank}</em>}
-        </button>
+        </button>}
       </nav>
 
       {onStartFinale && ascensionLevel >= FINALE_UNLOCK_ASCENSION && !finaleCompleted && (
@@ -435,7 +443,7 @@ export const ResourcePanel = memo(function ResourcePanel({
           })()}
         </div>
       )}
-      {automation && onSetAutomation && (
+      {automation && onSetAutomation && !(storyFlow && ascensionLevel < AUTO_BUY_UNLOCK_ASCENSION) && (
         <div className="df-panel df-c-green shrink-0 p-3 space-y-2.5" data-testid="automation-panel">
           <h3 className="df-title">{localizeInlineText(language, 'Automation', 'Otomasyon', 'Automação', 'Automatización', 'Автоматизация')}</h3>
           {ascensionLevel < AUTO_BUY_UNLOCK_ASCENSION ? (
@@ -483,7 +491,7 @@ export const ResourcePanel = memo(function ResourcePanel({
         </div>
       )}
 
-      {challenges && onStartChallenge && onAbandonChallenge && (
+      {challenges && onStartChallenge && onAbandonChallenge && !(storyFlow && ascensionLevel < CHALLENGE_UNLOCK_ASCENSION) && (
         <div className="df-panel df-c-orange shrink-0 p-3 space-y-2.5" data-testid="challenges-panel">
           <h3 className="df-title">{localizeInlineText(language, 'Challenges', 'Meydan Okumalar', 'Desafios', 'Desafíos', 'Испытания')}</h3>
           {ascensionLevel < CHALLENGE_UNLOCK_ASCENSION ? (
@@ -553,7 +561,7 @@ export const ResourcePanel = memo(function ResourcePanel({
         <DialogContent className="df-c-violet max-w-md">
           <DialogHeader>
             <DialogTitle art="ascend">
-              {t('resourcePanel.confirmAscension')}
+              {storyFlow ? storyFlow.breachLabel : t('resourcePanel.confirmAscension')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
               {t('resourcePanel.confirmAscensionBody')}

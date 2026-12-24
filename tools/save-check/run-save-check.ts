@@ -7,7 +7,8 @@
 // To add a case: drop a JSON save (or the relevant slices of one) in samples/ and add its expectations below.
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { finishLegacyTutorial, migrateTutorial } from '../../client/src/lib/useGame';
+import { finishLegacyTutorial, getAscensionCost, migrateTutorial } from '../../client/src/lib/useGame';
+import { getQuestBoard, makeQuestSnapshot, primeQuestsOnLoad, sumQuestRewards, type QuestSnapshot } from '../../client/src/lib/quests';
 import {
   formatDepth, getBreachLabel, getChapter, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
   type StoryState,
@@ -108,7 +109,62 @@ check('depth label', formatDepth(getStoryPosition(3, false), 'en') === 'Depth 3 
 const names = new Set(Array.from({ length: 50 }, (_, i) => getLayerName(i + 1, 'en')));
 check('layer names', names.size === 50, `${names.size} unique English layer names, expected 50`);
 
-// 3. Real save files from the command line (printed only).
+// 3. Quests: state-based, primed on load without reward, never pointing backwards.
+console.log('\nQuests:');
+{
+  // An old asc-0 save that already owns 5 miners, the Click tab and 20 Nodes: those quests are done on load.
+  const s = makeQuestSnapshot({ resources: { data: { amount: 50 }, credits: { amount: 20 }, crypto: { amount: 0 } }, upgrades: [{ id: 'data_miner_v1', count: 5 }, { id: 'unlock_click_upgrades', count: 1 }], totalAscensions: 0, totalClicks: 300, layerCost: getAscensionCost(0) });
+  const primed = primeQuestsOnLoad(s, []);
+  console.log(`  primed on load: [${primed}]`);
+  check('prime', same(primed, ['l1_click', 'l1_miner', 'l1_nodes', 'l1_click_tab']), `primed ${JSON.stringify(primed)}`);
+  check('prime board', getQuestBoard(s, primed).active?.def.id === 'l1_override' && getQuestBoard(s, primed).toComplete.length === 0, `active ${getQuestBoard(s, primed).active?.def.id}`);
+}
+{
+  // A new player walks layer 1; one step is reached "the wrong way" (Nodes from the passive trickle, never Convert).
+  const owned: Record<string, number> = {};
+  let done: string[] = [];
+  const snap = (o: Partial<QuestSnapshot>): QuestSnapshot => ({ totalAscensions: 0, totalClicks: 0, data: 0, credits: 0, crypto: 0, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: getAscensionCost(0), owned: { ...owned }, ...o });
+  const seen: string[] = [];
+  const steps: Array<[string, Partial<QuestSnapshot>, () => void]> = [
+    ['click', { totalClicks: 12 }, () => {}],
+    ['miners', { totalClicks: 40 }, () => { owned.data_miner_v1 = 3; }],
+    ['trickle nodes', { totalClicks: 60, credits: 6 }, () => {}],
+    ['free click tab', { totalClicks: 60, credits: 1 }, () => { owned.unlock_click_upgrades = 1; }],
+    ['botnet before override', { totalClicks: 80 }, () => { owned.botnet_node = 1; }],
+    ['override', { totalClicks: 90 }, () => { owned.manual_override = 1; }],
+    ['mining', { totalClicks: 99 }, () => { owned.unlock_crypto_mining = 1; }],
+    ['3 rigs', { totalClicks: 120, crypto: 990 }, () => { owned.crypto_rig_basic = 3; }],
+    ['full', { totalClicks: 150, crypto: 1000 }, () => {}],
+  ];
+  let paid = { data: 0, credits: 0, crypto: 0 };
+  for (const [label, o, act] of steps) {
+    act();
+    const s = snap(o);
+    const b = getQuestBoard(s, done);
+    const r = sumQuestRewards(s, b.toComplete);
+    paid = { data: paid.data + (r.data ?? 0), credits: paid.credits + (r.credits ?? 0), crypto: paid.crypto + (r.crypto ?? 0) };
+    done = [...done, ...b.toComplete.map(q => q.id)];
+    const after = getQuestBoard(s, done);
+    if (after.active) seen.push(after.active.def.id);
+    check(`walk ${label}`, after.toComplete.length === 0, 'quests left unpaid after paying');
+  }
+  console.log(`  active quests along the way: ${seen.join(' > ')}; paid ${JSON.stringify(paid)}`);
+  check('walk order', seen.every((id, i) => i === 0 || seen.indexOf(id) >= seen.indexOf(seen[i - 1])), 'the active quest went backwards');
+  check('walk end', done.includes('l1_breach'), `done ${JSON.stringify(done)}`);
+  check('crypto cap', paid.crypto <= 10, `crypto paid ${paid.crypto} pushed past the layer cost`);
+}
+{
+  // Layer 7 side goals: crypto rewards are a share of the cost, capped at what is missing, paid once.
+  const cost = getAscensionCost(6);
+  const s = makeQuestSnapshot({ resources: { crypto: { amount: cost * 0.95 } }, upgrades: [{ id: 'botnet_node', count: 80 }, { id: 'crypto_rig_basic', count: 30 }], totalAscensions: 6, totalClicks: 1, layerCost: cost });
+  const b = getQuestBoard(s, []);
+  const r = sumQuestRewards(s, b.toComplete);
+  console.log(`  layer 7 at 95%: completes [${b.toComplete.map(q => q.id)}], crypto +${r.crypto} of ${Math.floor(cost)}`);
+  check('side cap', (r.crypto ?? 0) <= Math.ceil(cost * 0.05), `crypto ${r.crypto} over the missing 5%`);
+  check('side once', getQuestBoard(s, b.toComplete.map(q => q.id)).toComplete.length === 0, 'side goals pay twice');
+}
+
+// 4. Real save files from the command line (printed only).
 for (const path of process.argv.slice(2)) {
   const r = load(JSON.parse(readFileSync(path, 'utf8')));
   console.log(`\n${basename(path)}: ${JSON.stringify({ asc: r.asc, story: r.story, chapter: r.chapter, target: r.target, tutorialFinished: tutorialFinished(r.tutorial) })}`);

@@ -9,6 +9,8 @@ import { useI18n, type Language } from '@/lib/i18n';
 import { FPS_CAP_OPTIONS, getFpsCap, setFpsCap, type FpsCap } from '@/lib/fpsLimiter';
 import { canOpenLogsFolder, openLogsFolder } from '@/lib/errorLog';
 import { UI_SCALE_OPTIONS, setUiScale, setClickEffectsEnabled, setRoomGraphics, setScreenShakeEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
+import { getSkipOpening, setSkipOpening } from '@/lib/openingPrefs';
+import { OPENING_REPLAY_BUTTON, OPENING_REPLAY_NOTE, OPENING_SETTING_LABEL, OPENING_SETTING_PLAY, OPENING_SETTING_SKIP, STORY_GROUP_TITLE } from '@/lib/openingText';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   AlertDialog,
@@ -45,6 +47,8 @@ interface SettingsModalProps {
   onResetGame?: () => void;
   /** v1.04: reopen the What's new screen. */
   onOpenWhatsNew?: () => void;
+  /** v1.05 new flow: set when STORY_FLOW_ENABLED. Replaces the old tutorial buttons with Story settings. */
+  storyFlow?: { onReplayOpening: () => void };
 }
 
 export function SettingsModal({
@@ -70,6 +74,7 @@ export function SettingsModal({
   onSetReduceSceneGlow,
   onResetGame,
   onOpenWhatsNew,
+  storyFlow,
 }: SettingsModalProps) {
   const { language, setLanguage, t } = useI18n();
   const [resetArmed, setResetArmed] = useState(false);
@@ -195,8 +200,10 @@ export function SettingsModal({
                     </Select>
                   </SettingsGroup>
 
-                  <SettingsGroup title={t('common.tutorial')}>
-                    {!tutorialComplete && !tutorialSkipped ? (
+                  <SettingsGroup title={storyFlow ? pick6(language, STORY_GROUP_TITLE) : t('common.tutorial')}>
+                    {storyFlow ? (
+                      <StorySettings language={language} onReplayOpening={storyFlow.onReplayOpening} />
+                    ) : !tutorialComplete && !tutorialSkipped ? (
                       <Button variant="outline" onClick={() => { onSkipTutorial?.(); onClose(); }} className="w-full">
                         <SkipForward /> {t('settings.skipTutorial')}
                       </Button>
@@ -345,6 +352,26 @@ const SCREEN_SHAKE_LABEL: Record<Language, string> = {
 const ROOM_GRAPHICS_LABEL: Record<Language, string> = { en: 'Room Graphics', tr: 'Oda Grafikleri', 'pt-BR': 'Gráficos da Sala', es: 'Gráficos de la Sala', ru: 'Графика комнаты', 'zh-CN': '房间画质' };
 const ROOM_WEBGL_LABEL: Record<Language, string> = { en: 'New (3D)', tr: 'Yeni (3D)', 'pt-BR': 'Novo (3D)', es: 'Nuevo (3D)', ru: 'Новая (3D)', 'zh-CN': '新版 (3D)' };
 const ROOM_CLASSIC_LABEL: Record<Language, string> = { en: 'Classic', tr: 'Klasik', 'pt-BR': 'Clássico', es: 'Clásico', ru: 'Классика', 'zh-CN': '经典' };
+function StorySettings({ language, onReplayOpening }: { language: Language; onReplayOpening: () => void }) {
+  const [skip, setSkip] = useState(getSkipOpening);
+  return (
+    <>
+      <SettingRow label={pick6(language, OPENING_SETTING_LABEL)}>
+        <Choice
+          value={skip}
+          options={[[false, pick6(language, OPENING_SETTING_PLAY)], [true, pick6(language, OPENING_SETTING_SKIP)]]}
+          onChange={(next) => { setSkipOpening(next); setSkip(next); }}
+          testId={(on) => `opening-${on ? 'skip' : 'play'}`}
+        />
+      </SettingRow>
+      <Button variant="outline" onClick={onReplayOpening} className="w-full" data-testid="button-replay-story">
+        <RotateCcw /> {pick6(language, OPENING_REPLAY_BUTTON)}
+      </Button>
+      <p className="text-xs text-slate-400">{pick6(language, OPENING_REPLAY_NOTE)}</p>
+    </>
+  );
+}
+
 function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="df-panel space-y-3 p-4">

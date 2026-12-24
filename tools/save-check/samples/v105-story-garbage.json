@@ -1,0 +1,1 @@
+{ "_note": "damaged story slice (wrong types, duplicates, out-of-range chapters)", "economyVersion": 103, "stats": { "totalClicks": 700, "totalAscensions": 12 }, "upgrades": [], "story": { "version": 99, "openingDone": "yes", "chaptersSeen": [0, 2, 2, "x", 9, 1.5, 1], "questsDone": [1, "first_miner", "first_miner", ""], "demoCliffhangerSeen": 1 } }

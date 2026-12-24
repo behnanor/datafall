@@ -1,0 +1,1 @@
+{ "_note": "pre-v1.04 tutorial (6 phases, no version), asc 0, only clicked", "economyVersion": 103, "stats": { "totalClicks": 12, "totalAscensions": 0 }, "upgrades": [], "tutorial": { "started": true, "skipped": false, "currentPhase": 2, "completedObjectives": ["click_core", "zoom_camera"] } }

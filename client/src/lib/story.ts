@@ -1,0 +1,163 @@
+// v1.05 new flow, foundation: the descent into the Core.
+// The player breaks one layer per ascension: 50 layers in 5 chapters of 10, then the Core itself (the
+// existing finale), then the Abyss (Endless). Chapters line up with the colour eras in colorEra.ts
+// (floor(ascensions / 10)).
+//
+// Pure functions only (no React, no useGame import), so tools/save-check can run them on sample saves.
+// Names live in storyText.ts.
+import type { Language } from "./i18n";
+import { pick6 } from "./bossVariants";
+import { ABYSS_NAME, CHAPTER_TEXT, CORE_TARGET_NAME } from "./storyText";
+
+export const LAYER_COUNT = 50; // same as FINALE_UNLOCK_ASCENSION in useGame.ts
+export const LAYERS_PER_CHAPTER = 10;
+export const CHAPTER_COUNT = LAYER_COUNT / LAYERS_PER_CHAPTER;
+
+// While false, the game still runs the old tutorial and nothing reads the story state except the save.
+// The quest system / opening scene pieces flip it when they replace the tutorial.
+export const STORY_FLOW_ENABLED = false;
+
+// ---- Chapters and layers ----
+
+export interface Chapter {
+  /** 1-based chapter number. */
+  number: number;
+  /** First and last layer of the chapter, 1-based (chapter 1 = layers 1-10). */
+  firstLayer: number;
+  lastLayer: number;
+}
+
+export const CHAPTERS: Chapter[] = Array.from({ length: CHAPTER_COUNT }, (_, i) => ({
+  number: i + 1,
+  firstLayer: i * LAYERS_PER_CHAPTER + 1,
+  lastLayer: (i + 1) * LAYERS_PER_CHAPTER,
+}));
+
+const clampAsc = (totalAscensions: number): number =>
+  Number.isFinite(totalAscensions) ? Math.max(0, Math.floor(totalAscensions)) : 0;
+
+/** Chapter (1-5) that holds a layer (1-50). */
+export const getChapterOfLayer = (layer: number): Chapter =>
+  CHAPTERS[Math.min(CHAPTER_COUNT, Math.max(1, Math.ceil(layer / LAYERS_PER_CHAPTER))) - 1];
+
+/** Chapter the player is in now: the one holding the layer they are breaking. Chapter 5 from asc 40 on, also past 50. */
+export const getChapter = (totalAscensions: number): Chapter =>
+  getChapterOfLayer(Math.min(LAYER_COUNT, clampAsc(totalAscensions) + 1));
+
+export type StoryPosition =
+  /** Breaking `layer` (1-50). `layersBroken` = ascensions so far. */
+  | { kind: "layer"; chapter: Chapter; layer: number; layersBroken: number; isChapterEnd: boolean }
+  /** All 50 layers broken, the finale (the Core itself) is next. */
+  | { kind: "core"; layersBroken: number }
+  /** Finale won: Endless. `depth` matches getEndlessDepth in useGame.ts. */
+  | { kind: "abyss"; depth: number; layersBroken: number };
+
+export const getStoryPosition = (totalAscensions: number, finaleCompleted: boolean): StoryPosition => {
+  const asc = clampAsc(totalAscensions);
+  if (asc < LAYER_COUNT) {
+    const layer = asc + 1;
+    const chapter = getChapterOfLayer(layer);
+    return { kind: "layer", chapter, layer, layersBroken: asc, isChapterEnd: layer === chapter.lastLayer };
+  }
+  if (!finaleCompleted) return { kind: "core", layersBroken: LAYER_COUNT };
+  return { kind: "abyss", depth: asc - LAYER_COUNT, layersBroken: LAYER_COUNT };
+};
+
+/**
+ * True when the ascension the player is about to make ends a chapter (layer 10, 20, 30, 40, 50).
+ * The boss shown then is announced with the chapter's bossName (BossEncounter keeps its fight).
+ */
+export const isChapterBossAscension = (totalAscensions: number): boolean => {
+  const pos = getStoryPosition(totalAscensions, false);
+  return pos.kind === "layer" && pos.isChapterEnd;
+};
+
+// ---- Names ----
+
+export const getChapterName = (chapter: Chapter, language: Language): string =>
+  pick6(language, CHAPTER_TEXT[chapter.number - 1].name);
+export const getChapterTagline = (chapter: Chapter, language: Language): string =>
+  pick6(language, CHAPTER_TEXT[chapter.number - 1].tagline);
+export const getChapterBossName = (chapter: Chapter, language: Language): string =>
+  pick6(language, CHAPTER_TEXT[chapter.number - 1].bossName);
+export const getLayerName = (layer: number, language: Language): string => {
+  const chapter = getChapterOfLayer(layer);
+  const index = Math.min(LAYERS_PER_CHAPTER, Math.max(1, layer - chapter.firstLayer + 1)) - 1;
+  return pick6(language, CHAPTER_TEXT[chapter.number - 1].layers[index]);
+};
+/** Name of what the player is breaking now: a layer, the Core, or the Abyss. */
+export const getTargetName = (pos: StoryPosition, language: Language): string =>
+  pos.kind === "layer" ? getLayerName(pos.layer, language) : pick6(language, pos.kind === "core" ? CORE_TARGET_NAME : ABYSS_NAME);
+
+// ---- Save slice ----
+
+export const STORY_VERSION = 1;
+
+export interface StoryState {
+  version: number;
+  /** false only for a brand new save: the opening scene plays once. */
+  openingDone: boolean;
+  /** Chapter numbers whose intro scene was already shown. */
+  chaptersSeen: number[];
+  /** Quest ids already paid out (or found already true on load, so never paid). */
+  questsDone: string[];
+  /** The demo's end-of-chapter scene was shown (demo only; the full game ignores it). */
+  demoCliffhangerSeen: boolean;
+}
+
+export const INITIAL_STORY: StoryState = {
+  version: STORY_VERSION,
+  openingDone: false,
+  chaptersSeen: [],
+  questsDone: [],
+  demoCliffhangerSeen: false,
+};
+
+/** What migrateStory needs from the rest of the save. */
+export interface StoryLoadContext {
+  totalAscensions: number;
+  totalClicks: number;
+  /** Any upgrade with count > 0 in the save. */
+  ownsAnyUpgrade: boolean;
+}
+
+/** Old save with any progress: such players never see the opening scene. */
+export const hasRealProgress = (ctx: StoryLoadContext): boolean =>
+  clampAsc(ctx.totalAscensions) > 0 || (Number(ctx.totalClicks) || 0) > 0 || ctx.ownsAnyUpgrade;
+
+const uniqueInts = (value: unknown, min: number, max: number): number[] =>
+  Array.isArray(value)
+    ? Array.from(new Set(value.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max))).sort((a, b) => a - b)
+    : [];
+const uniqueStrings = (value: unknown): string[] =>
+  Array.isArray(value) ? Array.from(new Set(value.filter((s): s is string => typeof s === "string" && s.length > 0))) : [];
+
+/** Chapters 1..current, so an old save does not replay the intros of chapters it already played. */
+const chaptersUpTo = (totalAscensions: number): number[] =>
+  Array.from({ length: getChapter(totalAscensions).number }, (_, i) => i + 1);
+
+/**
+ * Load the story slice. Rules (see /mnt/project-files/datafall/v1.05-yeni-akis/1-kod-ve-kayit-incelemesi.md):
+ * - no slice + no progress: new player, the opening plays;
+ * - no slice + any progress (v1.04/v1.05 save, old demo save, test-build import): opening done, every chapter
+ *   up to the current one counts as seen, no quests done yet (quests that are already true get marked done
+ *   without reward by the quest system);
+ * - a slice: kept as saved, cleaned. A player who quits halfway through the opening at ascension 0 sees it
+ *   again; from ascension 1 on, or when the flag is damaged and the save has progress, the opening counts as done.
+ */
+export const migrateStory = (saved: unknown, ctx: StoryLoadContext): StoryState => {
+  const progress = hasRealProgress(ctx);
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    return progress
+      ? { ...INITIAL_STORY, openingDone: true, chaptersSeen: chaptersUpTo(ctx.totalAscensions) }
+      : { ...INITIAL_STORY };
+  }
+  const raw = saved as Partial<Record<keyof StoryState, unknown>>;
+  return {
+    version: STORY_VERSION,
+    openingDone: raw.openingDone === true || clampAsc(ctx.totalAscensions) > 0 || (typeof raw.openingDone !== "boolean" && progress),
+    chaptersSeen: uniqueInts(raw.chaptersSeen, 1, CHAPTER_COUNT),
+    questsDone: uniqueStrings(raw.questsDone),
+    demoCliffhangerSeen: raw.demoCliffhangerSeen === true,
+  };
+};

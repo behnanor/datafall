@@ -1,0 +1,1 @@
+{ "_note": "finale won, Endless depth 7", "economyVersion": 103, "stats": { "totalClicks": 250000, "totalAscensions": 57 }, "finale": { "completed": true }, "upgrades": [{ "id": "unlock_click_upgrades", "count": 1 }], "tutorial": { "skipped": true, "currentPhase": 0, "completedObjectives": [], "version": 2 } }

@@ -1,0 +1,1 @@
+{ "_note": "v1.04 demo save (limit was 1), imported into the full game", "saveNamespace": "cyberpunk_clicker_save_v13_demo", "economyVersion": 103, "stats": { "totalClicks": 900, "totalAscensions": 1 }, "upgrades": [{ "id": "unlock_click_upgrades", "count": 1 }], "tutorial": { "skipped": true, "currentPhase": 0, "completedObjectives": [], "version": 2 } }

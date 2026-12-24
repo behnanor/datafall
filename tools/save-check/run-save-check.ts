@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { finishLegacyTutorial, migrateTutorial } from '../../client/src/lib/useGame';
 import {
-  getChapter, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
+  formatDepth, getBreachLabel, getChapter, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
   type StoryState,
 } from '../../client/src/lib/story';
 
@@ -100,6 +100,11 @@ for (const [asc, won, want, chapter, boss] of table) {
   check(`table asc ${asc}`, getChapter(asc).number === chapter, `chapter ${getChapter(asc).number}, expected ${chapter}`);
   check(`table asc ${asc}`, isChapterBossAscension(asc) === boss, `chapter boss ${isChapterBossAscension(asc)}`);
 }
+// Chapter bosses: the Architect only at layer 50.
+const bosses = [9, 19, 29, 39, 49].map(a => getChapterBossText(a)[0]);
+console.log(`  chapter bosses: ${bosses.join(', ')}; button "${getBreachLabel('en')}" / "${getBreachLabel('tr')}", ${formatDepth(getStoryPosition(3, false), 'tr')}, ${formatDepth(getStoryPosition(57, true), 'en')}`);
+check('chapter bosses', bosses.indexOf('The Architect') === 4 && bosses.lastIndexOf('The Architect') === 4, bosses.join(', '));
+check('depth label', formatDepth(getStoryPosition(3, false), 'en') === 'Depth 3 / 50', formatDepth(getStoryPosition(3, false), 'en'));
 const names = new Set(Array.from({ length: 50 }, (_, i) => getLayerName(i + 1, 'en')));
 check('layer names', names.size === 50, `${names.size} unique English layer names, expected 50`);
 

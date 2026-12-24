@@ -134,6 +134,11 @@ export default function RoomCanvas({
     ? { links: roomGrid.links, taps: roomGrid.taps, hot: roomGrid.machines.filter(m => m.overheated).map(m => m.upgradeId) }
     : null), [roomGrid]);
   const gridKey = gridView ? JSON.stringify(gridView) : '';
+  // Machines first: the grid's light bridges, tap rings and heat read the machines' tiles and tower heights.
+  useEffect(() => {
+    sceneRef.current?.setMachines(machines, colors);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [machinesKey, colors]);
   useEffect(() => {
     sceneRef.current?.setGrid(gridView, editMode ? 1.6 : 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,10 +146,6 @@ export default function RoomCanvas({
   useEffect(() => { sceneRef.current?.setTheme(themeColors); }, [themeColors]);
   useEffect(() => { sceneRef.current?.setAscension(ascensionLevel); }, [ascensionLevel]);
   useEffect(() => { sceneRef.current?.setReduced(reduceSceneGlow); }, [reduceSceneGlow]);
-  useEffect(() => {
-    sceneRef.current?.setMachines(machines, colors);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [machinesKey, colors]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" data-testid="room-canvas" />;
 }

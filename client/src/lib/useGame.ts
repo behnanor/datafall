@@ -1,7 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
-import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, recordLayerSeconds, type StoryState } from './story';
+import { INITIAL_STORY, STORY_FLOW_ENABLED, isChapterBossAscension, migrateStory, recordLayerSeconds, type StoryState } from './story';
 import { FIRST_EVENT_AFTER_QUEST, makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
 import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
 import { markTiming } from './testTiming';
@@ -9904,7 +9904,9 @@ useEffect(() => {
     const buyMode: AutoBuyMode = fullAutomation ? automation.autoBuyMode : 'cheapest';
     if (fullAutomation && automation.autoAscend && !pickupSpawningPaused && !sandboxActiveRef.current) {
       const required = getAscensionCost(stats.totalAscensions);
-      if (resources.crypto.amount >= required * automation.autoAscendMultiple && !isSpecialBoss(stats.totalAscensions)) {
+      // v1.05: chapter bosses (layers 10/20/30/40 and the Architect at 50) have their own fights and story intros,
+      // so like special bosses they wait for the player's BREACH instead of being skipped.
+      if (resources.crypto.amount >= required * automation.autoAscendMultiple && !isSpecialBoss(stats.totalAscensions) && !isChapterBossAscension(stats.totalAscensions)) {
         // Auto-ascend counts as a won boss fight (the loot box is still granted). Special bosses must be fought.
         ascendVictory();
         return;

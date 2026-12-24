@@ -138,5 +138,13 @@ export const FIGHT_TEXT = {
     "Открывается после слоя 10.",
     "第 10 层之后解锁。",
   ] as L6,
+  autoChapterBoss: [
+    "Chapter bosses are fought by hand.",
+    "Bölüm boss'larıyla elle dövüşülür.",
+    "Chefes de capítulo são enfrentados à mão.",
+    "Los jefes de capítulo se pelean a mano.",
+    "С боссами глав нужно сражаться вручную.",
+    "章节首领需要亲手战斗。",
+  ] as L6,
   autoRunning: ["MACHINES ARE FIGHTING", "MAKİNELER DÖVÜŞÜYOR", "AS MÁQUINAS ESTÃO LUTANDO", "LAS MÁQUINAS ESTÁN LUCHANDO", "МАШИНЫ СРАЖАЮТСЯ", "机器正在战斗"] as L6,
 };

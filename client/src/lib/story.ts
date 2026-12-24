@@ -14,9 +14,9 @@ export const LAYER_COUNT = 50; // same as FINALE_UNLOCK_ASCENSION in useGame.ts
 export const LAYERS_PER_CHAPTER = 10;
 export const CHAPTER_COUNT = LAYER_COUNT / LAYERS_PER_CHAPTER;
 
-// While false, the game still runs the old tutorial and nothing reads the story state except the save.
-// The quest system / opening scene pieces flip it when they replace the tutorial.
-export const STORY_FLOW_ENABLED = false;
+// v1.05 new flow: opening scene + quests replace the old tutorial, contracts and Next goal.
+// Set false to get the old tutorial back (the `story` save slice is still written either way).
+export const STORY_FLOW_ENABLED = true;
 
 // ---- Chapters and layers ----
 

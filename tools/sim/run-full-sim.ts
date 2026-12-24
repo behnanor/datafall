@@ -166,7 +166,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
     if (FLOW && OPT.quests) {
       const owned: Record<string, number> = {};
       for (const u of ups) owned[u.id] = u.count;
-      const snap = { totalAscensions: asc, totalClicks: CLICKS_PER_S * t, data, credits, crypto, dataPerSecond: rates.data, cryptoPerSecond: rates.crypto, layerCost: need, owned };
+      const snap = { totalAscensions: asc, totalClicks: CLICKS_PER_S * t, manualSells, data, credits, crypto, dataPerSecond: rates.data, cryptoPerSecond: rates.crypto, layerCost: need, owned };
       const board = getQuestBoard(snap, questsDone);
       if (board.toComplete.length) {
         const rw = sumQuestRewards(snap, board.toComplete);

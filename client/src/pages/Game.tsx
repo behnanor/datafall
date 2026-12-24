@@ -1811,6 +1811,7 @@ export default function GamePage() {
     upgrades,
     totalAscensions: stats.totalAscensions,
     totalClicks: stats.totalClicks,
+    manualSells: stats.manualSells ?? 0,
     completeQuests,
     onQuestDone: () => playSound('job_claim'),
   });
@@ -1819,7 +1820,7 @@ export default function GamePage() {
     [questsOn, stats.totalAscensions, language],
   );
   const questReveal = useMemo(
-    () => getPanelReveal(makeQuestSnapshot({ resources, upgrades, totalAscensions: stats.totalAscensions, totalClicks: stats.totalClicks, layerCost }), story.questsDone, resources.prestige.amount),
+    () => getPanelReveal(makeQuestSnapshot({ resources, upgrades, totalAscensions: stats.totalAscensions, totalClicks: stats.totalClicks, manualSells: stats.manualSells ?? 0, layerCost }), story.questsDone, resources.prestige.amount),
     // Only the thresholds matter; recompute when a quest completes or the run changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [story.questsDone, stats.totalAscensions, resources.credits.amount > 0, resources.prestige.amount > 0],
@@ -1829,7 +1830,7 @@ export default function GamePage() {
   const tutorialHighlight = useMemo(() => {
     if (STORY_FLOW_ENABLED) {
       // Quest system: only the active quest points at something (player review: one guide).
-      const target = questsOn ? questBoard.active?.def.target ?? null : null;
+      const target = questsOn ? questBoard.active?.target ?? null : null;
       return target === 'click_tab' ? 'click_tab' : target;
     }
     if (tutorialOff || isTutorialComplete) return null;

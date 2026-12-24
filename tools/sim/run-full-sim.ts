@@ -28,12 +28,20 @@ import {
   SKILLS, getSkillStatus, getSkillRunMods, getDataInterest, getReplicationTarget, getCascadeTarget, CHAIN_REACTION_SECONDS,
   LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, FINAL_SPRINT_THRESHOLD, type SkillId, type SkillPath,
 } from '../../client/src/lib/skillTree';
+import { STORY_FLOW_ENABLED } from '../../client/src/lib/story';
+import { isClickTabRevealed, isMiningRevealed, isAutoSellActive, CLICK_UNLOCK_ID, MINING_UNLOCK_ID } from '../../client/src/lib/firstHour';
+import { AUTO_SELL_UNLOCK_ASCENSION } from '../../client/src/lib/useGame';
 
 // What-if knobs for tuning: ABYSSMULT (Abyss Core cost growth), ABYSSPCT (its % per level), BOONPCT (Surge/Deep Ledger %).
 if (process.env.ABYSSMULT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.costMultiplier = Number(process.env.ABYSSMULT);
 if (process.env.ABYSSPCT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.effect.value = Number(process.env.ABYSSPCT);
 if (process.env.BOONPCT) for (const b of ABYSS_BOONS) { if (b.productionBoost) b.productionBoost = Number(process.env.BOONPCT); if (b.cryptoBoost) b.cryptoBoost = Number(process.env.BOONPCT); }
 const env = (k: string, d = '1') => (process.env[k] ?? d) !== '0';
+// v1.05 new flow (firstHour.ts): FLOW=1 grants the Click/Mining tabs by the game's rules instead of buying them and
+// turns on pay-with-data after the first manual sale. Default follows STORY_FLOW_ENABLED in story.ts.
+const FLOW = env('FLOW', STORY_FLOW_ENABLED ? '1' : '0');
+// DECIDE=<s>: seconds between buying decisions (a new player looks at the shop every ~15 s). PHASES=1: run-0 timeline.
+const DECIDE = Math.max(1, Number(process.env.DECIDE ?? 1));
 const mode = (process.argv[2] || 'active') as 'active' | 'casual' | 'idle';
 const stopAsc = Number(process.argv[3] || 50);
 // PREMERGE=1 approximates v1.04 before PRs #8-#12: no protocols/events/contract share, no Paragon III/Abyss Core/boons.
@@ -67,6 +75,7 @@ const rng = (seed: number) => { let s = (seed * 2654435761 + 1) >>> 0; return ()
 const prestige = PRESTIGE_UPGRADES.map(p => ({ ...p, count: 0 }));
 const paragon: Record<string, number> = {};
 const boons: AbyssBoonId[] = [];
+let manualSells = 0;
 let prestigeBank = 0, asc = 0, totalT = 0, prevProtocol: RunProtocolId | null = null;
 let finaleDone = false, finaleFails = 0, signalCleared = false;
 const stats = { contractCrypto: 0, contractPrestige: 0, eventCount: 0, bossWins: 0, bossLosses: 0, prestigeLostToDefeat: 0, protocolPicks: {} as Record<string, number> };
@@ -88,6 +97,10 @@ const rollFirst = (r: () => number, rate: number) => {
 function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BASE_CRYPTO_VALUE): RunResult {
   const ups: Upgrade[] = (INITIAL_STATE.upgrades as Upgrade[]).map(u => ({ ...u, count: asc > 0 && (u.id === 'unlock_click_upgrades' || u.id === 'unlock_crypto_mining' || u.id === 'zero_day') ? 1 : 0 }));
   const get = (id: string) => ups.find(u => u.id === id)!;
+  // Manual Convert before pay-with-data is on: the player sells, then buys at the next decision.
+  let soldPending = false;
+  const phaseLog: string[] = [], firstBuy = new Set<string>();
+  let halfAt = 0;
   const startData = getHeadStartData(prestige, asc) * Number(process.env.HEADMULT ?? 1);
   let data = startData, credits = 0, crypto = 0;
   const need = getAscensionCost(asc);
@@ -104,7 +117,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   let nextEventIn = rollFirst(r, baseMods.eventRate);
   let lastEv: NetworkEventId | null = null;
   // contracts: a set every 60 s from the start of the run (claim the crypto ones, then refresh)
-  let contractSetsLeft = OPT.contracts ? CONTRACT_SETS : 0, nextContractAt = 30, cCrypto = 0, cPrestige = 0;
+  // New flow: no contracts in run 0 (the first-run goals replace them).
+  let contractSetsLeft = OPT.contracts && !(FLOW && asc === 0) ? CONTRACT_SETS : 0, nextContractAt = 30, cCrypto = 0, cPrestige = 0;
   let mods = baseMods;
   let rates = { data: 0, credits: 0, crypto: 0 };
   const skills = learnedAt(asc);
@@ -139,6 +153,13 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
       }
       if (!sprint && skills.includes('final_sprint') && crypto >= need * FINAL_SPRINT_THRESHOLD) { sprint = true; recompute(); }
     }
+    if (FLOW) {
+      const snap = { totalAscensions: asc, dataPerSecond: rates.data, upgrades: ups };
+      for (const [id, open, label] of [[CLICK_UNLOCK_ID, isClickTabRevealed, 'Click tab'], [MINING_UNLOCK_ID, isMiningRevealed, 'Mining tab']] as const) {
+        if (get(id).count === 0 && open(snap)) { get(id).count = 1; if (asc === 0) phaseLog.push(`${(t / 60).toFixed(1)}m ${label}`); }
+      }
+    }
+    if (!halfAt && crypto >= need / 2) halfAt = t;
     // ---- contracts ----
     if (contractSetsLeft > 0 && t >= nextContractAt) {
       contractSetsLeft--; nextContractAt = t + 60;
@@ -175,6 +196,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
       }
     }
     // ---- greedy buying (sell data for Nodes when needed) ----
+    if (t % DECIDE !== 0) continue;
+    const autoSell = isAutoSellActive(asc, manualSells, FLOW, AUTO_SELL_UNLOCK_ASCENSION);
     const dataPerNode = pb.nodeConversionDataCost / (sellBase * mods.sell) * Number(process.env.SELLPENALTY || 1);
     for (let k = 0; k < 30; k++) {
       let best: { u: Upgrade; c: Record<string, number>; score: number } | null = null;
@@ -184,7 +207,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
         if (!open) continue;
         const c = costOf(u);
         const dataCost = (c.data || 0) + Math.max(0, (c.credits || 0) - credits) * dataPerNode;
-        if (u.effect.type === 'unlock') { if (u.count === 0 && data >= dataCost) { best = { u, c, score: -1 }; break; } continue; }
+        if (u.effect.type === 'unlock') { if (FLOW) continue; if (u.count === 0 && data >= dataCost) { best = { u, c, score: -1 }; break; } continue; }
         let gain = 0;
         if (u.effect.type === 'production') { u.count++; gain = getEffectiveValue(u); u.count--; if (u.effect.resource === 'crypto') gain *= CRYPTO_VALUE; }
         else if (u.effect.type === 'click') gain = CLICKS_PER_S * u.effect.value * clickBoost;
@@ -197,9 +220,14 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
       const dataCost = (best.c.data || 0) + Math.max(0, (best.c.credits || 0) - credits) * dataPerNode;
       if (data < dataCost) break;
       const cr = best.c.credits || 0;
-      if (credits < cr) { data -= (cr - credits) * dataPerNode; credits = cr; }
+      if (credits < cr) {
+        data -= (cr - credits) * dataPerNode; credits = cr;
+        if (!autoSell && !soldPending) { soldPending = true; manualSells++; if (asc === 0) phaseLog.push(`${(t / 60).toFixed(1)}m sell`); break; }
+      }
+      soldPending = false;
       credits -= cr; data -= best.c.data || 0;
       best.u.count++;
+      if (asc === 0 && !firstBuy.has(best.u.id)) { firstBuy.add(best.u.id); phaseLog.push(`${(t / 60).toFixed(1)}m ${best.u.id}`); }
       if (skills.includes('cascade_build')) { const below = getCascadeTarget(ups, best.u.id); if (below) below.count++; }
       const gap = t - lastBuy; if (gap > longestGap) { longestGap = gap; gapAt = lastBuy; }
       lastBuy = t;
@@ -207,6 +235,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
     }
   }
   evMods = null; recompute();
+  if (asc === 0 && process.env.PHASES) console.log(`   run0: ${phaseLog.join(' | ')} | 50% crypto ${(halfAt / 60).toFixed(1)}m | end ${(t / 60).toFixed(1)}m | crypto/s ${rates.crypto.toFixed(1)} data/s ${rates.data.toFixed(0)}`);
   if (process.env.DEBUGRUN) console.log(`   [asc ${asc}] start data ${startData.toExponential(2)} need ${need.toExponential(2)} end data/s ${rates.data.toExponential(2)} crypto/s ${rates.crypto.toExponential(2)} t=${t}s machines ${ups.filter(u => u.count > 0).map(u => u.id + ":" + u.count).join(" ")}`);
   return { t, crypto, longestGap, gapAt, events: nEvents, contractCrypto: cCrypto, contractPrestige: cPrestige };
 }

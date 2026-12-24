@@ -792,9 +792,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
               )}
               
               <div className="bg-slate-900/50 rounded-lg p-4 space-y-2 border border-slate-700">
-                {autoActive ? (
-                  <p className="text-sm text-emerald-300" data-testid="auto-fight-rule">{pick6(language, FIGHT_TEXT.autoDesc)}</p>
-                ) : fightStyle !== 'classic' ? (
+                {autoActive ? null : fightStyle !== 'classic' ? (
                   <div className="space-y-1 text-left" data-testid="fight-style-rule">
                     <p className="flex items-center gap-2 text-sm font-bold text-fuchsia-200">
                       <Target className="w-4 h-4" />
@@ -833,13 +831,13 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 </p>
                 </>)}
                 <p className="text-xs text-muted-foreground">
-                  {l(
+                  {(weakSpotsOn ? (x: string) => x : (x: string) => x.replace(/ \| [^|]*$/, ''))(l(
                     `Battle Timer: ${timeLimit}s | Click Power: ${Math.round(damagePerClick)} | Weak Spot: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Savaş Sayacı: ${timeLimit}sn | Tıklama Gücü: ${Math.round(damagePerClick)} | Zayıf Nokta: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Tempo de Batalha: ${timeLimit}s | Poder de Clique: ${Math.round(damagePerClick)} | Ponto Fraco: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Temporizador de Combate: ${timeLimit}s | Poder de Clic: ${Math.round(damagePerClick)} | Punto Debil: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
                     `Таймер боя: ${timeLimit}с | Сила клика: ${Math.round(damagePerClick)} | Слабая точка: ${Math.round(damagePerClick * weakSpotMultiplier)}`,
-                  )}
+                  ))}
                 </p>
                 {powerMultiplier > 1 && (
                   <p className="text-xs text-emerald-300" data-testid="boss-power-bonus">

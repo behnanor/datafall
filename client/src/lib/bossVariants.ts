@@ -57,6 +57,8 @@ export interface BossVariant {
 }
 
 export const SIGNAL_BOSS_ASCENSION = 45;
+export const FIRST_MODIFIER_TARGET = 6;
+const FIRST_CHAPTER_BOSS_TARGET = 10;
 const FINALE_ASCENSION = 50;
 export const ECHO_EVERY_DEPTHS = 10;
 // Reward multipliers on the ascension's prestige gain.
@@ -109,7 +111,13 @@ export const getBossVariant = (currentAscensions: number): BossVariant => {
     const tier = depth / ECHO_EVERY_DEPTHS;
     return { kind: "echo", depth, modifiers: pickModifiers(target, Math.min(3, 1 + Math.floor(tier / 2))) };
   }
-  const count = target >= 30 ? 2 : target >= 10 ? 1 : 0;
+  // v1.05: the first modifier comes at layer 6 (was 10). The layer-10 boss stays plain: it is the first chapter boss
+  // and brings in its own new fight (Shield Relays, lib/bossFights.ts).
+  // Chapter bosses (layers 20/30/40) carry at most one modifier on top of their fight; the Architect (50) none.
+  const chapterBoss = target <= FINALE_ASCENSION && target % 10 === 0;
+  const count = target === FIRST_CHAPTER_BOSS_TARGET || target === FINALE_ASCENSION ? 0
+    : chapterBoss ? 1
+      : target >= 30 ? 2 : target >= FIRST_MODIFIER_TARGET ? 1 : 0;
   return { kind: "normal", modifiers: pickModifiers(target, count) };
 };
 

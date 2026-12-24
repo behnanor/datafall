@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
+import { getUiIcon } from "@/lib/uiArt";
 import { GitBranch, Cpu, Bitcoin, MousePointerClick, Filter, Zap, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { localizeInlineText, localizeText, useI18n, type Language } from "@/lib/i18n";
@@ -457,15 +458,10 @@ export function UpgradePathVisualizer({ upgrades, resources, buttonClassName }: 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={`gap-2 border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-500 ${buttonClassName || ""}`}
-          data-testid="button-upgrade-path"
-        >
-          <GitBranch className="h-4 w-4" />
-          {localizePathUiText(language, "Upgrade Paths", "Yükseltme Hatları", "Rotas de Melhoria", "Rutas de Mejora", "Линии улучшений", "升级路线")}
-        </Button>
+        <button type="button" className={buttonClassName ?? 'df-tile df-c-cyan'} data-testid="button-upgrade-path">
+          <img src={getUiIcon('paths')} alt="" draggable={false} />
+          <span>{localizePathUiText(language, "Upgrade Paths", "Yükseltme Hatları", "Rotas de Melhoria", "Rutas de Mejora", "Линии улучшений", "升级路线")}</span>
+        </button>
       </DialogTrigger>
 
       <DialogContent className="max-w-5xl max-h-[88vh] bg-background/95 backdrop-blur-xl border-purple-500/30">

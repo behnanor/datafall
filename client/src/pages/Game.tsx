@@ -179,7 +179,10 @@ export default function GamePage() {
       resetGame, setFullscreen, setWindowed, 
       saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
     } = useGame();
-  usePublishLiveResources(resources.data.amount, resources.credits.amount, resources.data.perSecond);
+  usePublishLiveResources({
+    data: resources.data.amount, credits: resources.credits.amount, crypto: resources.crypto.amount,
+    dataPerSecond: resources.data.perSecond, creditsPerSecond: resources.credits.perSecond, cryptoPerSecond: resources.crypto.perSecond,
+  });
 
   const currentTutorialPhase = useMemo(() => getCurrentTutorialPhase(), [getCurrentTutorialPhase]);
   const currentUtcCycleKey = useMemo(() => getCurrentUtcDateStamp(), []);
@@ -2354,7 +2357,7 @@ export default function GamePage() {
             setUserClosedLeftPanel(false);
           }
         }}
-        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-16 bg-card/90 hover:bg-card border border-border/50 rounded-r-lg flex items-center justify-center transition-all duration-200 hover:w-8 group backdrop-blur-sm shadow-lg"
+        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-r-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
         animate={{ left: leftPanelOpen ? 320 : 0 }}
         transition={{ duration: 0.3, ease: "easeInOut" }}
         data-testid="button-toggle-left-panel"
@@ -2474,7 +2477,7 @@ export default function GamePage() {
             setUserClosedRightPanel(false);
           }
         }}
-        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-16 bg-card/90 hover:bg-card border border-border/50 rounded-l-lg flex items-center justify-center transition-all duration-200 hover:w-8 group backdrop-blur-sm shadow-lg"
+        className="fixed top-1/2 -translate-y-1/2 z-50 w-6 h-20 bg-[#0c1226] border border-cyan-400/35 rounded-l-lg flex items-center justify-center transition-all duration-200 hover:w-8 hover:border-cyan-300 group"
         animate={{ right: rightPanelOpen ? 384 : 0 }}
         transition={{ duration: 0.3, ease: "easeInOut" }}
         data-testid="button-toggle-right-panel"

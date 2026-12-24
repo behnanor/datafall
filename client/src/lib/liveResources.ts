@@ -6,10 +6,13 @@ import { useLayoutEffect, useSyncExternalStore } from 'react';
 export interface LiveResources {
   data: number;
   credits: number;
+  crypto: number;
   dataPerSecond: number;
+  creditsPerSecond: number;
+  cryptoPerSecond: number;
 }
 
-let current: LiveResources = { data: 0, credits: 0, dataPerSecond: 0 };
+let current: LiveResources = { data: 0, credits: 0, crypto: 0, dataPerSecond: 0, creditsPerSecond: 0, cryptoPerSecond: 0 };
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -20,16 +23,16 @@ function subscribe(listener: () => void) {
 }
 
 function publish(next: LiveResources) {
-  if (next.data === current.data && next.credits === current.credits && next.dataPerSecond === current.dataPerSecond) return;
+  if ((Object.keys(next) as (keyof LiveResources)[]).every((key) => next[key] === current[key])) return;
   current = next;
   listeners.forEach((listener) => listener());
 }
 
 /** Called by the screen that owns the game state, once per render. */
-export function usePublishLiveResources(data: number, credits: number, dataPerSecond: number) {
+export function usePublishLiveResources({ data, credits, crypto, dataPerSecond, creditsPerSecond, cryptoPerSecond }: LiveResources) {
   useLayoutEffect(() => {
-    publish({ data, credits, dataPerSecond });
-  }, [data, credits, dataPerSecond]);
+    publish({ data, credits, crypto, dataPerSecond, creditsPerSecond, cryptoPerSecond });
+  }, [data, credits, crypto, dataPerSecond, creditsPerSecond, cryptoPerSecond]);
 }
 
 export function useLiveResource(key: keyof LiveResources): number {

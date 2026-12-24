@@ -1,12 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/tektur/wght.css";
+@import "@fontsource-variable/sofia-sans-semi-condensed/wght.css";
+@import "./styles/ui.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: 'Inter', 'Segoe UI', sans-serif;
-  --font-display: 'Inter', 'Segoe UI', 'Tahoma', sans-serif;
-  --font-mono: 'Cascadia Mono', 'Consolas', 'Inter', 'Segoe UI', monospace;
+  /* Both fonts ship with the game (no download) and cover Latin, Turkish and Cyrillic; Chinese uses the system font. */
+  --font-sans: 'Sofia Sans Semi Condensed Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --font-display: 'Tektur Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Sofia Sans Semi Condensed Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
@@ -58,22 +62,6 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-display;
   }
-}
-
-/* Custom Scrollbar for that "App" feel */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: hsl(230 25% 5%);
-}
-::-webkit-scrollbar-thumb {
-  background: hsl(230 25% 20%);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: hsl(230 25% 30%);
 }
 
 /* CRT Scanline Effect Overlay */

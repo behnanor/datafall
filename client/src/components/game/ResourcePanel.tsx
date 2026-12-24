@@ -32,15 +32,14 @@ const CHALLENGE_TEXT: Record<ChallengeId, { name: LocalizedTuple; rule: Localize
 };
 import type { SteamLeaderboardEntry } from "@/lib/steamIntegration";
 import { Button } from "@/components/ui/button";
-import { Database, Cpu, Coins, ArrowRightLeft, Settings, Crown, RotateCcw, Trophy, BarChart3, AlertTriangle, Sparkles, Keyboard, Rocket, GitBranch } from "lucide-react";
-import { motion } from "framer-motion";
+import { AlertTriangle, ChevronsUp, Keyboard, Lock, RotateCcw } from "lucide-react";
+import { getUiIcon } from "@/lib/uiArt";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { UpgradePathVisualizer } from "./UpgradePathVisualizer";
 import { CurrencyIcon } from "@/components/game/CurrencyIcon";
-import { localizeInlineText, upperForLanguage, useI18n } from "@/lib/i18n";
-import { getResourceLabel } from "@/lib/gameText";
+import { localizeInlineText, useI18n, type Language } from "@/lib/i18n";
 
 interface ResourcePanelProps {
   finaleCompleted?: boolean;
@@ -105,14 +104,15 @@ interface ResourcePanelProps {
   onOpenLeaderboard?: () => void;
 }
 
-const icons = {
-  data: Database,
-  silicon: Cpu,
-};
+function LockNote({ level }: { level: number }) {
+  const { language } = useI18n();
+  return <em className="flex items-center gap-1"><Lock className="h-3 w-3" />{pick6(language, ['Asc.', 'Yük.', 'Asc.', 'Asc.', 'Возн.', '飞升'])} {level}</em>;
+}
 
-const colors = {
-  data: "text-cyan-400",
-  silicon: "text-purple-400",
+/** Menu names are stored in capitals; the tiles use normal writing. */
+const sentenceCase = (text: string, language: Language) => {
+  const locale = language === 'tr' ? 'tr-TR' : language === 'zh-CN' ? 'zh-CN' : undefined;
+  return text.toLocaleLowerCase(locale).replace(/(^|\s)\S/g, letter => letter.toLocaleUpperCase(locale));
 };
 
 export const ResourcePanel = memo(function ResourcePanel({
@@ -239,189 +239,158 @@ export const ResourcePanel = memo(function ResourcePanel({
   };
   
   const fullAutomation = ascensionLevel >= AUTOMATION_UNLOCK_ASCENSION;
+  const convertAmounts = [1, 10, 100, 1000];
+  const lockedAt = (requirement: number) => t('resourcePanel.unlockAtAscension', { requirement, current: ascensionLevel });
   return (
-    <div className="w-80 bg-card/50 border-r border-border p-4 flex flex-col gap-4 backdrop-blur-md h-full z-10 shadow-xl overflow-y-auto"
-      style={{ display: 'flex', flexDirection: 'column' }}
-    >
-      <div className="space-y-2 rounded-lg border border-purple-500/25 bg-purple-950/10 p-3">
+    <div className="df-side df-side--left w-80 p-3 flex flex-col gap-3 h-full z-10 overflow-y-auto overflow-x-hidden">
+      <div className="flex shrink-0 items-center gap-2 px-1 pt-0.5">
+        <span className="font-display text-[23px] font-extrabold leading-none tracking-wide text-white" style={{ textShadow: '0 0 18px rgba(34, 211, 238, 0.65)' }}>
+          DATA<span className="text-cyan-300">FALL</span>
+        </span>
+        {ascensionLevel > 0 && (
+          <span className="df-badge df-c-violet" title={`${t('resourcePanel.currentAscension')} #${ascensionLevel}`} data-testid="ascension-badge">#{ascensionLevel}</span>
+        )}
+        <button type="button" onClick={onSettingsClick} aria-label={t('common.settings')} title={t('common.settings')}
+          className="ml-auto rounded-lg border border-slate-600/50 bg-slate-950/50 p-0.5 transition hover:border-cyan-300" data-testid="button-settings">
+          <img src={getUiIcon('settings')} alt="" className="h-8 w-8" draggable={false} />
+        </button>
+      </div>
+
+      <div className="df-panel df-c-violet shrink-0 space-y-2.5 p-3">
+        {!finaleCompleted && <NextGoal language={language} resources={resources} upgrades={upgrades} ascensionLevel={ascensionLevel} />}
+        {finaleCompleted && (
+          <div className="flex items-center justify-between gap-2 text-[13px]">
+            <span className="df-dim">{t('resourcePanel.required')}: <b className="df-num text-white">{formatNumber(ascensionCost)}</b> {t('common.crypto')}</span>
+            <span className={`font-semibold ${canAscend ? 'text-emerald-300' : 'text-violet-200/70'}`}>{canAscend ? t('common.ready') : t('common.locked')}</span>
+          </div>
+        )}
         <div className="flex gap-2">
-          <Button 
-            variant="outline"
-            size="sm"
-            className={`flex-1 text-xs h-8 px-3 font-mono bg-amber-500/10 border-amber-500/40 text-amber-300 hover:bg-amber-500/20 ${tutorialHighlight === 'prestige_button' ? 'tutorial-highlight' : ''}`}
+          <button
+            type="button"
+            onClick={handleAscendClick}
+            data-idle={!canAscend}
+            className={`df-btn-main h-12 min-w-0 flex-1 px-2 text-[16px] ${canAscend ? 'ascend-glow' : ''} ${tutorialHighlight === 'ascend_button' ? 'tutorial-highlight' : ''}`}
+            data-testid="button-ascend"
+          >
+            <ChevronsUp className="h-6 w-6 shrink-0" strokeWidth={3} />
+            <span className="truncate">{t('resourcePanel.ascend')}</span>
+          </button>
+          <button
+            type="button"
+            className={`df-btn-main df-c-amber h-12 shrink-0 gap-1 px-2.5 text-[17px] ${tutorialHighlight === 'prestige_button' ? 'tutorial-highlight' : ''}`}
+            data-idle="true"
             onClick={onOpenPrestige}
             title={`${pick6(language, ['Prestige', 'Prestij', 'Prestígio', 'Prestigio', 'Престиж', '声望'])}: ${getCurrencyHelpText('prestige', language)}`}
             data-testid="button-prestige-menu"
           >
-            <Crown className="w-5 h-5" />
-            <span className="ml-2 text-sm font-bold">{Math.floor(prestigeAmount)}</span>
-          </Button>
-          
-          <Button 
-            variant="outline"
-            size="sm"
-            onClick={handleAscendClick}
-            className={`flex-1 text-xs h-8 px-3 font-mono bg-purple-500/10 border-purple-500/40 text-purple-400 hover:bg-purple-500/20 ${canAscend ? 'ascend-glow' : ''} ${tutorialHighlight === 'ascend_button' ? 'tutorial-highlight' : ''}`}
-            data-testid="button-ascend"
-          >
-            <RotateCcw className="w-4 h-4 mr-1" /> {t('resourcePanel.ascend')}
-          </Button>
-        </div>
-        <div className="rounded-md border border-purple-500/30 bg-purple-950/20 px-2.5 py-1.5 text-xs font-mono text-purple-200/90 flex items-center justify-between gap-2 whitespace-nowrap">
-          <span className="min-w-0">
-            {t('resourcePanel.required')}: <span className="font-semibold text-purple-300">{formatNumber(ascensionCost)} {upperForLanguage(t('common.crypto'))}</span>
-          </span>
-          <span className={`font-semibold ${canAscend ? 'text-emerald-300' : 'text-purple-300/70'}`}>
-            {canAscend ? t('common.ready') : t('common.locked')}
-          </span>
-        </div>
-        {!finaleCompleted && <NextGoal language={language} resources={resources} upgrades={upgrades} ascensionLevel={ascensionLevel} />}
-        {ascensionLevel > 0 && (
-          <div className="rounded-md border border-fuchsia-500/30 bg-fuchsia-950/20 px-2.5 py-1.5 text-xs font-mono text-fuchsia-200/90 flex items-center justify-between">
-            <span>{t('resourcePanel.currentAscension')}</span>
-            <span className="font-semibold text-fuchsia-300">#{ascensionLevel}</span>
-          </div>
-        )}
-
-        <div>
-          <h2 className="text-xl font-bold tracking-wider text-primary">{t('resourcePanel.resources')}</h2>
-          <p className="text-xs text-muted-foreground uppercase tracking-widest">{t('resourcePanel.systemOnline')}</p>
+            <img src={getUiIcon('prestige')} alt="" className="h-9 w-9" draggable={false} />
+            <span className="text-white">{formatNumber(Math.floor(prestigeAmount))}</span>
+          </button>
         </div>
       </div>
 
-
-      <div className={`p-4 rounded-lg bg-gradient-to-br from-cyan-500/10 to-blue-500/10 border border-cyan-500/30 hover:border-cyan-500/50 transition-colors ${tutorialHighlight === 'data_display' ? 'tutorial-highlight' : ''}`}>
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-bold text-cyan-400 uppercase tracking-widest flex items-center gap-2">
-            <Database className="w-4 h-4" /> {t('common.data')} <CurrencyHelp kind="data" language={language} />
-          </h3>
+      <div className={`df-panel df-c-cyan shrink-0 p-3 ${tutorialHighlight === 'sell_button' ? 'tutorial-highlight' : ''}`}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="df-title">{t('resourcePanel.convertLabel')}</h3>
+          <span className="flex items-center gap-1 text-[13px] font-semibold text-slate-200">
+            <img src={getUiIcon('data')} alt="" className="h-5 w-5" />{formatNumber(conversionDataCost)}
+            <span className="df-dim px-0.5">→</span>
+            <img src={getUiIcon('nodes')} alt="" className="h-5 w-5" />{formatConversionOutput(1)}
+          </span>
         </div>
-        <div className="text-3xl font-mono font-bold text-cyan-300 transition-all duration-300 ease-out tabular-nums">
-          {formatNumber(Math.floor(resources.data.amount))}
-        </div>
-        <div className="text-xs font-mono text-cyan-400/70 mt-1 transition-all duration-300 tabular-nums">
-          +{formatNumber(resources.data.perSecond)}/s
-        </div>
+        <TooltipProvider>
+          <div className={`df-seg df-seg--act ${['convert', 'conversion'].includes(String(tutorialHighlight || '')) ? 'tutorial-highlight' : ''}`}>
+            {convertAmounts.map(amount => (
+              <Tooltip key={amount}>
+                <TooltipTrigger asChild>
+                  <button type="button" onClick={() => onSell('data', amount)} disabled={resources.data.amount < getConversionCost(amount)} data-testid={`button-convert-${amount}`}>
+                    {amount === 1000 ? '1K' : amount}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{`${formatNumber(getConversionCost(amount))} ${lowerDataLabel} → ${formatConversionOutput(amount)} ${lowerNodesLabel}`}</TooltipContent>
+              </Tooltip>
+            ))}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" className="df-c-amber" style={{ flexGrow: 1.4 }} onClick={() => onSellAll('data')} disabled={resources.data.amount < getConversionCost(1)} data-testid="button-convert-all">
+                  {t('resourcePanel.convertAll')}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{`${formatNumber(conversionDataCost)} ${lowerDataLabel} → ${formatConversionOutput(1)} ${lowerNodesLabel}`}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" className="df-c-green" onClick={() => setIsCustomConvertOpen(true)} aria-label={t('resourcePanel.customAmount')} data-testid="button-convert-custom">
+                  <Keyboard className="mx-auto h-4 w-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t('resourcePanel.customAmount')}</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
         {floaterPaceMultiplier < 0.98 && (
-          <div className="text-[10px] font-mono text-emerald-300/80 mt-0.5" data-testid="catchup-assist">
+          <div className="mt-2 text-[12.5px] text-emerald-300/90" data-testid="catchup-assist">
             {localizeInlineText(language, `Catch-up: floaters x${(1 / floaterPaceMultiplier).toFixed(1)} faster`, `Telafi: yüzenler x${(1 / floaterPaceMultiplier).toFixed(1)} daha hızlı`, `Recuperação: itens x${(1 / floaterPaceMultiplier).toFixed(1)} mais rápidos`, `Recuperación: objetos x${(1 / floaterPaceMultiplier).toFixed(1)} más rápido`, `Догоняющий бонус: бонусы x${(1 / floaterPaceMultiplier).toFixed(1)} быстрее`)}
           </div>
         )}
-        
-        <div className={`mt-3 pt-3 border-t border-cyan-500/30 ${tutorialHighlight === 'sell_button' ? 'tutorial-highlight' : ''}`}>
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1.5">
-              <ArrowRightLeft className="w-3 h-3 text-cyan-400" />
-              <span className="text-[10px] font-bold text-cyan-400 uppercase">{t('resourcePanel.convertLabel')}</span>
-            </div>
-            <span className="text-xs font-mono font-semibold tracking-wide text-cyan-200/90">
-              {formatNumber(conversionDataCost)} {upperForLanguage(t('common.data'))} = {formatConversionOutput(1)} {upperForLanguage(t('common.nodes'))}
-            </span>
-          </div>
-          <div className={`grid grid-cols-6 gap-1 rounded ${['sell_button','convert','conversion'].includes(String(tutorialHighlight || '')) ? 'tutorial-highlight' : ''}`}>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/60 font-mono px-1"
-                    onClick={() => onSell('data', 1)}
-                    disabled={resources.data.amount < getConversionCost(1)}
-                    data-testid="button-convert-1"
-                  >
-                    1
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{`${formatNumber(getConversionCost(1))} ${lowerDataLabel} -> ${formatConversionOutput(1)} ${lowerNodesLabel}`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/60 font-mono px-1"
-                    onClick={() => onSell('data', 10)}
-                    disabled={resources.data.amount < getConversionCost(10)}
-                    data-testid="button-convert-10"
-                  >
-                    10
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{`${formatNumber(getConversionCost(10))} ${lowerDataLabel} -> ${formatConversionOutput(10)} ${lowerNodesLabel}`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/60 font-mono px-1"
-                    onClick={() => onSell('data', 100)}
-                    disabled={resources.data.amount < getConversionCost(100)}
-                    data-testid="button-convert-100"
-                  >
-                    100
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{`${formatNumber(getConversionCost(100))} ${lowerDataLabel} -> ${formatConversionOutput(100)} ${lowerNodesLabel}`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/60 font-mono px-1"
-                    onClick={() => onSell('data', 1000)}
-                    disabled={resources.data.amount < getConversionCost(1000)}
-                    data-testid="button-convert-1000"
-                  >
-                    1K
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{`${formatNumber(getConversionCost(1000))} ${lowerDataLabel} -> ${formatConversionOutput(1000)} ${lowerNodesLabel}`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-amber-500/5 hover:bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:border-amber-500/60 font-mono font-bold px-1"
-                    onClick={() => onSellAll('data')}
-                    disabled={resources.data.amount < getConversionCost(1)}
-                    data-testid="button-convert-all"
-                  >
-                    {t('resourcePanel.convertAll')}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{`${formatNumber(conversionDataCost)} ${lowerDataLabel} -> ${formatConversionOutput(1)} ${lowerNodesLabel}`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-[10px] h-7 bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/60 font-mono px-1"
-                    onClick={() => setIsCustomConvertOpen(true)}
-                    data-testid="button-convert-custom"
-                  >
-                    <Keyboard className="w-3 h-3" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs">{t('resourcePanel.customAmount')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
       </div>
 
+      <nav className="grid shrink-0 grid-cols-3 gap-1.5">
+        <button type="button" className="df-tile df-c-green" onClick={onOpenSkillTree} disabled={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION || !onOpenSkillTree}
+          title={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION ? lockedAt(SKILL_TREE_UNLOCK_ASCENSION) : undefined} data-testid="button-skill-tree">
+          <img src={getUiIcon('skill_tree')} alt="" draggable={false} />
+          <span>{pick6(language, SKILL_TREE_UI.title)}</span>
+          {ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION && <LockNote level={SKILL_TREE_UNLOCK_ASCENSION} />}
+          {canLearnSkill && <i className="df-badge not-italic" data-testid="skill-tree-badge">!</i>}
+        </button>
+        <button type="button" className={`df-tile df-c-pink ${tutorialHighlight === 'cosmetics_button' ? 'tutorial-highlight' : ''}`} onClick={onCosmeticsClick} data-testid="button-cosmetics">
+          <img src={getUiIcon('cosmetics')} alt="" draggable={false} />
+          <span>{pick6(language, ['Cosmetics', 'Kozmetik', 'Cosméticos', 'Cosméticos', 'Косметика', '装扮'])}</span>
+        </button>
+        <button type="button" className="df-tile df-c-amber" onClick={onAchievementsClick} data-testid="button-achievements">
+          <img src={getUiIcon('achievements')} alt="" draggable={false} />
+          <span>{pick6(language, ['Achievements', 'Başarımlar', 'Conquistas', 'Logros', 'Достижения', '成就'])}</span>
+          <em>{achievementCount.unlocked}/{achievementCount.total}</em>
+          {unclaimedAchievements > 0 && <i className="df-badge not-italic">{unclaimedAchievements > 9 ? '9+' : unclaimedAchievements}</i>}
+        </button>
+        <button type="button" className="df-tile df-c-red" onClick={onCryptoRelicsClick} disabled={!cryptoRelicShopUnlocked || !onCryptoRelicsClick}
+          title={cryptoRelicShopUnlocked ? undefined : lockedAt(cryptoRelicUnlockRequirement)} data-testid="button-crypto-relic-shop">
+          <img src={getUiIcon('relic_forge')} alt="" draggable={false} />
+          <span>{sentenceCase(t('resourcePanel.relicForge'), language)}</span>
+          {!cryptoRelicShopUnlocked && <LockNote level={cryptoRelicUnlockRequirement} />}
+        </button>
+        <button type="button" className="df-tile df-c-pink" onClick={onOpenBlackMarket} disabled={!isBlackMarketUnlocked || !onOpenBlackMarket}
+          title={isBlackMarketUnlocked ? undefined : lockedAt(blackMarketUnlockRequirement)} data-testid="button-black-market-ship">
+          <img src={getUiIcon('black_market')} alt="" draggable={false} />
+          <span>{sentenceCase(t('resourcePanel.blackMarket'), language)}</span>
+          {!isBlackMarketUnlocked && <LockNote level={blackMarketUnlockRequirement} />}
+        </button>
+        <button type="button" className="df-tile df-c-violet" onClick={onOpenParagonLab} disabled={!paragonLabUnlocked || !onOpenParagonLab}
+          title={paragonLabUnlocked ? undefined : lockedAt(paragonLabUnlockRequirement)} data-testid="button-paragon-lab">
+          <img src={getUiIcon('paragon')} alt="" draggable={false} />
+          <span>{sentenceCase(t('resourcePanel.paragonLab'), language)}</span>
+          {!paragonLabUnlocked && <LockNote level={paragonLabUnlockRequirement} />}
+        </button>
+        <UpgradePathVisualizer upgrades={upgrades} resources={resources} />
+        <button type="button" className="df-tile df-c-cyan" onClick={onStatsClick} data-testid="button-stats">
+          <img src={getUiIcon('stats')} alt="" draggable={false} />
+          <span>{t('common.stats')}</span>
+        </button>
+        <button type="button" className="df-tile df-c-orange" onClick={onOpenLeaderboard} data-testid="button-open-leaderboards">
+          <img src={getUiIcon('leaderboard')} alt="" draggable={false} />
+          <span>{pick6(language, ['Leaderboard', 'Sıralama', 'Ranking', 'Clasificación', 'Рейтинг', '排行榜'])}</span>
+          {leaderboardMyRank !== null && leaderboardMyRank > 0 && <em>#{leaderboardMyRank}</em>}
+        </button>
+      </nav>
+
       {onStartFinale && ascensionLevel >= FINALE_UNLOCK_ASCENSION && !finaleCompleted && (
-        <Button onClick={onStartFinale} className="w-full h-10 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 font-bold tracking-wider" data-testid="button-breach-core">
+        <Button onClick={onStartFinale} className="df-btn-main df-c-orange w-full h-12 shrink-0 text-[16px]" data-testid="button-breach-core">
           {localizeInlineText(language, 'BREACH THE CORE', 'ÇEKİRDEĞE SIZ', 'INVADIR O NÚCLEO', 'ROMPER EL NÚCLEO', 'ВЗЛОМАТЬ ЯДРО')}
           {finaleWeaken > 0 && <span className="ml-2 text-[10px] font-mono opacity-90">({localizeInlineText(language, 'Core weakened', 'Çekirdek zayıfladı', 'Núcleo enfraquecido', 'Núcleo debilitado', 'Ядро ослаблено')}: -{Math.round(finaleWeaken * 100)}%)</span>}
         </Button>
       )}
       {finaleCompleted && (
-        <div className="rounded-lg border border-orange-500/40 bg-orange-950/20 px-3 py-2 text-center" data-testid="endless-badge">
+        <div className="df-panel df-c-orange shrink-0 px-3 py-2.5 text-center" data-testid="endless-badge">
           <p className="text-[11px] font-bold uppercase tracking-widest text-orange-300">{localizeInlineText(language, 'Endless mode', 'Sonsuz mod', 'Modo infinito', 'Modo infinito', 'Бесконечный режим')}</p>
           <p className="text-[10px] font-mono text-orange-200/80">{localizeInlineText(language, 'Depth', 'Derinlik', 'Profundidade', 'Profundidad', 'Глубина')}: {getEndlessDepth(ascensionLevel)}</p>
           {(() => {
@@ -467,15 +436,15 @@ export const ResourcePanel = memo(function ResourcePanel({
         </div>
       )}
       {automation && onSetAutomation && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/10 p-3 space-y-2" data-testid="automation-panel">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">{localizeInlineText(language, 'Automation', 'Otomasyon', 'Automação', 'Automatización', 'Автоматизация')}</p>
+        <div className="df-panel df-c-green shrink-0 p-3 space-y-2.5" data-testid="automation-panel">
+          <h3 className="df-title">{localizeInlineText(language, 'Automation', 'Otomasyon', 'Automação', 'Automatización', 'Автоматизация')}</h3>
           {ascensionLevel < AUTO_BUY_UNLOCK_ASCENSION ? (
             <p className="text-[10px] font-mono text-slate-400">{localizeInlineText(language, `Unlocks at ascension ${AUTO_BUY_UNLOCK_ASCENSION}`, `Yükseliş ${AUTO_BUY_UNLOCK_ASCENSION} ile açılır`, `Desbloqueia na ascensão ${AUTO_BUY_UNLOCK_ASCENSION}`, `Se desbloquea en la ascensión ${AUTO_BUY_UNLOCK_ASCENSION}`, `Открывается на вознесении ${AUTO_BUY_UNLOCK_ASCENSION}`)}</p>
           ) : (
             <>
-              <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
+              <label className="flex items-center justify-between gap-2 text-[14px] text-slate-100 cursor-pointer">
                 <span>{localizeInlineText(language, 'Auto-buy miners & rigs', 'Madenci ve rigleri otomatik al', 'Comprar mineradores e rigs', 'Comprar mineros y rigs', 'Автопокупка майнеров и ригов')}</span>
-                <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={automation.autoBuy} onChange={(e) => onSetAutomation({ ...automation, autoBuy: e.target.checked })} data-testid="toggle-auto-buy" />
+                <input type="checkbox" className="df-switch" checked={automation.autoBuy} onChange={(e) => onSetAutomation({ ...automation, autoBuy: e.target.checked })} data-testid="toggle-auto-buy" />
               </label>
               {fullAutomation && automation.autoBuy && (
                 <div className="flex gap-1" data-testid="auto-buy-modes">
@@ -493,9 +462,9 @@ export const ResourcePanel = memo(function ResourcePanel({
               )}
               {fullAutomation ? (
                 <>
-                  <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
+                  <label className="flex items-center justify-between gap-2 text-[14px] text-slate-100 cursor-pointer">
                     <span>{localizeInlineText(language, 'Auto-ascend', 'Otomatik yüksel', 'Ascender automaticamente', 'Ascender automáticamente', 'Автовознесение')}</span>
-                    <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={automation.autoAscend} onChange={(e) => onSetAutomation({ ...automation, autoAscend: e.target.checked })} data-testid="toggle-auto-ascend" />
+                    <input type="checkbox" className="df-switch" checked={automation.autoAscend} onChange={(e) => onSetAutomation({ ...automation, autoAscend: e.target.checked })} data-testid="toggle-auto-ascend" />
                   </label>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] text-slate-400">{localizeInlineText(language, 'at crypto x required', 'gereken kriptonun katı', 'com cripto x necessária', 'con cripto x necesaria', 'при крипте x от нужной')}</span>
@@ -515,8 +484,8 @@ export const ResourcePanel = memo(function ResourcePanel({
       )}
 
       {challenges && onStartChallenge && onAbandonChallenge && (
-        <div className="rounded-lg border border-orange-500/30 bg-orange-950/10 p-3 space-y-2" data-testid="challenges-panel">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-orange-300">{localizeInlineText(language, 'Challenges', 'Meydan Okumalar', 'Desafios', 'Desafíos', 'Испытания')}</p>
+        <div className="df-panel df-c-orange shrink-0 p-3 space-y-2.5" data-testid="challenges-panel">
+          <h3 className="df-title">{localizeInlineText(language, 'Challenges', 'Meydan Okumalar', 'Desafios', 'Desafíos', 'Испытания')}</h3>
           {ascensionLevel < CHALLENGE_UNLOCK_ASCENSION ? (
             <p className="text-[10px] font-mono text-slate-400">{localizeInlineText(language, `Unlocks at ascension ${CHALLENGE_UNLOCK_ASCENSION}`, `Yükseliş ${CHALLENGE_UNLOCK_ASCENSION} ile açılır`, `Desbloqueia na ascensão ${CHALLENGE_UNLOCK_ASCENSION}`, `Se desbloquea en la ascensión ${CHALLENGE_UNLOCK_ASCENSION}`, `Открывается на вознесении ${CHALLENGE_UNLOCK_ASCENSION}`)}</p>
           ) : (
@@ -575,288 +544,11 @@ export const ResourcePanel = memo(function ResourcePanel({
           )}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="p-3 rounded-lg bg-gradient-to-br from-yellow-500/12 to-orange-500/8 border border-yellow-500/30">
-          <h3 className="text-[11px] font-bold text-yellow-400 uppercase tracking-widest flex items-center gap-1">
-            <CurrencyIcon kind="credits" className="w-3.5 h-3.5" />
-            {t('common.nodes')}
-            <CurrencyHelp kind="credits" language={language} />
-          </h3>
-          <div className="mt-2 text-2xl font-mono font-bold text-yellow-300 tabular-nums">
-            {formatNumber(Math.floor(resources.credits.amount))}
-          </div>
-          <div className="text-[10px] text-yellow-300/70 font-mono mt-1 tabular-nums">+{formatNumber(resources.credits.perSecond)}/s</div>
-        </div>
-        <div className={`p-3 rounded-lg bg-gradient-to-br from-red-500/12 to-rose-500/8 border border-red-500/30 ${tutorialHighlight === 'crypto_display' ? 'tutorial-highlight' : ''}`}>
-          <h3 className="text-[11px] font-bold text-red-300 uppercase tracking-widest flex items-center gap-1">
-            <CurrencyIcon kind="crypto" className="w-3.5 h-3.5" />
-            {t('common.crypto')}
-            <CurrencyHelp kind="crypto" language={language} />
-          </h3>
-          <div className="mt-2 text-2xl font-mono font-bold text-red-200 tabular-nums">
-            {formatNumber(resources.crypto.amount)}
-          </div>
-          <div className="text-[10px] text-red-300/70 font-mono mt-1 tabular-nums">+{formatNumber(resources.crypto.perSecond)}/s</div>
-        </div>
+      <div className="df-dim mt-auto flex shrink-0 justify-between px-1 text-[12.5px]">
+        <span>v{__APP_VERSION__}</span>
+        <span className="df-num">{formatTime(elapsedTime)}</span>
       </div>
 
-      <div className="space-y-3">
-        {(Object.entries(resources) as [ResourceType, Resource][]).map(([key, res]) => {
-          if (!res.unlocked || key === 'credits' || key === 'data') return null;
-          const Icon = icons[key as keyof typeof icons];
-          if (!Icon) return null;
-
-          return (
-            <div 
-              key={key}
-              className="rounded-lg border border-slate-700/50 bg-slate-900/35 p-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Icon className={`w-5 h-5 ${colors[key as keyof typeof colors]}`} />
-                  <span className="font-mono uppercase text-sm font-medium">{getResourceLabel(key, language)}</span>
-                </div>
-                <span className="font-mono text-base tabular-nums transition-all duration-300 ease-out">
-                  {formatNumber(Math.floor(res.amount))} 
-                </span>
-              </div>
-              
-              <div className="flex justify-between text-[10px] text-muted-foreground font-mono h-6 items-center transition-all duration-300 tabular-nums">
-                <span>+{formatNumber(res.perSecond)}/s</span>
-              </div>
-
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-auto space-y-3">
-        <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] uppercase tracking-wide text-amber-300 flex items-center gap-1">
-              <Crown className="w-3 h-3" />
-              {t('resourcePanel.maxAsc')}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onRefreshLeaderboard}
-              className="h-6 px-1.5 text-[10px] bg-amber-500/20 border-amber-500/40 text-amber-200 hover:bg-amber-500/30"
-              data-testid="button-refresh-leaderboard"
-            >
-              R
-            </Button>
-          </div>
-
-          <div className="min-h-[74px]">
-            {leaderboardLoading ? (
-              <div className="h-[74px] flex items-center text-[10px] text-slate-300">{t('common.loading')}</div>
-            ) : leaderboardError ? (
-              <div className="h-[74px] flex items-center text-[10px] text-red-300 leading-tight">
-                {leaderboardError}
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {[0, 1, 2].map((slot) => {
-                  const entry = leaderboardEntries[slot];
-                  return (
-                    <div
-                      key={`leaderboard-slot-${slot}-${entry?.steamId ?? 'empty'}`}
-                      className="flex items-center justify-between text-[10px] font-mono text-amber-100/90 h-5"
-                    >
-                      {entry ? (
-                        <>
-                          <span className="truncate pr-1">#{entry.rank} {entry.personaName}</span>
-                          <span className="text-cyan-300">{entry.score}</span>
-                        </>
-                      ) : (
-                        <span className="text-slate-500">-</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="h-4 text-[10px] text-amber-200/90">
-            {leaderboardMyRank !== null && leaderboardMyRank > 0 ? t('resourcePanel.youRank', { rank: leaderboardMyRank }) : ''}
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenLeaderboard}
-            className="w-full h-7 px-2 text-[10px] bg-slate-900/70 border-amber-500/35 text-amber-200 hover:bg-amber-500/15"
-            data-testid="button-open-leaderboards"
-          >
-            {t('resourcePanel.openBoard')}
-          </Button>
-        </div>
-
-        <div className="flex gap-2">
-          <div className="flex-1 relative">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={onAchievementsClick}
-              className={`w-full text-xs h-8 bg-amber-500/5 hover:bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:border-amber-500/60 font-mono transition-all duration-200 flex items-center justify-center gap-1 ${unclaimedAchievements > 0 ? 'ring-2 ring-amber-400/50 animate-pulse' : ''}`}
-              data-testid="button-achievements"
-            >
-              <Trophy className="w-3 h-3" />
-              <span>{achievementCount.unlocked}/{achievementCount.total}</span>
-            </Button>
-            {unclaimedAchievements > 0 && (
-              <motion.div 
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -top-2 -right-2 bg-amber-500 text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-background"
-              >
-                {unclaimedAchievements > 9 ? '9+' : unclaimedAchievements}
-              </motion.div>
-            )}
-          </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={onStatsClick}
-            className="flex-1 text-xs h-8 bg-fuchsia-500/5 hover:bg-fuchsia-500/15 text-fuchsia-400 border border-fuchsia-500/30 hover:border-fuchsia-500/60 font-mono transition-all duration-200 flex items-center justify-center gap-1"
-            data-testid="button-stats"
-          >
-            <BarChart3 className="w-3 h-3" />
-            <span>{upperForLanguage(t('common.stats'))}</span>
-          </Button>
-        </div>
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={onCosmeticsClick}
-          className={`w-full text-xs h-8 bg-purple-500/5 hover:bg-purple-500/15 text-purple-400 border border-purple-500/30 hover:border-purple-500/60 font-mono transition-all duration-200 flex items-center justify-center gap-2 ${tutorialHighlight === 'cosmetics_button' ? 'tutorial-highlight' : ''}`}
-          data-testid="button-cosmetics"
-        >
-          <Sparkles className="w-3 h-3" />
-          {t('resourcePanel.cosmeticsMarket')}
-        </Button>
-
-        <div className="rounded-md border border-purple-500/25 bg-purple-950/15 p-2 space-y-2">
-          <div className="relative">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenSkillTree}
-              disabled={ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION || !onOpenSkillTree}
-              className="w-full text-xs h-8 bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:border-emerald-500/60 disabled:opacity-60 disabled:cursor-not-allowed font-mono transition-all duration-200 flex items-center justify-center gap-2"
-              data-testid="button-skill-tree"
-            >
-              <GitBranch className="w-3 h-3" />
-              {upperForLanguage(pick6(language, SKILL_TREE_UI.title))}
-            </Button>
-            {canLearnSkill && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-[10px] font-bold text-black" data-testid="skill-tree-badge">!</span>
-            )}
-          </div>
-          {ascensionLevel < SKILL_TREE_UNLOCK_ASCENSION && (
-            <div className="rounded border border-emerald-500/20 bg-emerald-950/30 px-2 py-1 text-[10px] font-mono text-emerald-200/80 text-center">
-              {t('resourcePanel.unlockAtAscension', {
-                requirement: SKILL_TREE_UNLOCK_ASCENSION,
-                current: ascensionLevel,
-              })}
-            </div>
-          )}
-
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={onCryptoRelicsClick}
-            disabled={!cryptoRelicShopUnlocked || !onCryptoRelicsClick}
-            className="w-full text-xs h-8 bg-red-500/5 hover:bg-red-500/15 text-red-300 border border-red-500/30 hover:border-red-500/60 disabled:opacity-60 disabled:cursor-not-allowed font-mono transition-all duration-200 flex items-center justify-center gap-2"
-            data-testid="button-crypto-relic-shop"
-          >
-            <Cpu className="w-3 h-3" />
-            {t('resourcePanel.relicForge')}
-          </Button>
-          {!cryptoRelicShopUnlocked && (
-            <div className="rounded border border-red-500/20 bg-red-950/30 px-2 py-1 text-[10px] font-mono text-red-300/80 text-center">
-              {t('resourcePanel.unlockAtAscension', {
-                requirement: cryptoRelicUnlockRequirement,
-                current: ascensionLevel,
-              })}
-            </div>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onOpenBlackMarket}
-            disabled={!isBlackMarketUnlocked || !onOpenBlackMarket}
-            className="w-full text-xs h-8 bg-rose-500/5 hover:bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:border-rose-500/60 disabled:opacity-60 disabled:cursor-not-allowed font-mono transition-all duration-200 flex items-center justify-center gap-2"
-            data-testid="button-black-market-ship"
-          >
-            <Rocket className="w-3 h-3" />
-            {t('resourcePanel.blackMarket')}
-          </Button>
-          {!isBlackMarketUnlocked && (
-            <div className="rounded border border-rose-500/20 bg-rose-950/30 px-2 py-1 text-[10px] font-mono text-rose-200/80 text-center">
-              {t('resourcePanel.unlockAtAscension', {
-                requirement: blackMarketUnlockRequirement,
-                current: ascensionLevel,
-              })}
-            </div>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onOpenParagonLab}
-            disabled={!paragonLabUnlocked || !onOpenParagonLab}
-            className="w-full text-xs h-8 bg-rose-500/5 hover:bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:border-rose-500/60 disabled:opacity-60 disabled:cursor-not-allowed font-mono transition-all duration-200 flex items-center justify-center gap-2"
-            data-testid="button-paragon-lab"
-          >
-            <Crown className="w-3 h-3" />
-            {t('resourcePanel.paragonLab')}
-          </Button>
-          {!paragonLabUnlocked && (
-            <div className="rounded border border-rose-500/20 bg-rose-950/30 px-2 py-1 text-[10px] font-mono text-rose-200/80 text-center">
-              {t('resourcePanel.unlockAtAscension', {
-                requirement: paragonLabUnlockRequirement,
-                current: ascensionLevel,
-              })}
-            </div>
-          )}
-        </div>
-
-        <UpgradePathVisualizer
-          upgrades={upgrades}
-          resources={resources}
-          buttonClassName="w-full h-8 justify-center"
-        />
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={onSettingsClick}
-          className="w-full text-xs h-8 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/60 font-mono transition-all duration-200 flex items-center justify-center gap-2"
-          data-testid="button-settings"
-        >
-          <Settings className="w-3 h-3" />
-          {upperForLanguage(t('common.settings'))}
-        </Button>
-
-        <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
-          <div className="flex justify-between items-center mb-2">
-            <h3 className="text-xs font-bold text-primary uppercase tracking-widest">{t('resourcePanel.terminalLog')}</h3>
-            <span className="text-xs font-mono text-cyan-400 bg-cyan-500/20 px-2 py-1 rounded border border-cyan-500/30">{formatTime(elapsedTime)}</span>
-          </div>
-          <div className="font-mono text-[10px] text-muted-foreground space-y-1 opacity-70">
-            <p>{'>'} {t('resourcePanel.systemInitialized')}</p>
-            <p>{'>'} {t('resourcePanel.connectionEstablished')}</p>
-            <p>{'>'} {t('resourcePanel.waitingForInput')}</p>
-            <p className="animate-pulse">{'>'} _</p>
-          </div>
-        </div>
-      </div>
-      
       <Dialog open={isAscendDialogOpen} onOpenChange={setIsAscendDialogOpen}>
         <DialogContent className="bg-slate-950/95 border-purple-500/50 backdrop-blur-xl max-w-md">
           <DialogHeader>

@@ -1,10 +1,9 @@
 import { Upgrade, ResourceType, Resource, formatNumber, ContractsState } from "@/lib/useGame";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Lock, FileText, Zap, Database, Coins, Bitcoin } from "lucide-react";
-import { CurrencyIcon } from "@/components/game/CurrencyIcon";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Lock } from "lucide-react";
+import { getResourceIcon, getUpgradeArt } from "@/lib/uiArt";
 import { memo, useMemo, useRef, useState, useEffect } from "react";
 import { bumpElement, clickJuiceAllowed } from "@/lib/juice";
 import { getCheckpointProgress, getCheckpointMultiplier, getEffectiveValue, getAutoSellPlan, type NodeSaleRate } from "@/lib/useGame";
@@ -40,44 +39,10 @@ type BuyMode = '1x' | '10x' | '100x' | 'MAX';
 type ProductionMultipliers = { data: number; crypto: number };
 const NO_MULTIPLIERS: ProductionMultipliers = { data: 1, crypto: 1 };
 
-type CategoryStyle = {
-  accentText: string;
-  accentBorder: string;
-  cardTone: string;
-  hoverTone: string;
-  previewText: string;
-  chipTone: string;
-  progressGradient: string;
-};
-
-const CATEGORY_STYLES: Record<string, CategoryStyle> = {
-  fabrication: {
-    accentText: 'text-cyan-300',
-    accentBorder: 'border-l-cyan-400',
-    cardTone: 'bg-cyan-500/[0.03]',
-    hoverTone: 'hover:bg-cyan-500/[0.08] hover:border-cyan-500/60',
-    previewText: 'text-cyan-200',
-    chipTone: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
-    progressGradient: 'bg-gradient-to-r from-cyan-500 to-blue-500',
-  },
-  click_upgrades: {
-    accentText: 'text-yellow-300',
-    accentBorder: 'border-l-yellow-400',
-    cardTone: 'bg-yellow-500/[0.03]',
-    hoverTone: 'hover:bg-yellow-500/[0.08] hover:border-yellow-500/60',
-    previewText: 'text-yellow-200',
-    chipTone: 'bg-yellow-500/10 text-yellow-300 border-yellow-500/30',
-    progressGradient: 'bg-gradient-to-r from-yellow-500 to-amber-500',
-  },
-  crypto_mining: {
-    accentText: 'text-red-300',
-    accentBorder: 'border-l-red-400',
-    cardTone: 'bg-red-500/[0.03]',
-    hoverTone: 'hover:bg-red-500/[0.08] hover:border-red-500/60',
-    previewText: 'text-red-200',
-    chipTone: 'bg-red-500/10 text-red-300 border-red-500/30',
-    progressGradient: 'bg-gradient-to-r from-red-500 to-rose-500',
-  },
+const CATEGORY_STYLES: Record<string, { accent: string }> = {
+  fabrication: { accent: 'df-c-cyan' },
+  click_upgrades: { accent: 'df-c-amber' },
+  crypto_mining: { accent: 'df-c-red' },
 };
 
 const toResourceLabel = (resource: string, language: Language): string => getResourceLabel(resource, language);
@@ -237,115 +202,72 @@ const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePrevi
     if (!isOneTimeUnlock) setBuyPops(prev => [...prev.slice(-3), { id: Date.now() + Math.random(), n: quantity }]);
   };
 
+  const levels = Math.min(100, progressPercent);
+  const art = getUpgradeArt(upgrade.id);
+  const gain = buyMode !== '1x' && upgrade.effect.type === 'production'
+    ? `+${formatNumber(getBulkProductionGain(upgrade, quantity))} ${toResourceLabel(upgrade.effect.resource || '', language)}/s`
+    : getUpgradePreview(upgrade).replace(/^\[|\]$/g, '');
+
   return (
-    <div ref={cardRef} className="relative transition-transform active:scale-[0.98]">
+    <div ref={cardRef} className={`relative ${styles.accent}`}>
       {buyPops.map(pop => (
-        <span key={pop.id} className={`df-buy-pop pointer-events-none absolute right-4 top-2 z-10 font-mono font-bold text-sm ${styles.accentText}`}>
+        <span key={pop.id} className="df-buy-pop df-num pointer-events-none absolute right-5 top-2 z-10 text-lg font-bold" style={{ color: 'var(--ac)' }}>
           +{pop.n}
         </span>
       ))}
-      <Button
-        variant="outline"
-        className={`w-full min-w-0 h-auto p-4 flex flex-col items-stretch justify-start gap-3 text-left whitespace-normal border-l-4 transition-all duration-200
-          ${canAfford 
-            ? `${styles.accentBorder} ${styles.cardTone} ${styles.hoverTone}`
-            : 'border-l-muted opacity-50 cursor-not-allowed hover:bg-transparent'
-          }`}
-        disabled={!canAfford}
-        onClick={handleBuy}
-      >
-        <div className="flex w-full flex-wrap items-start gap-2">
-          <div className="flex min-w-0 flex-1 items-start gap-2">
-            <span className={`block min-w-0 flex-1 font-bold text-lg font-display break-words leading-tight ${styles.accentText}`}>
-              {upgrade.name}
-            </span>
-            {isOnline && (
-                <span className="inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <Zap className="w-2.5 h-2.5" />
-                  {translate(language, 'upgradePanel.online')}
+      <button type="button" className="df-card" data-ready={canAfford} disabled={!canAfford} onClick={handleBuy} data-testid={`upgrade-card-${upgrade.id}`}>
+        <div className="flex items-center gap-2">
+          {art && <img src={art} alt="" className="df-card-art" draggable={false} />}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-display text-[16.5px] font-semibold leading-tight text-white">{upgrade.name}</span>
+              {!isOneTimeUnlock && (
+                <span className="df-num shrink-0 text-right text-[12px] leading-none" style={{ color: 'color-mix(in srgb, var(--ac) 60%, #fff)' }}>
+                  {translate(language, 'common.levelShort')} <b className="text-[20px] text-white">{upgrade.count}</b>
                 </span>
               )}
             </div>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 self-start">
-            {buyMode !== '1x' && !isOneTimeUnlock && (
-              <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${styles.chipTone}`}>
-                x{quantity}
-              </span>
-            )}
-            <Badge variant="secondary" className="font-mono text-xs">{translate(language, 'common.levelShort')} {upgrade.count}</Badge>
-          </div>
-        </div>
-
-        <div className="w-full grid grid-cols-2 gap-2 text-[10px] font-mono">
-          <div className="rounded border border-border/50 bg-black/20 px-2 py-1.5">
-            <p className="text-muted-foreground uppercase tracking-wider">{translate(language, 'upgradePanel.current')}</p>
-            <p className={`${styles.previewText} mt-0.5 font-semibold break-words whitespace-normal leading-snug`}>{currentEffect}</p>
-          </div>
-          <div className="rounded border border-border/50 bg-black/20 px-2 py-1.5">
-            <p className="text-muted-foreground uppercase tracking-wider">{translate(language, 'upgradePanel.afterBuy')}</p>
-            <p className={`${styles.previewText} mt-0.5 font-semibold break-words whitespace-normal leading-snug`}>{afterBuyEffect}</p>
-          </div>
-          {bonusMultiplier >= 1.01 && (
-            <p className="col-span-2 text-[9px] text-muted-foreground normal-case">
-              {progressionText(language, 'bonusIncluded', { mult: formatNumber(Number(bonusMultiplier.toFixed(2))) })}
-            </p>
-          )}
-        </div>
-
-        <p className="text-xs text-left text-muted-foreground leading-relaxed whitespace-normal break-words">
-          {upgrade.description}
-        </p>
-
-        <div className={`text-xs font-mono font-bold ${canAfford ? 'text-emerald-400' : 'text-emerald-800'} w-full`}>
-            <span>{getUpgradePreview(upgrade)}</span>
-          {buyMode !== '1x' && upgrade.effect.type === 'production' && (
-            <span className={`block mt-1 ${canAfford ? 'text-emerald-400' : 'text-emerald-800'}`}>
-              {translate(language, 'upgradePanel.total')}: +{formatNumber(getBulkProductionGain(upgrade, quantity))} {toResourceLabel(upgrade.effect.resource || '', language)}/s
-            </span>
-          )}
-          {!canAfford && missingCostLine && (
-            <span className="block mt-1 text-rose-400/90">{missingCostLine}</span>
-          )}
-          {autoSell && (
-            <span className="block mt-1 text-amber-300/90 font-normal">
-              {progressionText(language, 'autoSell', { amount: formatNumber(autoSell.dataToSell) })}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2 mt-1 w-full pt-2 border-t border-border/50">
-          {Object.entries(totalCost).map(([res, cost]) => {
-            const canAffordThis = resources[res as ResourceType].amount >= cost;
-            const baseColor = res === 'data' ? 'text-cyan-400' : res === 'credits' ? 'text-yellow-400' : res === 'crypto' ? 'text-red-400' : 'text-foreground';
-            const dimColor = res === 'data' ? 'text-cyan-800' : res === 'credits' ? 'text-yellow-800' : res === 'crypto' ? 'text-red-800' : 'text-gray-600';
-            return (
-              <span 
-                key={res} 
-                className={`text-xs font-mono ${canAffordThis ? baseColor : dimColor}`}
+            {isOnline || isOneTimeUnlock ? (
+              <p
+                className="mt-1 text-[14px] font-semibold leading-snug"
+                style={{ color: 'color-mix(in srgb, var(--ac) 62%, #fff)' }}
+                title={bonusMultiplier >= 1.01 ? progressionText(language, 'bonusIncluded', { mult: formatNumber(Number(bonusMultiplier.toFixed(2))) }) : undefined}
               >
-                {formatNumber(cost)} {toResourceLabel(res, language)}
+                {isOneTimeUnlock ? currentEffect : <>{currentEffect} <span className="df-dim font-normal">→</span> <span className="text-white">{afterBuyEffect}</span></>}
+              </p>
+            ) : null}
+            {!isOnline && !isOneTimeUnlock && <p className="mt-0.5 text-[14px] font-semibold text-emerald-300">{gain}</p>}
+            {(!isOnline || isOneTimeUnlock) && <p className="df-dim mt-0.5 text-[13.5px] leading-snug">{upgrade.description}</p>}
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+          {upgrade.effect.type !== 'unlock' ? (
+            <div className="min-w-0 flex-1" title={translate(language, 'upgradePanel.nextMultiplier', { level: checkpointProgress.nextCheckpoint, mult: getCheckpointMultiplier(checkpointProgress.nextCheckpoint, category) })}>
+              <div className="df-dim mb-1 flex justify-between text-[12.5px] leading-none">
+                <span>{checkpointProgress.current}/{checkpointProgress.max}</span>
+                <span className="font-semibold" style={{ color: 'color-mix(in srgb, var(--ac) 70%, #fff)' }}>x{getCheckpointMultiplier(checkpointProgress.nextCheckpoint, category)}</span>
+              </div>
+              <div className="df-bar"><i style={{ width: `${levels}%` }} /></div>
+            </div>
+          ) : <span className="flex-1" />}
+          <span className="df-price">
+            {buyMode !== '1x' && !isOneTimeUnlock && <span className="text-[12px] text-white/70">x{quantity}</span>}
+            {Object.entries(totalCost).map(([res, cost]) => (
+              <span key={res} data-short={resources[res as ResourceType].amount < cost} title={toResourceLabel(res, language)}>
+                <img src={getResourceIcon(res)} alt={toResourceLabel(res, language)} draggable={false} />{formatNumber(cost)}
               </span>
-            );
-          })}
+            ))}
+          </span>
+            </div>
+          </div>
         </div>
 
-        {upgrade.effect.type !== 'unlock' && (
-        <div className="w-full mt-2 space-y-1">
-          <div className="text-[10px] text-muted-foreground font-mono">
-            {translate(language, 'upgradePanel.checkpoint')}: {checkpointProgress.current} / {checkpointProgress.max}
+        {(autoSell || (isOnline && buyMode !== '1x')) && (
+          <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[13px] leading-snug">
+            <span className="font-semibold text-emerald-300">{isOneTimeUnlock || !isOnline ? '' : gain}</span>
+            {autoSell && <span className="text-amber-300/90">{progressionText(language, 'autoSell', { amount: formatNumber(autoSell.dataToSell) })}</span>}
           </div>
-          <div className="w-full bg-muted/40 rounded-full h-2 overflow-hidden border border-border/50">
-            <div
-              className={`h-full ${styles.progressGradient} transition-[width] duration-300`}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-          <div className={`text-[10px] font-mono ${styles.previewText}`}>
-            {translate(language, 'upgradePanel.nextMultiplier', { level: checkpointProgress.nextCheckpoint, mult: getCheckpointMultiplier(checkpointProgress.nextCheckpoint, category) })}
-          </div>
-        </div>
         )}
-      </Button>
+        {!canAfford && missingCostLine && <div className="mt-1.5 text-[13px] leading-snug text-rose-300/90">{missingCostLine}</div>}
+      </button>
     </div>
   );
 });
@@ -370,7 +292,7 @@ const UpgradeList = memo(({ category, upgrades, resources, onBuy, getUpgradePrev
   );
 
   return (
-    <div className="space-y-4 px-6 pb-4 pt-4">
+    <div className="space-y-2 px-3 pb-4 pt-3">
       {filteredUpgrades.map((upgrade) => (
         <UpgradeCard
           key={upgrade.id}
@@ -414,10 +336,6 @@ export const UpgradePanel = memo(function UpgradePanel({ upgrades, resources, on
     () => upgrades.filter(u => u.category === activeUpgradeTab && !(u.effect.type === 'unlock' && u.count > 0) && (u.requiredAscensions ?? 0) <= ascensionLevel),
     [upgrades, activeUpgradeTab, ascensionLevel]
   );
-  const totalLevelsInTab = useMemo(
-    () => visibleUpgrades.reduce((sum, u) => sum + u.count, 0),
-    [visibleUpgrades]
-  );
   const affordableInTab = useMemo(
     () => visibleUpgrades.filter((upgrade) => {
       const quantity = getQuantityForMode(upgrade, resources, buyMode, upgrade.effect.type === 'unlock');
@@ -426,151 +344,50 @@ export const UpgradePanel = memo(function UpgradePanel({ upgrades, resources, on
     }).length,
     [visibleUpgrades, resources, buyMode]
   );
-  const activeContracts = useMemo(
-    () => contracts.activeContracts.filter(c => c.status !== 'claimed').length,
-    [contracts.activeContracts]
-  );
 
   const handleTabChange = (newTab: string) => {
     playSound('click');
     onSetActiveUpgradeTab?.(newTab);
   };
 
+  const tabs: { id: string; label: string; accent: string; locked: boolean; hidden?: boolean; badge: number; highlighted: boolean }[] = [
+    { id: 'fabrication', label: t('upgradePanel.factory'), accent: 'df-c-cyan', locked: false, badge: 0, highlighted: false },
+    { id: 'click_upgrades', label: t('upgradePanel.click'), accent: 'df-c-amber', locked: !clickUnlocked, badge: 0, highlighted: false },
+    { id: 'crypto_mining', label: t('upgradePanel.mining'), accent: 'df-c-red', locked: !cryptoMiningUnlocked, badge: 0, highlighted: tutorialHighlight === 'crypto_tab' },
+    { id: 'contracts', label: t('upgradePanel.jobs'), accent: 'df-c-green', locked: !jobsUnlocked, badge: completedContracts, highlighted: tutorialHighlight === 'contracts' },
+  ];
+
   return (
-    <div className="w-full min-w-0 bg-card/50 border-l border-border flex flex-col h-full backdrop-blur-md">
-      <div className="p-4 border-b border-border space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold tracking-wider text-secondary">{t('upgradePanel.market')}</h2>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{t('upgradePanel.upgradeSystems')}</p>
-          </div>
+    <div className="df-side df-side--right df-c-pink flex h-full w-full min-w-0 flex-col">
+      <div className="space-y-2.5 p-3 pb-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="df-title !text-[19px]">{t('upgradePanel.market')}</h2>
+          {activeUpgradeTab !== 'contracts' && affordableInTab > 0 && (
+            <span className="text-[13.5px] font-semibold text-emerald-300">{t('common.affordable')}: {affordableInTab}</span>
+          )}
           {showCritChance && (
-            <div className="text-right">
-              <div className="text-[9px] text-muted-foreground uppercase">{t('upgradePanel.critChance')}</div>
-              <div className="text-lg font-mono font-bold text-red-400">{(totalCritChance * 100).toFixed(1)}%</div>
-            </div>
+            <span className="df-c-red df-num ml-auto whitespace-nowrap text-[13px]" style={{ color: 'color-mix(in srgb, var(--ac) 65%, #fff)' }}>
+              {t('upgradePanel.critChance')} <b className="text-[16px] text-white">{(totalCritChance * 100).toFixed(1)}%</b>
+            </span>
           )}
         </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded border border-cyan-500/20 bg-cyan-500/5 px-2 py-1.5">
-            <p className="text-[9px] uppercase tracking-widest text-cyan-300/70">
-              {activeUpgradeTab === 'contracts' ? t('common.active') : t('common.visible')}
-            </p>
-            <p className="text-sm font-mono font-semibold text-cyan-200">
-              {activeUpgradeTab === 'contracts' ? activeContracts : visibleUpgrades.length}
-            </p>
-          </div>
-          <div className="rounded border border-emerald-500/20 bg-emerald-500/5 px-2 py-1.5">
-            <p className="text-[9px] uppercase tracking-widest text-emerald-300/70">
-              {activeUpgradeTab === 'contracts' ? t('common.ready') : t('common.affordable')}
-            </p>
-            <p className="text-sm font-mono font-semibold text-emerald-200">
-              {activeUpgradeTab === 'contracts' ? completedContracts : affordableInTab}
-            </p>
-          </div>
-          <div className="rounded border border-amber-500/20 bg-amber-500/5 px-2 py-1.5">
-            <p className="text-[9px] uppercase tracking-widest text-amber-300/70">
-              {activeUpgradeTab === 'contracts' ? t('common.completed') : t('upgradePanel.totalLevels')}
-            </p>
-            <p className="text-sm font-mono font-semibold text-amber-200">
-              {activeUpgradeTab === 'contracts' ? contracts.totalContractsCompleted : totalLevelsInTab}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-[10px] font-mono">
-          <div className="rounded border border-cyan-500/20 bg-cyan-500/5 px-2 py-1.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-cyan-300"><Database className="w-3 h-3" />{t('common.data')}</span>
-            <span className="text-cyan-100">{formatNumber(Math.floor(resources.data.amount))}</span>
-          </div>
-          <div className="rounded border border-amber-500/20 bg-amber-500/5 px-2 py-1.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-amber-300"><CurrencyIcon kind="credits" className="w-3 h-3" />{t('common.nodes')}</span>
-            <span className="text-amber-100">{formatNumber(Math.floor(resources.credits.amount))}</span>
-          </div>
-          <div className="rounded border border-red-500/20 bg-red-500/5 px-2 py-1.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-red-300"><Bitcoin className="w-3 h-3" />{t('common.crypto')}</span>
-            <span className="text-red-100">{formatNumber(Math.floor(resources.crypto.amount))}</span>
-          </div>
-        </div>
-        
-        <div className="flex gap-1">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => onBulkOptionChange(1)}
-            className={`flex-1 text-xs h-7 px-2 font-mono transition-all duration-200 ${selectedBulkOption === 1 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-cyan-500/5 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/15'}`}
-            data-testid="button-buy-1x"
-          >
-            1x
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => onBulkOptionChange(10)}
-            className={`flex-1 text-xs h-7 px-2 font-mono transition-all duration-200 ${selectedBulkOption === 10 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-cyan-500/5 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/15'}`}
-            data-testid="button-buy-10x"
-          >
-            10x
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => onBulkOptionChange(100)}
-            className={`flex-1 text-xs h-7 px-2 font-mono transition-all duration-200 ${selectedBulkOption === 100 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-cyan-500/5 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/15'}`}
-            data-testid="button-buy-100x"
-          >
-            100x
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => onBulkOptionChange('max')}
-            className={`flex-1 text-xs h-7 px-2 font-mono transition-all duration-200 ${selectedBulkOption === 'max' ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-emerald-500/5 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/15'}`}
-            data-testid="button-buy-max"
-          >
-            {language === 'ru' ? 'МАКС' : 'MAX'}
-          </Button>
+        <div className="df-seg df-c-cyan">
+          {([[1, '1x', '1x'], [10, '10x', '10x'], [100, '100x', '100x'], ['max', language === 'ru' ? 'МАКС' : 'MAX', 'max']] as const).map(([option, label, id]) => (
+            <button key={id} type="button" data-on={selectedBulkOption === option} onClick={() => onBulkOptionChange(option)} data-testid={`button-buy-${id}`}>{label}</button>
+          ))}
         </div>
       </div>
 
       <Tabs value={activeUpgradeTab} onValueChange={handleTabChange} className="flex-1 flex flex-col overflow-hidden">
-        <div className="px-6 pt-4 shrink-0">
-          <TabsList className={`w-full grid grid-cols-4 h-auto ${tutorialHighlight === 'upgrades' ? 'tutorial-highlight rounded' : ''}`}>
-            <TabsTrigger value="fabrication" className="data-[state=active]:text-cyan-400 text-xs px-2 flex items-center gap-1">
-              <Database className="w-3 h-3" />
-              {t('upgradePanel.factory')}
-            </TabsTrigger>
-            <TabsTrigger value="click_upgrades" disabled={!clickUnlocked} className={`text-xs px-2 flex items-center gap-1 ${!clickUnlocked ? "opacity-50 cursor-not-allowed data-[state=active]:text-yellow-500" : "data-[state=active]:text-yellow-500"}`}>
-               {!clickUnlocked && <Lock className="w-3 h-3 mr-0.5 inline" />}
-               {clickUnlocked && <Zap className="w-3 h-3" />}
-               {t('upgradePanel.click')}
-            </TabsTrigger>
-            <TabsTrigger 
-              value="crypto_mining" 
-              disabled={!cryptoMiningUnlocked} 
-              className={`text-xs px-2 ${!cryptoMiningUnlocked ? "opacity-50 cursor-not-allowed flex items-center gap-0.5 data-[state=active]:text-red-500" : "text-red-500 data-[state=active]:text-red-500"} flex items-center gap-1 ${tutorialHighlight === 'crypto_tab' ? 'tutorial-highlight rounded' : ''}`}
-            >
-              {!cryptoMiningUnlocked && <Lock className="w-3 h-3 text-red-500 shrink-0" />}
-              {cryptoMiningUnlocked && <Bitcoin className="w-3 h-3 shrink-0" />}
-              {t('upgradePanel.mining')}
-            </TabsTrigger>
-            <TabsTrigger 
-              value="contracts" 
-              disabled={!jobsUnlocked}
-              className={`data-[state=active]:text-cyan-400 text-xs px-2 relative ${!jobsUnlocked ? "opacity-50 cursor-not-allowed" : ""} ${tutorialHighlight === 'contracts' ? 'tutorial-highlight rounded' : ''}`}
-            >
-              {!jobsUnlocked && <Lock className="w-3 h-3 mr-0.5 inline" />}
-              <FileText className="w-3 h-3 mr-0.5 inline" />
-              {t('upgradePanel.jobs')}
-              {completedContracts > 0 && jobsUnlocked && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full text-[10px] flex items-center justify-center text-white">
-                  {completedContracts}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsPrimitive.List className={`df-tabs shrink-0 px-3 ${tutorialHighlight === 'upgrades' ? 'tutorial-highlight' : ''}`}>
+          {tabs.filter(tab => !tab.hidden).map(({ id, label, accent, locked, badge, highlighted }) => (
+            <TabsPrimitive.Trigger key={id} value={id} disabled={locked} className={`${accent} ${highlighted ? 'tutorial-highlight' : ''}`} data-testid={`upgrade-tab-${id}`}>
+              {locked && <Lock className="h-3 w-3 shrink-0" />}
+              <span className="truncate">{label}</span>
+              {badge > 0 && !locked && <i className="df-badge df-c-green not-italic">{badge}</i>}
+            </TabsPrimitive.Trigger>
+          ))}
+        </TabsPrimitive.List>
 
         <div className="flex-1 overflow-hidden relative">
           <TabsContent value="fabrication" className="h-full mt-0 absolute inset-0">

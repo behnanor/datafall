@@ -142,7 +142,7 @@ export const PETS: Record<string, Pet> = {
   // Ascension companions: small spirits that hover next to the character.
   ascension_spark: { build: k => {
     k.solid(new THREE.OctahedronGeometry(0.62).scale(0.82, 1.2, 0.82), { color: C.amber, edge: '#fef3c7', lit: 0.8 });
-    mirror(s => k.light(ball(0.1, 10).scale(1, 1.6, 0.5), { at: [s * 0.18, 0.06, 0.48], color: '#451a03' }));
+    mirror(s => k.light(ball(0.1, 10).scale(1, 1.6, 0.5), { at: [s * 0.18, 0.06, 0.48], color: '#fffbeb' }));
     for (let i = 0; i < 3; i++) { const t = Math.PI * (0.02 + i * 0.5) + Math.PI; k.solid(new THREE.OctahedronGeometry(0.17).scale(0.7, 1.4, 0.7), { at: [Math.cos(t) * 0.94, Math.sin(t) * 0.2, Math.sin(t) * 0.94], color: C.amber, edge: '#fff7d6', lit: 0.85 }); }
   }, yaw: 0 },
   ascension_ember: { build: k => {

@@ -42,7 +42,8 @@ zigzag, compare neighbouring runs: `VERBOSE=1 POLICY=skilled sh tools/sim/full-s
 
 `FLOW=1` uses the new first-hour rules from `client/src/lib/firstHour.ts`: the Click and Mining tabs open by
 themselves (Click at 5 Basic Data Miners, Mining at a Botnet Cluster + 600 data/s) instead of being bought,
-pay-with-data turns on after the first manual Convert, and run 0 has no contracts. The default follows
+pay-with-data turns on after the first manual Convert, and the quests from `client/src/lib/quests.ts` pay their
+rewards (`getQuestBoard` / `sumQuestRewards`, crypto capped at the amount still missing) instead of contracts. `QUESTS=0` turns the quest rewards off. The default follows
 `STORY_FLOW_ENABLED` in `story.ts`. `DECIDE=<s>` makes the buyer look at the shop only every few seconds (a new
 player is about `DECIDE=15`), and `PHASES=1` prints the run-0 timeline. Both sims share the same rules.
 

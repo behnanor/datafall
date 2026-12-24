@@ -14,10 +14,13 @@ const openFullGameStore = () => {
   else window.open(`https://store.steampowered.com/app/${FULL_GAME_APP_ID}/`, "_blank");
 };
 
+// v1.05: what the full game adds on top of the demo (which already has the opening, the Skill Tree's first points
+// and the Room Grid up to layer 5).
 const FEATURES: L6[] = [
   ["50 ascensions, a final boss and an Endless mode", "50 yükseliş, final bossu ve Sonsuz mod", "50 ascensões, um chefe final e o modo Infinito", "50 ascensiones, un jefe final y el modo Infinito", "50 вознесений, финальный босс и бесконечный режим", "50 次飞升、最终首领与无尽模式"],
-  ["Full automation, challenges, Paragon Lab and relics", "Tam otomasyon, meydan okumalar, Paragon Laboratuvarı ve relikler", "Automação completa, desafios, Laboratório Paragon e relíquias", "Automatización completa, desafíos, Laboratorio Paragon y reliquias", "Полная автоматизация, испытания, лаборатория Paragon и реликвии", "完整自动化、挑战、Paragon 实验室与遗物"],
-  ["Hundreds of cosmetics, Steam achievements and leaderboards", "Yüzlerce kozmetik, Steam başarımları ve liderlik tabloları", "Centenas de cosméticos, conquistas e placares da Steam", "Cientos de cosméticos, logros y clasificaciones de Steam", "Сотни косметики, достижения и таблицы лидеров Steam", "数百种外观、Steam 成就与排行榜"],
+  ["Boss fights that each play differently: Shield Relays, Cipher Locks, Purge Sweeps, Mirror Nodes", "Her biri farklı oynanan boss dövüşleri: Kalkan Röleleri, Şifre Kilidi, Temizlik Taraması, Ayna Düğümleri", "Lutas de chefe que jogam cada uma de um jeito: Relés de Escudo, Trava Cifrada, Varredura de Expurgo, Nós Espelho", "Combates de jefe que se juegan cada uno a su manera: Relés de Escudo, Cerrojo Cifrado, Barrido de Purga, Nodos Espejo", "Бои с боссами, каждый по-своему: Щитовые реле, Шифрозамок, Зачистка, Зеркальные узлы", "每场都不一样的首领战：护盾中继、密码锁、清除扫描、镜像节点"],
+  ["10 challenges with rule-changing perks, plus Weekly and Daily Runs on Steam leaderboards", "Kuralları değiştiren ödüllü 10 meydan okuma, ayrıca Steam sıralamalı Haftalık ve Günlük Turlar", "10 desafios com vantagens que mudam as regras, além de Rodadas Semanais e Diárias com placar na Steam", "10 desafíos con ventajas que cambian las reglas, y Partidas Semanales y Diarias con clasificación en Steam", "10 испытаний с перками, меняющими правила, а также недельные и дневные забеги с рейтингом Steam", "10 个奖励规则改变特性的挑战，以及带 Steam 排行榜的每周与每日挑战赛"],
+  ["The full Skill Tree, full automation, Paragon Lab, relics and hundreds of cosmetics", "Tam Yetenek Ağacı, tam otomasyon, Paragon Laboratuvarı, relikler ve yüzlerce kozmetik", "A Árvore de Habilidades completa, automação completa, Laboratório Paragon, relíquias e centenas de cosméticos", "El Árbol de Habilidades completo, automatización completa, Laboratorio Paragon, reliquias y cientos de cosméticos", "Полное дерево навыков, полная автоматизация, лаборатория Paragon, реликвии и сотни косметики", "完整技能树、完整自动化、Paragon 实验室、遗物与数百种外观"],
   ["Your demo progress carries over", "Demo ilerlemen tam sürüme taşınır", "Seu progresso da demo é mantido", "Tu progreso de la demo se conserva", "Прогресс демо сохраняется", "试玩进度可继承"],
 ];
 

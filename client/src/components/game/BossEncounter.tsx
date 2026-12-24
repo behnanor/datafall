@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Shield, Zap, Skull, Trophy, AlertTriangle, Target, Keyboard } from "lucide-react";
 import { localizeInlineText, localizeText, useI18n, type LocalizedText } from "@/lib/i18n";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
-import { getBossArt } from '@/lib/uiArt';
+import { getBossArt, getUiIcon } from '@/lib/uiArt';
 
 interface BossEncounterProps {
   isOpen: boolean;
@@ -1061,7 +1061,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", duration: 0.8 }}
               >
-                <Trophy className="w-24 h-24 mx-auto text-yellow-400" />
+                <img src={getUiIcon('achievements')} alt="" className="mx-auto h-28 w-28" />
               </motion.div>
               
               <div className="space-y-2">

@@ -2570,7 +2570,7 @@ export default function GamePage() {
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className="df-panel df-c-amber pointer-events-none !fixed bottom-6 left-1/2 z-[45] -translate-x-1/2 py-2 pl-2 pr-6"
+            className="df-panel df-c-amber pointer-events-none !fixed bottom-6 max-[1500px]:bottom-24 left-1/2 z-[45] -translate-x-1/2 py-2 pl-2 pr-6"
           >
             <div className="flex items-center gap-3">
               <img src={getUiIcon('achievements')} alt="" className="h-14 w-14" />

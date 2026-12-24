@@ -379,7 +379,7 @@ export const UpgradePanel = memo(function UpgradePanel({ upgrades, resources, on
       </div>
 
       <Tabs value={activeUpgradeTab} onValueChange={handleTabChange} className="flex-1 flex flex-col overflow-hidden">
-        <TabsPrimitive.List className={`df-tabs shrink-0 px-3 ${tutorialHighlight === 'upgrades' ? 'tutorial-highlight' : ''}`}>
+        <TabsPrimitive.List data-tight={tabs.reduce((n, tab) => n + (tab.hidden ? 0 : tab.label.length), 0) > 27 || undefined} className={`df-tabs shrink-0 px-3 ${tutorialHighlight === 'upgrades' ? 'tutorial-highlight' : ''}`}>
           {tabs.filter(tab => !tab.hidden).map(({ id, label, accent, locked, badge, highlighted }) => (
             <TabsPrimitive.Trigger key={id} value={id} disabled={locked} className={`${accent} ${highlighted ? 'tutorial-highlight' : ''}`} data-testid={`upgrade-tab-${id}`}>
               {locked && <Lock className="h-3 w-3 shrink-0" />}

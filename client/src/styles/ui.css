@@ -102,7 +102,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: 0.01em; }
 /* Row of choices (buy amount, convert amount, modes). */
 .df-seg { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: rgba(3, 6, 16, 0.6); border: 1px solid var(--df-line); }
 .df-seg > button {
-  flex: 1 1 0; min-width: 0; height: 30px; padding: 0 4px; border-radius: 6px; corner-shape: bevel; border: 1px solid transparent;
+  flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 8px; border-radius: 6px; corner-shape: bevel; border: 1px solid transparent;
   font-family: var(--font-display); font-weight: 600; font-size: 13px; color: var(--df-dim); white-space: nowrap;
   transition: background-color 0.13s, color 0.13s;
 }
@@ -193,6 +193,9 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
   border-radius: 9px 9px 0 0; border: 1px solid transparent; border-bottom: 0; color: var(--df-dim);
   font: 600 13.5px/1 var(--font-display); white-space: nowrap; transition: color 0.12s, background-color 0.12s;
 }
+/* Long tab names (Russian, for example): the narrower text font keeps every word whole. */
+.df-tabs[data-tight] { gap: 2px; }
+.df-tabs[data-tight] > button { padding: 0 3px; font: 600 13.5px/1 var(--font-sans); }
 .df-tabs > button:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.05); }
 .df-tabs > button:disabled { opacity: 0.5; cursor: not-allowed; }
 .df-tabs > button[data-state='active'] {
@@ -283,3 +286,12 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
 /* The character in the cosmetics preview. */
 .df-figure-big { transform: scale(6.2); }
 @media (max-height: 860px) { .df-figure-big { transform: scale(3.4); } }
+.df-hud-value { min-width: 6.2rem; }
+/* Very small windows (720p at 130% text): only the number stays, so the three counters fit between the panels. */
+@media (max-width: 1150px) {
+  .df-hud { flex: none; gap: 3px; padding: 6px 7px 6px 4px; }
+  .df-hud img { width: 22px; height: 22px; margin: 0; }
+  .df-hud b { font-size: 15px; }
+  .df-hud small { display: none; }
+  .df-hud-value { min-width: 0; }
+}

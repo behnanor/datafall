@@ -20,7 +20,7 @@ function Counter({ field, icon, accent, label, help, language, highlight = false
   return (
     <div className={`df-hud ${accent} ${highlight ? 'tutorial-highlight' : ''}`} data-testid={`hud-${field}`}>
       <img src={getUiIcon(icon)} alt="" draggable={false} />
-      <div className="min-w-[6.2rem]">
+      <div className="df-hud-value">
         <b ref={valueRef} className="origin-left">{formatNumber(field === 'crypto' && amount < 1000 ? amount : Math.floor(amount))}</b>
         <small>
           <span className="first-letter:uppercase inline-block">{label}</span>

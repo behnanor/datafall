@@ -47,8 +47,13 @@ export const formatNumber = (num: number): string => {
   if (rawTier >= suffixes.length) {
     return num.toExponential(2).replace('e+', 'e');
   }
-  const tier = rawTier;
-  const scaled = num / Math.pow(1000, tier);
+  let tier = rawTier;
+  let scaled = num / Math.pow(1000, tier);
+  // 999.6B would round to "1000B": show it as the next unit (1T) instead.
+  if (Math.abs(scaled) >= 999.5 && tier + 1 < suffixes.length) {
+    tier += 1;
+    scaled = num / Math.pow(1000, tier);
+  }
 
   let value: string;
   const scaledAbs = Math.abs(scaled);

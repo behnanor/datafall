@@ -6,6 +6,7 @@
 // Shown by Game.tsx only while STORY_FLOW_ENABLED. It sits above the room; the loot box waits until it closes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Language } from '@/lib/i18n';
+import { AriaPortrait } from './AriaLine';
 import { pick6 } from '@/lib/bossVariants';
 import { prefersReducedMotion } from '@/lib/juice';
 import { SCENE_CONTINUE, SCENE_SKIP_HINT, SCENE_SPEAKER, type OutcomeLine, type SceneLine } from '@/lib/chapterText';
@@ -142,6 +143,7 @@ export function StoryScene({ language, scene, outcome, hue, onDone, playSound, r
             const typing = i === current && !allDone;
             return (
               <p key={i} className={`df-st-line is-${line.speaker}`}>
+                {line.speaker === 'aria' && line === lines.find(l => l.speaker === 'aria') && <AriaPortrait size={84} className="df-aria--scene" />}
                 {line.speaker === 'aria' && <span className="df-st-speaker">{pick6(language, SCENE_SPEAKER)}</span>}
                 <span>{typing ? line.text.slice(0, chars) : line.text}</span>
                 {typing && <span className="df-st-caret" aria-hidden />}

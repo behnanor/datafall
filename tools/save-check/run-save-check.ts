@@ -10,6 +10,7 @@ import { basename, join } from 'node:path';
 import { finishLegacyTutorial, getAscensionCost, migrateTutorial } from '../../client/src/lib/useGame';
 import { getQuestBoard, makeQuestSnapshot, primeQuestsOnLoad, sumQuestRewards, type QuestSnapshot } from '../../client/src/lib/quests';
 import {
+  INITIAL_STORY, getLayerSpeedup, recordLayerSeconds,
   formatDepth, getBreachLabel, getChapter, getPendingStoryScene, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
   type StoryState,
 } from '../../client/src/lib/story';
@@ -28,8 +29,8 @@ const EXPECT: Record<string, Expect> = {
   'v103-old-tutorial.json': { openingDone: true, chaptersSeen: [1], chapter: 1, tutorialFinished: false },
   'v104-asc3.json': { openingDone: true, chaptersSeen: [1], chapter: 1, target: 'Cache Ring', tutorialFinished: true },
   'old-demo-asc1.json': { openingDone: true, chaptersSeen: [1], chapter: 1, target: 'Guest Network', tutorialFinished: true },
-  'v104-chapter-end-asc19.json': { openingDone: true, chaptersSeen: [1, 2], chapter: 2, target: 'Deep Gate', tutorialFinished: true },
-  'endless-asc57.json': { openingDone: true, chaptersSeen: [1, 2, 3, 4, 5, 6], chapter: 5, target: 'The Abyss', tutorialFinished: true },
+  'v104-chapter-end-asc19.json': { openingDone: true, chaptersSeen: [1, 2, 7], chapter: 2, target: 'Deep Gate', tutorialFinished: true },
+  'endless-asc57.json': { openingDone: true, chaptersSeen: [1, 2, 3, 4, 5, 6, 7], chapter: 5, target: 'The Abyss', tutorialFinished: true },
   'v105-quit-mid-opening.json': { openingDone: false, chaptersSeen: [], chapter: 1, tutorialFinished: false },
   'v105-story-garbage.json': { openingDone: true, chaptersSeen: [1, 2], questsDone: ['first_miner'], demoCliffhangerSeen: false, chapter: 2 },
 };
@@ -116,7 +117,7 @@ check('layer names', names.size === 50, `${names.size} unique English layer name
 
 // Chapter scenes: chapter 2-5 intros and the Core scene, never chapter 1 (the opening) or the Abyss.
 const sceneCases: Array<[number, boolean, number[], number | null]> = [
-  [0, false, [], null], [9, false, [1], null], [10, false, [1], 2], [10, false, [1, 2], null], [25, false, [], 3],
+  [0, false, [], null], [8, false, [1], 7], [8, false, [1, 7], null], [9, false, [1], null], [10, false, [1], 2], [10, false, [1, 2], null], [25, false, [], 3],
   [40, false, [1, 2, 3, 4], 5], [49, false, [1, 2, 3, 4, 5], null], [50, false, [1, 2, 3, 4, 5], 6], [57, true, [], null],
 ];
 for (const [asc, won, seen, want] of sceneCases) {
@@ -182,6 +183,33 @@ console.log('\nQuests:');
 
 // 3b. New-flow tab unlocks (firstHour.ts) on load, before any production tick (data/s counted as 0).
 // A save past the first ascension, or one that already bought the unlock, must have the tab at once; a fresh save must not.
+// 3c. Layer 2 speed line and the layer 9 signal quest.
+{
+  let st = recordLayerSeconds(INITIAL_STORY, 1, 581);
+  st = recordLayerSeconds(st, 2, 204.4);
+  st = recordLayerSeconds(st, 11, 99); // past TIMED_LAYERS: not kept
+  const x = getLayerSpeedup(st, 2);
+  check('layer seconds', same(st.layerSeconds, [581, 204]) && x !== null && Math.abs(x - 581 / 204) < 1e-9, `${JSON.stringify(st.layerSeconds)} speedup ${x}`);
+  check('speedup unknown', getLayerSpeedup(recordLayerSeconds(INITIAL_STORY, 2, 200), 2) === null, 'layer 1 time missing must give null');
+  const again = migrateStory({ ...st, layerSeconds: [581, 'x', -3, 204] }, { totalAscensions: 2, totalClicks: 1, ownsAnyUpgrade: true });
+  check('layer seconds load', same(again.layerSeconds, [581, 0, 0, 204]), JSON.stringify(again.layerSeconds));
+  const l2 = getQuestBoard({ totalAscensions: 1, totalClicks: 0, manualSells: 1, layerSeconds: [581], data: 0, credits: 0, crypto: 0, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: getAscensionCost(1), owned: {} }, []);
+  const l2Aria = l2.active?.aria?.[0] ?? '';
+  check('layer 2 aria', l2.active?.def.id === 'l2_breach' && l2Aria.includes('9:41'), l2Aria);
+  const l9cost = getAscensionCost(8);
+  const l9 = getQuestBoard({ totalAscensions: 8, totalClicks: 0, manualSells: 1, data: 0, credits: 0, crypto: 0, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: l9cost, owned: {} }, []);
+  check('layer 9 signal first', l9.side[0]?.def.id === 'l9_signal' && !l9.side.some(v => v.def.id === 'l9_halfway'), l9.side.map(v => v.def.id).join(','));
+  const half = getQuestBoard({ totalAscensions: 8, totalClicks: 0, manualSells: 1, data: 0, credits: 0, crypto: l9cost / 2, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: l9cost, owned: {} }, []);
+  const paid = sumQuestRewards({ totalAscensions: 8, totalClicks: 0, manualSells: 1, data: 0, credits: 0, crypto: l9cost / 2, dataPerSecond: 0, cryptoPerSecond: 0, layerCost: l9cost, owned: {} }, half.toComplete);
+  check('layer 9 signal reward', half.toComplete.some(q => q.id === 'l9_signal') && Math.abs(paid.crypto - l9cost * 0.25) < 1, `paid ${paid.crypto} of cost ${l9cost}`);
+  const oldSave = migrateStory(undefined, { totalAscensions: 3, totalClicks: 50, ownsAnyUpgrade: true });
+  const newSave = migrateStory(undefined, { totalAscensions: 0, totalClicks: 0, ownsAnyUpgrade: false });
+  const cleaned = migrateStory({ openingDone: true, hintsSeen: ['camera', 'camera', 'bogus', 3] }, { totalAscensions: 0, totalClicks: 5, ownsAnyUpgrade: true });
+  check('room hints', same(oldSave.hintsSeen, ['right_click', 'camera']) && same(newSave.hintsSeen, []) && same(cleaned.hintsSeen, ['camera']),
+    `old ${JSON.stringify(oldSave.hintsSeen)} new ${JSON.stringify(newSave.hintsSeen)} cleaned ${JSON.stringify(cleaned.hintsSeen)}`);
+  console.log(`\nLayer 2 line: "${l2Aria}"; layer 9 signal pays ${(100 * paid.crypto / l9cost).toFixed(0)}% of the layer`);
+}
+
 console.log('\nTab unlocks on load (new flow):');
 for (const f of files) {
   const save: Save = JSON.parse(readFileSync(join(dir, f), 'utf8'));

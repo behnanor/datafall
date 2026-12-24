@@ -6,6 +6,7 @@
 // Shown by Game.tsx only while STORY_FLOW_ENABLED && !story.openingDone. Old saves never see it (migrateStory).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Language } from '@/lib/i18n';
+import { AriaPortrait } from './AriaLine';
 import { pick6 } from '@/lib/bossVariants';
 import { prefersReducedMotion, screenShakeAllowed, shakeElement } from '@/lib/juice';
 import {
@@ -178,6 +179,7 @@ export function OpeningScene({ language, onCoreClick, onDone, playSound, reduceG
           const text = isCurrent ? line.text.slice(0, typed.chars) : line.text;
           return (
             <p key={i} className={`df-op-line is-${line.speaker}`}>
+              {line.speaker === 'aria' && line === lines.find(l => l.speaker === 'aria') && <AriaPortrait size={84} className="df-aria--scene" />}
               {line.speaker === 'aria' && <span className="df-op-speaker">{pick6(language, OPENING_SPEAKER)}</span>}
               <span>{text}</span>
               {isCurrent && <span className="df-op-caret" aria-hidden />}

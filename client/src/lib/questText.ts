@@ -1,7 +1,7 @@
 // v1.05 new flow: quest and teaser text, in en, tr, pt-BR, es, ru, zh-CN (L6). ARIA lines stay under ~12 words:
 // the player reads them while clicking. Machine names match the shop (gameText.ts / ruText.ts / zhCnText.ts).
 // Lines that name the main button use the word in BREACH_LABEL (storyText.ts): BREACH / KIR / ROMPER / ПРОБИТЬ / 突破.
-// Placeholders {n} and {layer} stay in every language.
+// Placeholders {n}, {layer} and {time} stay in every language.
 import type { L6 } from "./bossVariants";
 
 export const QUEST_TEXT = {
@@ -29,6 +29,8 @@ export const QUEST_TEXT = {
   ariaLayer: ["Another layer. Fill it, then hit BREACH.", "Bir katman daha. Doldur, sonra KIR'a bas.", "Mais uma camada. Encha e aperte ROMPER.", "Otra capa. Llénala y pulsa ROMPER.", "Ещё один слой. Заполни и жми «ПРОБИТЬ».", "又一层。填满，然后点「突破」。"],
   sideBuild: ["Own {n} data machines", "{n} veri makinen olsun", "Tenha {n} máquinas de dados", "Ten {n} máquinas de datos", "Собери машины данных: {n}", "拥有 {n} 台数据机器"],
   sideMine: ["Own {n} mining rigs", "{n} madencilik düzenin olsun", "Tenha {n} rigs de mineração", "Ten {n} rigs de minería", "Собери майнинг-установки: {n}", "拥有 {n} 台挖矿设备"],
+  ariaLayer2Timed: ["Layer 1 took {time}. Your prestige carries over. Watch this one fall.", "1. katman {time} sürdü. Prestijin seninle geldi. Bu katmanın düşüşünü izle.", "A camada 1 levou {time}. Seu prestígio veio junto. Veja esta cair.", "La capa 1 tardó {time}. Tu prestigio viene contigo. Mira cómo cae esta.", "Слой 1 занял {time}. Престиж остался с тобой. Смотри, как падёт этот.", "第 1 层用了 {time}。你的威望留下来了。看这一层怎么倒。"],
+  sideSignal: ["Reach ARIA's cache: fill half the layer", "ARIA'nın deposuna ulaş: katmanın yarısını doldur", "Alcance o cache da ARIA: encha metade da camada", "Llega al caché de ARIA: llena la mitad de la capa", "Доберись до тайника ARIA: заполни слой наполовину", "抵达 ARIA 的缓存：填满半层"],
   sideHalfway: ["Fill half the layer", "Katmanın yarısını doldur", "Encha metade da camada", "Llena la mitad de la capa", "Заполни слой наполовину", "填满半层"],
   // Panel labels.
   layerReady: ["Layer open. BREACH!", "Katman açık. KIR!", "Camada aberta. ROMPER!", "Capa abierta. ¡ROMPER!", "Слой открыт. ПРОБИТЬ!", "层已打开。突破！"],

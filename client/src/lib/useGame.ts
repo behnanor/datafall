@@ -1,7 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
-import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, type StoryState } from './story';
+import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, recordLayerSeconds, type StoryState } from './story';
 import { makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
 import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
 import { markTiming } from './testTiming';
@@ -7657,6 +7657,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
     challengeAscendRef.current();
     runVarietyAscendRef.current();
+    // New flow: keep how long this layer took (layer 2 "broke 2.8x faster" line).
+    setStory(prev => recordLayerSeconds(prev, stats.totalAscensions + 1, elapsedTime));
     setStats(s => {
       const updated = incrementDailyAscensionStats({
         ...s,
@@ -7755,6 +7757,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
     challengeAscendRef.current();
     runVarietyAscendRef.current();
+    // New flow: keep how long this layer took (layer 2 "broke 2.8x faster" line).
+    setStory(prev => recordLayerSeconds(prev, stats.totalAscensions + 1, elapsedTime));
     setStats(s => {
       const updated = incrementDailyAscensionStats({
         ...s,
@@ -7842,6 +7846,8 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
 
     challengeAscendRef.current();
     runVarietyAscendRef.current();
+    // New flow: keep how long this layer took (layer 2 "broke 2.8x faster" line).
+    setStory(prev => recordLayerSeconds(prev, stats.totalAscensions + 1, elapsedTime));
     setStats(s => {
       const updated = incrementDailyAscensionStats({
         ...s,

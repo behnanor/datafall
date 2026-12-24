@@ -28,10 +28,11 @@ import { OpeningScene } from '@/components/game/OpeningScene';
 import { getSkipOpening } from '@/lib/openingPrefs';
 import { QuestPanel } from '@/components/game/QuestPanel';
 import { ASCENSION_MILESTONES } from '@/components/game/NextGoal';
-import { CORE_SCENE_ID, STORY_FLOW_ENABLED, getBreachLabel, getChapterName, getChapterTagline, getLayerName, getPendingStoryScene, getStoryPosition, CHAPTERS } from '@/lib/story';
+import { CORE_SCENE_ID, SIGNAL_SCENE_ID, getLayerSpeedup, STORY_FLOW_ENABLED, getBreachLabel, getChapterName, getChapterTagline, getLayerName, getPendingStoryScene, getStoryPosition, CHAPTERS } from '@/lib/story';
 import { getAscensionEraHue } from '@/lib/colorEra';
 import { CHAPTER_SCENES, CORE_SCENE, DEMO_CLIFFHANGER_SCENE, DESCENT_ABYSS_NEXT, DESCENT_ABYSS_TITLE, DESCENT_CORE, DESCENT_LOSS_ARIA, DESCENT_NEXT, DESCENT_TITLE_LOSS, DESCENT_TITLE_WIN, type SceneText } from '@/lib/chapterText';
 import { StoryScene, type BreachOutcome, type ResolvedScene } from '@/components/game/StoryScene';
+import { DESCENT_FASTER, SIGNAL_SCENE } from '@/lib/layerStoryText';
 import { DescentOverlay, type DescentInfo } from '@/components/game/DescentOverlay';
 import { getPanelReveal, getTeaser, makeQuestSnapshot } from '@/lib/quests';
 import { useQuestBoard } from '@/lib/useQuestBoard';
@@ -605,6 +606,9 @@ export default function GamePage() {
         toHue: getAscensionEraHue(asc),
       };
     if (loss && pos.kind !== 'abyss') info.aria = pick6(language, DESCENT_LOSS_ARIA);
+    // Layer 2 broken: say how much faster than layer 1 (plan: the moment players understand prestige).
+    const speedup = asc === 2 ? getLayerSpeedup(story, 2) : null;
+    if (speedup !== null && speedup >= 1.2) info.aria = pick6(language, DESCENT_FASTER).replace('{x}', speedup.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
     setDescent(info);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats.totalAscensions]);
@@ -627,6 +631,7 @@ export default function GamePage() {
         lines: text.lines,
       };
     };
+    if (pendingStoryScene === SIGNAL_SCENE_ID) return resolve(SIGNAL_SCENE);
     return pendingStoryScene === CORE_SCENE_ID ? resolve(CORE_SCENE) : resolve(CHAPTER_SCENES[pendingStoryScene - 2], pendingStoryScene);
   }, [pendingStoryScene, language]);
   const handleStorySceneDone = useCallback(() => {
@@ -2290,7 +2295,7 @@ export default function GamePage() {
           onDone={handleStorySceneDone}
           playSound={playSound}
           reduceGlow={reduceSceneGlow}
-          testId={pendingStoryScene === CORE_SCENE_ID ? 'story-scene-core' : `story-scene-chapter-${pendingStoryScene}`}
+          testId={pendingStoryScene === SIGNAL_SCENE_ID ? 'story-scene-signal' : pendingStoryScene === CORE_SCENE_ID ? 'story-scene-core' : `story-scene-chapter-${pendingStoryScene}`}
         />
       )}
       {showDemoCliffhanger && !isBossEncounterActive && (

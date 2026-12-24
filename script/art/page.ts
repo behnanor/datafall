@@ -1,6 +1,7 @@
 import { Kit, shoot } from './kit';
 import { BOSSES, FLOATERS } from './bosses';
 import { ICONS } from './icons';
+import { PETS } from './pets';
 import { PROPS } from './props';
 import { SHIPS } from './ships';
 import { shootActor } from './actor';
@@ -28,6 +29,11 @@ const png = (c: HTMLCanvasElement, q = 0.92) => c.toDataURL('image/webp', q);
     const k = new Kit(0.9);
     def.build(k);
     return [id, png(shoot(k, { width: 80, height: 80, scale: 3, view: 2.9, yaw: def.yaw, pitch: def.pitch, bloom: 0.9, bloomRadius: 0.07 }))];
+  })),
+  pets: () => Object.fromEntries(Object.entries(PETS).map(([id, def]) => {
+    const k = new Kit(0.75);
+    def.build(k);
+    return [id, png(shoot(k, { width: 44, height: 44, scale: 5, view: 2.95, center: [0, 0.05, 0], yaw: def.yaw ?? -0.62, pitch: def.pitch ?? 0.3, bloom: 0.6, bloomRadius: 0.05 }))];
   })),
   ships: () => Object.fromEntries(Object.entries(SHIPS).map(([id, make]) => {
     const k = new Kit(1.1);

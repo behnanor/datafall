@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { localizeInlineText, useI18n } from '@/lib/i18n';
+import { getBossArt } from '@/lib/uiArt';
 
 interface FinaleCreditsProps {
   totalAscensions: number;
@@ -26,13 +27,14 @@ export function FinaleCredits({ totalAscensions, onContinue }: FinaleCreditsProp
 
   return (
     <motion.div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/95"
+      className="fixed inset-0 z-[200] df-credits flex items-center justify-center overflow-y-auto"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 1.2 }}
       data-testid="finale-credits"
     >
-      <div className="max-w-xl px-6 text-center space-y-4">
+      <div className="max-w-2xl px-6 py-8 text-center space-y-4">
+        <motion.img src={getBossArt('core')} alt="" className="mx-auto h-auto w-[min(300px,34vh)]" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.6 }} />
         {lines.map((line, index) => (
           <motion.p
             key={index}
@@ -41,10 +43,10 @@ export function FinaleCredits({ totalAscensions, onContinue }: FinaleCreditsProp
             transition={{ delay: 0.8 + index * 0.9, duration: 0.8 }}
             className={
               line === 'DATAFALL'
-                ? 'pt-2 text-4xl font-display font-bold tracking-[0.3em] text-orange-300'
+                ? 'df-credits-logo'
                 : index === 0
-                  ? 'text-2xl font-bold text-orange-200'
-                  : 'text-sm text-slate-300'
+                  ? 'df-dialog-title df-c-orange justify-center !text-3xl'
+                  : 'text-base text-slate-200'
             }
           >
             {line || ' '}

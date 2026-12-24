@@ -76,6 +76,8 @@ import {
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+/** Picture of the unlock burst for the ascensions that open a shop. */
+const SHOP_UNLOCK_ART: Record<number, UiIcon> = { 5: 'relic_forge', 10: 'black_market', 20: 'paragon', 35: 'paragon', 40: 'relic_node_body' };
 const REDUCE_SCENE_GLOW_STORAGE_KEY = 'datafall-reduce-scene-glow';
 const CLICK_TAB_MINING_HINT_STORAGE_KEY = 'datafall-hint-click-tab-mining';
 const FIRST_ASCENSION_PRESTIGE_HINT_STORAGE_KEY = 'datafall-hint-first-ascension-prestige';
@@ -150,7 +152,7 @@ export default function GamePage() {
 
   const [showFinaleCredits, setShowFinaleCredits] = useState(false);
   const lastSubmittedEndlessRef = React.useRef(-1);
-  const [celebration, setCelebration] = useState<{ kind: CelebrationKind; title?: string; subtitle?: string; key: number } | null>(null);
+  const [celebration, setCelebration] = useState<{ kind: CelebrationKind; title?: string; subtitle?: string; art?: UiIcon; key: number } | null>(null);
   const [dailyFriendsLeaderboardEntries, setDailyFriendsLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
   const [dailyFriendsLeaderboardLoading, setDailyFriendsLeaderboardLoading] = useState(false);
   const [dailyFriendsLeaderboardError, setDailyFriendsLeaderboardError] = useState<string | null>(null);
@@ -476,8 +478,8 @@ export default function GamePage() {
     setIsBossEncounterActive(true);
   }, []);
 
-  const celebrate = useCallback((kind: CelebrationKind, title?: string, subtitle?: string) => {
-    setCelebration({ kind, title, subtitle, key: Date.now() });
+  const celebrate = useCallback((kind: CelebrationKind, title?: string, subtitle?: string, art?: UiIcon) => {
+    setCelebration({ kind, title, subtitle, art, key: Date.now() });
     playSound(kind === 'finale' ? 'finale' : kind === 'legendary' ? 'legendary' : kind === 'shop' ? 'shop_unlock' : 'celebrate');
   }, [playSound]);
 
@@ -578,7 +580,7 @@ export default function GamePage() {
       [50, l('The Core awaits', 'Çekirdek seni bekliyor', 'O Núcleo te espera', 'El Núcleo te espera')],
     ];
     const reached = unlocks.filter(([level]) => previous < level && stats.totalAscensions >= level).pop();
-    if (reached) celebrate('shop', reached[1]);
+    if (reached) celebrate('shop', reached[1], undefined, SHOP_UNLOCK_ART[reached[0]] ?? 'ascend');
   }, [stats.totalAscensions, celebrate, l, language]);
 
   // v1.05 new flow: the fall after every breach (won, lost or skipped fight), in the colour of the era the player
@@ -2255,6 +2257,7 @@ export default function GamePage() {
           kind={celebration.kind}
           title={celebration.title}
           subtitle={celebration.subtitle}
+          art={celebration.art}
           reduced={reduceSceneGlow}
           onDone={() => setCelebration(null)}
         />
@@ -2571,6 +2574,7 @@ export default function GamePage() {
         </div>
       ) : (
         <MainView
+          dataPerClick={getDataPerClick()}
           onClick={mvHandleCoreClick}
           onAutoClickBurst={mvHandleCoreAutoClickBurst}
           onAddDebugData={mvAddDebugData}

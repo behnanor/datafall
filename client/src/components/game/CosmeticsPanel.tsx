@@ -6,6 +6,9 @@ import { localizeInlineText, useI18n } from '@/lib/i18n';
 import { getBoostLines, getRarityLabel } from '@/lib/gameLocale';
 import { TintedProp } from '@/components/game/TintedProp';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
+import { CSSCharacter } from '@/components/game/CyberpunkRoom';
+import { EmptySlot, WearablePreview } from '@/components/game/wearables';
+import { getPetArt } from '@/lib/uiArt';
 import { SlotStatBadge, CosmeticsGuide, EquipBestButton, AscensionSetMeter, type BestPickSlot } from '@/components/game/cosmeticsHelp';
 import { ASCENSION_SET_BONUS_PER_ITEM, ASCENSION_SET_BONUS_MAX } from '@/lib/useGame';
 
@@ -70,114 +73,8 @@ function formatNumber(num: number): string {
   return Math.floor(num).toString();
 }
 
-function SkinPreview({ id, palette }: { id?: string; palette: { primary: string; secondary: string; glow: string; accent: string } }) {
-  if (id === 'paragon_apex_core') {
-    return (
-      <div className="relative w-10 h-14 mx-auto">
-        <div className="absolute left-1/2 top-1 -translate-x-1/2 h-3.5 w-5 rounded-t-[10px] border border-cyan-300/80 bg-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.45)]" />
-        <div className="absolute left-1/2 top-4 -translate-x-1/2 h-8 w-7 rounded-md border border-cyan-300 bg-[linear-gradient(180deg,#10263d_0%,#1d4ed8_48%,#0f172a_100%)] shadow-[0_0_16px_rgba(34,211,238,0.35)]">
-          <div className="absolute inset-x-1.5 top-1.5 h-4.5 rounded-sm border border-fuchsia-300/70 bg-[radial-gradient(circle_at_50%_35%,rgba(244,114,182,0.9),rgba(34,211,238,0.18)_72%)]" />
-          <div className="absolute left-1.5 top-6 h-1 w-4 rounded-full bg-cyan-300/85" />
-          <div className="absolute right-1.5 top-6 h-1 w-2 rounded-full bg-fuchsia-300/85" />
-        </div>
-        <div className="absolute left-0.5 top-[30px] h-6 w-1.5 rounded-full border border-cyan-400/80 bg-cyan-300/10" />
-        <div className="absolute right-0.5 top-[30px] h-6 w-1.5 rounded-full border border-cyan-400/80 bg-cyan-300/10" />
-      </div>
-    );
-  }
-
-  if (id === 'gold_elite') {
-    return (
-      <div className="relative w-10 h-14 mx-auto">
-        <div 
-          className="absolute w-6 h-7 left-1/2 -translate-x-1/2 rounded-t-lg"
-          style={{ 
-            background: 'linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%)',
-            boxShadow: '0 0 12px rgba(251, 191, 36, 0.8)'
-          }}
-        >
-          <div className="absolute top-1 left-1 w-1 h-1 rounded-full bg-white opacity-50" />
-        </div>
-        <div 
-          className="absolute w-6 h-7 top-6 left-1/2 -translate-x-1/2 rounded-b"
-          style={{ 
-            background: 'linear-gradient(180deg, #f59e0b 0%, #fbbf24 100%)',
-            border: '1px solid #d97706'
-          }}
-        />
-      </div>
-    );
-  }
-
-  if (id === 'plasma_pink') {
-    return (
-      <div className="relative w-10 h-14 mx-auto">
-        <div 
-          className="absolute w-6 h-7 left-1/2 -translate-x-1/2 rounded-t-lg"
-          style={{ 
-            background: 'linear-gradient(180deg, #ec4899 0%, #db2777 100%)',
-            boxShadow: '0 0 12px rgba(236, 72, 153, 0.8)'
-          }}
-        >
-          <div className="absolute top-1 right-1 w-4 h-0.5 bg-white opacity-30 rotate-45" />
-        </div>
-        <div 
-          className="absolute w-6 h-7 top-6 left-1/2 -translate-x-1/2 rounded-b"
-          style={{ 
-            background: 'linear-gradient(180deg, #db2777 0%, #ec4899 100%)',
-            border: '1px solid #be185d'
-          }}
-        />
-      </div>
-    );
-  }
-
-  if (id === 'void_walker') {
-    return (
-      <div className="relative w-10 h-14 mx-auto">
-        <div 
-          className="absolute w-6 h-7 left-1/2 -translate-x-1/2 rounded-t-lg overflow-hidden"
-          style={{ 
-            background: 'linear-gradient(180deg, #1e1b4b 0%, #4338ca 100%)',
-            boxShadow: '0 0 15px rgba(99, 102, 241, 0.6)'
-          }}
-        >
-          <div className="absolute inset-0 opacity-40 bg-[radial-gradient(circle,white_1px,transparent_1px)] bg-[size:4px_4px]" />
-        </div>
-        <div 
-          className="absolute w-6 h-7 top-6 left-1/2 -translate-x-1/2 rounded-b"
-          style={{ 
-            background: 'linear-gradient(180deg, #4338ca 0%, #1e1b4b 100%)',
-            border: '1px solid #312e81'
-          }}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative w-10 h-14 mx-auto">
-      <div 
-        className="absolute w-6 h-7 left-1/2 -translate-x-1/2 rounded-t-lg"
-        style={{ 
-          background: `linear-gradient(180deg, ${palette.primary} 0%, ${palette.secondary} 100%)`,
-          boxShadow: `0 0 8px ${palette.glow}`
-        }}
-      >
-        <div 
-          className="absolute top-2 left-1/2 -translate-x-1/2 w-4 h-1.5 rounded-sm"
-          style={{ background: palette.accent }}
-        />
-      </div>
-      <div 
-        className="absolute w-6 h-7 top-6 left-1/2 -translate-x-1/2 rounded-b"
-        style={{ 
-          background: `linear-gradient(180deg, ${palette.secondary} 0%, ${palette.primary} 100%)`,
-          border: `1px solid ${palette.primary}`
-        }}
-      />
-    </div>
-  );
+function SkinPreview({ skin }: { skin: CharacterSkin }) {
+  return <div><CSSCharacter skinPalette={{ ...skin.palette, paletteMode: skin.paletteMode, gradientColors: skin.gradientColors, animationSpeed: skin.animationSpeed }} /></div>;
 }
 
 function ThemePreview({ colors, themeId }: { colors: { background: string; nebula1: string; nebula2: string; floorLight: string; floorDark: string; gridBorder: string }; themeId?: string }) {
@@ -221,544 +118,9 @@ function ThemePreview({ colors, themeId }: { colors: { background: string; nebul
   );
 }
 
-function HeadStylePreview({ headStyleId }: { headStyleId: string }) {
-  const renderHeadStyle = () => {
-    switch (headStyleId) {
-      case 'default':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="8" y="4" width="16" height="16" rx="3" fill="#1e1b4b" stroke="#06b6d4" strokeWidth="1.5"/>
-            <rect x="12" y="8" width="8" height="3" rx="1" fill="#06b6d4"/>
-          </svg>
-        );
-      case 'android':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="8" y="4" width="16" height="16" rx="2" fill="#374151" stroke="#6b7280" strokeWidth="1"/>
-            <circle cx="12" cy="10" r="2" fill="#22c55e"/>
-            <circle cx="20" cy="10" r="2" fill="#22c55e"/>
-            <rect x="12" y="15" width="8" height="2" rx="1" fill="#4b5563"/>
-            <path d="M10 2 L10 4 M22 2 L22 4" stroke="#6b7280" strokeWidth="2"/>
-          </svg>
-        );
-      case 'skull':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="12" rx="10" ry="10" fill="#d4d4d8" stroke="#a1a1aa" strokeWidth="1"/>
-            <ellipse cx="12" cy="10" rx="3" ry="4" fill="#18181b"/>
-            <ellipse cx="20" cy="10" rx="3" ry="4" fill="#18181b"/>
-            <path d="M13 18 L13 22 M16 18 L16 22 M19 18 L19 22" stroke="#18181b" strokeWidth="2"/>
-          </svg>
-        );
-      case 'tv_head':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="6" y="4" width="20" height="18" rx="2" fill="#1f2937" stroke="#4b5563" strokeWidth="1"/>
-            <rect x="8" y="6" width="16" height="12" rx="1" fill="#0f172a"/>
-            <rect x="10" y="8" width="4" height="3" fill="#06b6d4"/>
-            <rect x="10" y="12" width="12" height="1" fill="#06b6d4" opacity="0.5"/>
-            <rect x="10" y="14" width="8" height="1" fill="#06b6d4" opacity="0.3"/>
-            <circle cx="22" cy="20" r="1.5" fill="#ef4444"/>
-          </svg>
-        );
-      case 'helmet':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M6 14 Q6 2 16 2 Q26 2 26 14 L26 20 L6 20 Z" fill="#374151" stroke="#4b5563" strokeWidth="1"/>
-            <rect x="8" y="10" width="16" height="6" rx="1" fill="#1e293b" stroke="#0ea5e9" strokeWidth="0.5"/>
-            <path d="M8 10 L24 16" stroke="#0ea5e9" strokeWidth="0.3" opacity="0.5"/>
-            <circle cx="22" cy="6" r="2" fill="#fbbf24"/>
-          </svg>
-        );
-      case 'alien':
-        return (
-          <svg width="32" height="32" viewBox="0 0 32 32" className="mx-auto">
-            <ellipse cx="16" cy="16" rx="12" ry="14" fill="#4ade80" stroke="#22c55e" strokeWidth="1"/>
-            <ellipse cx="11" cy="14" rx="4" ry="6" fill="#18181b"/>
-            <ellipse cx="21" cy="14" rx="4" ry="6" fill="#18181b"/>
-            <ellipse cx="11" cy="14" rx="2" ry="3" fill="#86efac"/>
-            <ellipse cx="21" cy="14" rx="2" ry="3" fill="#86efac"/>
-          </svg>
-        );
-      case 'cube':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <polygon points="16,2 28,8 28,20 16,26 4,20 4,8" fill="#8b5cf6" stroke="#a78bfa" strokeWidth="1"/>
-            <polygon points="16,2 28,8 16,14 4,8" fill="#a78bfa"/>
-            <polygon points="16,14 28,8 28,20 16,26" fill="#7c3aed"/>
-            <rect x="10" y="10" width="4" height="4" fill="#c4b5fd"/>
-            <rect x="18" y="10" width="4" height="4" fill="#c4b5fd"/>
-          </svg>
-        );
-      case 'orb':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <defs>
-              <radialGradient id="orb-grad" cx="30%" cy="30%">
-                <stop offset="0%" stopColor="#67e8f9"/>
-                <stop offset="100%" stopColor="#0891b2"/>
-              </radialGradient>
-            </defs>
-            <circle cx="16" cy="14" r="12" fill="url(#orb-grad)" stroke="#06b6d4" strokeWidth="1"/>
-            <ellipse cx="12" cy="10" rx="4" ry="2" fill="#fff" opacity="0.4"/>
-            <circle cx="12" cy="12" r="2" fill="#fff"/>
-            <circle cx="20" cy="12" r="2" fill="#fff"/>
-          </svg>
-        );
-      case 'glitch':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="8" y="4" width="16" height="16" fill="#1e1b4b" stroke="#a855f7" strokeWidth="1"/>
-            <rect x="6" y="8" width="4" height="4" fill="#ec4899" opacity="0.7"/>
-            <rect x="22" y="12" width="4" height="4" fill="#06b6d4" opacity="0.7"/>
-            <rect x="10" y="6" width="12" height="2" fill="#a855f7"/>
-            <rect x="12" y="10" width="8" height="3" rx="1" fill="#06b6d4"/>
-            <rect x="10" y="14" width="4" height="2" fill="#ec4899"/>
-            <rect x="16" y="14" width="6" height="2" fill="#fbbf24"/>
-          </svg>
-        );
-      case 'void':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="12" rx="10" ry="10" fill="#18181b" stroke="#3f3f46" strokeWidth="1"/>
-            <circle cx="12" cy="10" r="1.5" fill="#fff"/>
-            <circle cx="20" cy="10" r="1.5" fill="#fff"/>
-            <circle cx="12" cy="10" r="0.5" fill="#a855f7"/>
-            <circle cx="20" cy="10" r="0.5" fill="#a855f7"/>
-            <circle cx="10" cy="6" r="0.5" fill="#fff" opacity="0.5"/>
-            <circle cx="22" cy="8" r="0.5" fill="#fff" opacity="0.5"/>
-            <circle cx="16" cy="5" r="0.5" fill="#fff" opacity="0.5"/>
-          </svg>
-        );
-      case 'triangle':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <polygon points="16,2 30,26 2,26" fill="#1e1b4b" stroke="#ef4444" strokeWidth="1.5"/>
-            <polygon points="16,6 26,24 6,24" fill="#0f172a" stroke="#ef4444" strokeWidth="0.5"/>
-            <circle cx="12" cy="18" r="2.5" fill="#ef4444"/>
-            <circle cx="20" cy="18" r="2.5" fill="#ef4444"/>
-            <circle cx="16" cy="10" r="1.5" fill="#fbbf24"/>
-          </svg>
-        );
-      case 'asc_crystal':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <polygon points="16,2 24,10 24,18 16,26 8,18 8,10" fill="#a78bfa" stroke="#c4b5fd" strokeWidth="1.5"/>
-            <polygon points="16,4 22,10 22,18 16,24 10,18 10,10" fill="#8b5cf6" stroke="#a78bfa" strokeWidth="0.5"/>
-            <polygon points="16,8 18,12 16,16 14,12" fill="#ddd6fe"/>
-            <circle cx="12" cy="12" r="1.5" fill="#fff" opacity="0.8"/>
-            <circle cx="20" cy="12" r="1.5" fill="#fff" opacity="0.8"/>
-          </svg>
-        );
-      case 'asc_flame':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="18" rx="10" ry="8" fill="#7f1d1d" stroke="#ef4444" strokeWidth="1"/>
-            <path d="M16 4 Q22 12 18 18 Q16 22 14 18 Q10 12 16 4" fill="#f97316"/>
-            <path d="M16 8 Q19 12 17 16 Q16 18 15 16 Q13 12 16 8" fill="#fbbf24"/>
-            <circle cx="13" cy="16" r="1.5" fill="#fff"/>
-            <circle cx="19" cy="16" r="1.5" fill="#fff"/>
-          </svg>
-        );
-      case 'asc_storm':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="14" rx="12" ry="10" fill="#374151" stroke="#6b7280" strokeWidth="1"/>
-            <path d="M8 10 Q12 8 16 10 Q20 12 24 10" stroke="#60a5fa" strokeWidth="2" fill="none"/>
-            <path d="M14 14 L18 14 L14 20 L18 16" stroke="#fbbf24" strokeWidth="2" fill="none"/>
-            <circle cx="11" cy="12" r="1.5" fill="#fff"/>
-            <circle cx="21" cy="12" r="1.5" fill="#fff"/>
-          </svg>
-        );
-      case 'asc_celestial':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <circle cx="16" cy="16" r="10" fill="#fef3c7" stroke="#fcd34d" strokeWidth="1"/>
-            <ellipse cx="16" cy="4" rx="8" ry="3" fill="none" stroke="#fbbf24" strokeWidth="2"/>
-            <ellipse cx="16" cy="4" rx="8" ry="3" fill="none" stroke="#fef3c7" strokeWidth="0.5" opacity="0.5"/>
-            <circle cx="13" cy="14" r="2" fill="#0891b2"/>
-            <circle cx="19" cy="14" r="2" fill="#0891b2"/>
-            <path d="M13 19 Q16 21 19 19" stroke="#0891b2" strokeWidth="1" fill="none"/>
-          </svg>
-        );
-      case 'asc_galaxy':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <circle cx="16" cy="14" r="11" fill="#0f172a" stroke="#6366f1" strokeWidth="1"/>
-            <ellipse cx="16" cy="14" rx="10" ry="5" fill="none" stroke="#a78bfa" strokeWidth="1.5" opacity="0.6" transform="rotate(-20 16 14)"/>
-            <ellipse cx="16" cy="14" rx="8" ry="4" fill="none" stroke="#c4b5fd" strokeWidth="1" opacity="0.4" transform="rotate(30 16 14)"/>
-            <circle cx="12" cy="12" r="1" fill="#fff"/>
-            <circle cx="20" cy="12" r="1" fill="#fff"/>
-            <circle cx="16" cy="14" r="2" fill="#f472b6"/>
-            <circle cx="8" cy="10" r="0.5" fill="#fef3c7"/>
-            <circle cx="24" cy="16" r="0.5" fill="#fef3c7"/>
-            <circle cx="14" cy="20" r="0.5" fill="#fef3c7"/>
-          </svg>
-        );
-      case 'asc_omega':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <circle cx="16" cy="14" r="11" fill="#18181b" stroke="#fbbf24" strokeWidth="2"/>
-            <path d="M10 20 Q10 8 16 8 Q22 8 22 20" stroke="#fbbf24" strokeWidth="2" fill="none"/>
-            <path d="M8 20 L12 20 M20 20 L24 20" stroke="#fbbf24" strokeWidth="2"/>
-            <circle cx="12" cy="14" r="1.5" fill="#f97316"/>
-            <circle cx="20" cy="14" r="1.5" fill="#f97316"/>
-            <circle cx="16" cy="6" r="1" fill="#fef3c7"/>
-          </svg>
-        );
-      case 'paragon_quantum_crown':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M6 22 V9 L11 13 L16 4 L21 13 L26 9 V22 Z" fill="#0b1220" stroke="#22d3ee" strokeWidth="1.5" />
-            <path d="M8 20 H24" stroke="#7dd3fc" strokeWidth="1.5" />
-            <path d="M10 8 V4 M22 8 V4 M16 4 V1.5" stroke="#a78bfa" strokeWidth="1.4" strokeLinecap="round" />
-            <circle cx="10" cy="4" r="1.4" fill="#22d3ee" />
-            <circle cx="16" cy="1.8" r="1.4" fill="#f472b6" />
-            <circle cx="22" cy="4" r="1.4" fill="#22d3ee" />
-            <rect x="11.5" y="12" width="9" height="4.5" rx="1.4" fill="#1d4ed8" opacity="0.85" />
-          </svg>
-        );
-      default:
-        return <div className="w-8 h-8 bg-slate-700 rounded mx-auto" />;
-    }
-  };
-  
-  return <div className="h-8 flex items-center justify-center">{renderHeadStyle()}</div>;
-}
-
-function AccessoryPreview({ accessoryId, type }: { accessoryId: string; type: 'hat' | 'glasses' | 'headphones' }) {
-  const renderAccessory = () => {
-    switch (accessoryId) {
-      case 'none':
-        return <div className="w-8 h-8 rounded-full border-2 border-dashed border-slate-600 mx-auto flex items-center justify-center text-slate-500 text-xs">-</div>;
-      case 'cowboy_hat':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M4 18 L8 8 L12 14 L16 6 L20 14 L24 8 L28 18 Z" fill="#8B4513" stroke="#5D3A1A" strokeWidth="1"/>
-            <ellipse cx="16" cy="20" rx="14" ry="4" fill="#A0522D" stroke="#5D3A1A" strokeWidth="1"/>
-          </svg>
-        );
-      case 'bowler_hat':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <ellipse cx="16" cy="12" rx="10" ry="8" fill="#1a1a1a" stroke="#333" strokeWidth="1"/>
-            <ellipse cx="16" cy="20" rx="14" ry="4" fill="#2a2a2a" stroke="#333" strokeWidth="1"/>
-          </svg>
-        );
-      case 'beanie':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M6 20 Q6 8 16 6 Q26 8 26 20 Z" fill="#e11d48" stroke="#be123c" strokeWidth="1"/>
-            <circle cx="16" cy="4" r="3" fill="#f43f5e"/>
-            <path d="M6 16 L26 16" stroke="#be123c" strokeWidth="1" strokeDasharray="2,2"/>
-          </svg>
-        );
-      case 'propeller_hat':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <ellipse cx="16" cy="18" rx="12" ry="6" fill="#3b82f6" stroke="#2563eb" strokeWidth="1"/>
-            <circle cx="16" cy="8" r="3" fill="#fbbf24"/>
-            <path d="M8 8 L16 8 L24 8" stroke="#22c55e" strokeWidth="3" strokeLinecap="round"/>
-          </svg>
-        );
-      case 'top_hat':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="8" y="4" width="16" height="16" fill="#1a1a1a" stroke="#333" strokeWidth="1"/>
-            <ellipse cx="16" cy="24" rx="14" ry="4" fill="#2a2a2a" stroke="#333" strokeWidth="1"/>
-            <rect x="10" y="18" width="12" height="2" fill="#fbbf24"/>
-          </svg>
-        );
-      case 'crown':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M4 20 L4 12 L10 16 L16 8 L22 16 L28 12 L28 20 Z" fill="#fbbf24" stroke="#f59e0b" strokeWidth="1"/>
-            <circle cx="16" cy="10" r="2" fill="#ef4444"/>
-            <circle cx="8" cy="14" r="1.5" fill="#3b82f6"/>
-            <circle cx="24" cy="14" r="1.5" fill="#22c55e"/>
-          </svg>
-        );
-      case 'halo':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <ellipse cx="16" cy="12" rx="12" ry="4" fill="none" stroke="#fbbf24" strokeWidth="3"/>
-            <ellipse cx="16" cy="12" rx="12" ry="4" fill="none" stroke="#fef3c7" strokeWidth="1" opacity="0.5"/>
-          </svg>
-        );
-      case 'horns':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M6 20 Q2 10 8 4" stroke="#dc2626" strokeWidth="4" fill="none" strokeLinecap="round"/>
-            <path d="M26 20 Q30 10 24 4" stroke="#dc2626" strokeWidth="4" fill="none" strokeLinecap="round"/>
-          </svg>
-        );
-      case 'sunglasses':
-        return (
-          <svg width="32" height="16" viewBox="0 0 32 16" className="mx-auto">
-            <rect x="2" y="4" width="10" height="8" rx="2" fill="#1a1a1a" stroke="#333" strokeWidth="1"/>
-            <rect x="20" y="4" width="10" height="8" rx="2" fill="#1a1a1a" stroke="#333" strokeWidth="1"/>
-            <path d="M12 8 L20 8" stroke="#333" strokeWidth="2"/>
-          </svg>
-        );
-      case 'vr_visor':
-        return (
-          <svg width="32" height="16" viewBox="0 0 32 16" className="mx-auto">
-            <rect x="2" y="2" width="28" height="12" rx="3" fill="#1e293b" stroke="#06b6d4" strokeWidth="1"/>
-            <rect x="4" y="4" width="10" height="8" rx="1" fill="#06b6d4" opacity="0.3"/>
-            <rect x="18" y="4" width="10" height="8" rx="1" fill="#06b6d4" opacity="0.3"/>
-          </svg>
-        );
-      case 'monocle':
-        return (
-          <svg width="32" height="20" viewBox="0 0 32 20" className="mx-auto">
-            <circle cx="22" cy="10" r="6" fill="none" stroke="#fbbf24" strokeWidth="2"/>
-            <circle cx="22" cy="10" r="4" fill="#bfdbfe" opacity="0.3"/>
-            <path d="M22 16 L22 24" stroke="#fbbf24" strokeWidth="1"/>
-          </svg>
-        );
-      case 'headphones':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M4 14 Q4 4 16 4 Q28 4 28 14" stroke="#1a1a1a" strokeWidth="3" fill="none"/>
-            <rect x="2" y="12" width="6" height="10" rx="2" fill="#ef4444"/>
-            <rect x="24" y="12" width="6" height="10" rx="2" fill="#ef4444"/>
-          </svg>
-        );
-      case 'gaming_headset':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M4 14 Q4 4 16 4 Q28 4 28 14" stroke="#1a1a1a" strokeWidth="3" fill="none"/>
-            <rect x="2" y="12" width="6" height="10" rx="2" fill="#22c55e"/>
-            <rect x="24" y="12" width="6" height="10" rx="2" fill="#22c55e"/>
-            <path d="M5 22 L5 26 L10 24" stroke="#333" strokeWidth="2" fill="none"/>
-          </svg>
-        );
-      case 'neural_link':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M4 12 Q4 4 16 4 Q28 4 28 12" stroke="#a855f7" strokeWidth="2" fill="none"/>
-            <circle cx="4" cy="12" r="3" fill="#a855f7"/>
-            <circle cx="28" cy="12" r="3" fill="#a855f7"/>
-            <circle cx="16" cy="4" r="2" fill="#e879f9"/>
-          </svg>
-        );
-      case 'antenna':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M16 24 L16 8" stroke="#64748b" strokeWidth="2"/>
-            <circle cx="16" cy="6" r="4" fill="none" stroke="#ef4444" strokeWidth="2"/>
-            <circle cx="16" cy="6" r="2" fill="#ef4444"/>
-          </svg>
-        );
-      case 'asc_wings_small':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M16 12 L8 6 L4 10 L8 14 L12 10 Z" fill="#a78bfa" stroke="#c4b5fd" strokeWidth="1"/>
-            <path d="M16 12 L24 6 L28 10 L24 14 L20 10 Z" fill="#a78bfa" stroke="#c4b5fd" strokeWidth="1"/>
-            <circle cx="6" cy="8" r="1" fill="#e879f9"/>
-            <circle cx="26" cy="8" r="1" fill="#e879f9"/>
-            <circle cx="16" cy="12" r="2" fill="#8b5cf6"/>
-          </svg>
-        );
-      case 'asc_third_eye':
-        return (
-          <svg width="32" height="16" viewBox="0 0 32 16" className="mx-auto">
-            <ellipse cx="16" cy="8" rx="8" ry="5" fill="#1e1b4b" stroke="#8b5cf6" strokeWidth="1.5"/>
-            <circle cx="16" cy="8" r="3" fill="#a855f7"/>
-            <circle cx="16" cy="8" r="1.5" fill="#e879f9"/>
-            <circle cx="15" cy="7" r="0.5" fill="#fff"/>
-            <path d="M8 8 Q4 8 2 6" stroke="#8b5cf6" strokeWidth="1" fill="none"/>
-            <path d="M24 8 Q28 8 30 6" stroke="#8b5cf6" strokeWidth="1" fill="none"/>
-          </svg>
-        );
-      case 'asc_crown_energy':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M4 20 L4 10 L10 14 L16 6 L22 14 L28 10 L28 20 Z" fill="#06b6d4" stroke="#22d3ee" strokeWidth="1"/>
-            <path d="M16 6 L16 2" stroke="#22d3ee" strokeWidth="2"/>
-            <path d="M10 10 L10 6" stroke="#22d3ee" strokeWidth="1.5"/>
-            <path d="M22 10 L22 6" stroke="#22d3ee" strokeWidth="1.5"/>
-            <circle cx="16" cy="2" r="2" fill="#67e8f9"/>
-            <circle cx="10" cy="6" r="1.5" fill="#67e8f9"/>
-            <circle cx="22" cy="6" r="1.5" fill="#67e8f9"/>
-          </svg>
-        );
-      case 'asc_void_helm':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M6 16 Q6 4 16 2 Q26 4 26 16 L26 22 L6 22 Z" fill="#18181b" stroke="#3f3f46" strokeWidth="1.5"/>
-            <rect x="8" y="10" width="16" height="6" rx="1" fill="#0f0f0f" stroke="#6366f1" strokeWidth="0.5"/>
-            <circle cx="12" cy="13" r="1" fill="#8b5cf6"/>
-            <circle cx="20" cy="13" r="1" fill="#8b5cf6"/>
-            <path d="M14 13 L18 13" stroke="#6366f1" strokeWidth="0.5"/>
-          </svg>
-        );
-      case 'asc_cosmic_visor':
-        return (
-          <svg width="32" height="16" viewBox="0 0 32 16" className="mx-auto">
-            <rect x="2" y="2" width="28" height="12" rx="3" fill="#0f172a" stroke="#6366f1" strokeWidth="1.5"/>
-            <rect x="4" y="4" width="24" height="8" rx="2" fill="#1e1b4b"/>
-            <circle cx="10" cy="8" r="2" fill="#a855f7"/>
-            <circle cx="22" cy="8" r="2" fill="#a855f7"/>
-            <circle cx="16" cy="8" r="1" fill="#e879f9"/>
-            <path d="M6 6 L8 8 L6 10" stroke="#c4b5fd" strokeWidth="0.5" fill="none"/>
-            <path d="M26 6 L24 8 L26 10" stroke="#c4b5fd" strokeWidth="0.5" fill="none"/>
-          </svg>
-        );
-      case 'asc_divine_aura':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <ellipse cx="16" cy="12" rx="14" ry="10" fill="none" stroke="#fbbf24" strokeWidth="1" opacity="0.3"/>
-            <ellipse cx="16" cy="12" rx="12" ry="8" fill="none" stroke="#fcd34d" strokeWidth="1.5" opacity="0.5"/>
-            <ellipse cx="16" cy="12" rx="10" ry="6" fill="none" stroke="#fef3c7" strokeWidth="2" opacity="0.7"/>
-            <circle cx="4" cy="12" r="2" fill="#fbbf24"/>
-            <circle cx="28" cy="12" r="2" fill="#fbbf24"/>
-            <circle cx="16" cy="4" r="1.5" fill="#fcd34d"/>
-          </svg>
-        );
-      case 'paragon_void_diadem':
-        return (
-          <svg width="32" height="24" viewBox="0 0 32 24" className="mx-auto">
-            <path d="M6 17 Q16 5 26 17" fill="none" stroke="#22d3ee" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M9 17 Q16 10 23 17" fill="none" stroke="#a78bfa" strokeWidth="1.2" strokeLinecap="round" opacity="0.9" />
-            <rect x="13" y="8" width="6" height="6" rx="2" fill="#0f172a" stroke="#7dd3fc" strokeWidth="1.2" />
-            <circle cx="10" cy="15.5" r="1.6" fill="#22d3ee" />
-            <circle cx="22" cy="15.5" r="1.6" fill="#22d3ee" />
-            <circle cx="16" cy="11" r="1.5" fill="#f472b6" />
-          </svg>
-        );
-      default:
-        return <div className="w-8 h-8 bg-slate-700 rounded mx-auto" />;
-    }
-  };
-  
-  return <div className="h-8 flex items-center justify-center">{renderAccessory()}</div>;
-}
-
 function PetPreview({ petId }: { petId: string }) {
-  const renderPet = () => {
-    switch (petId) {
-      case 'none':
-        return <div className="w-8 h-8 rounded-full border-2 border-dashed border-slate-600 mx-auto flex items-center justify-center text-slate-500 text-xs">-</div>;
-      case 'cosmic_dog':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="18" rx="10" ry="8" fill="#1e1b4b" stroke="#a855f7" strokeWidth="1.5"/>
-            <circle cx="16" cy="10" r="6" fill="#1e1b4b" stroke="#a855f7" strokeWidth="1.5"/>
-            <circle cx="14" cy="9" r="1.5" fill="#e879f9"/>
-            <circle cx="18" cy="9" r="1.5" fill="#e879f9"/>
-            <path d="M10 6 L8 2 M22 6 L24 2" stroke="#a855f7" strokeWidth="1.5"/>
-            <ellipse cx="16" cy="12" rx="1" ry="0.5" fill="#c4b5fd"/>
-            <circle cx="11" cy="16" r="0.5" fill="#fff" opacity="0.5"/>
-            <circle cx="21" cy="20" r="0.5" fill="#fff" opacity="0.5"/>
-          </svg>
-        );
-      case 'geo_cat':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <polygon points="16,4 26,14 22,24 10,24 6,14" fill="#6366f1" stroke="#818cf8" strokeWidth="1"/>
-            <polygon points="8,8 12,4 10,10" fill="#4f46e5"/>
-            <polygon points="24,8 20,4 22,10" fill="#4f46e5"/>
-            <polygon points="13,12 15,10 17,12 15,14" fill="#22d3ee"/>
-            <polygon points="17,12 19,10 21,12 19,14" fill="#22d3ee"/>
-            <polygon points="15,16 17,14 17,18" fill="#f472b6"/>
-          </svg>
-        );
-      case 'cyber_fox':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M16 24 Q8 20 8 14 L8 8 L12 4 L16 8 L20 4 L24 8 L24 14 Q24 20 16 24" fill="#f97316" stroke="#fb923c" strokeWidth="1"/>
-            <path d="M8 8 L12 4 L12 10 Z" fill="#ea580c"/>
-            <path d="M24 8 L20 4 L20 10 Z" fill="#ea580c"/>
-            <circle cx="13" cy="12" r="2" fill="#fff"/>
-            <circle cx="19" cy="12" r="2" fill="#fff"/>
-            <circle cx="13" cy="12" r="1" fill="#06b6d4"/>
-            <circle cx="19" cy="12" r="1" fill="#06b6d4"/>
-            <path d="M14 16 L16 18 L18 16" stroke="#fff" strokeWidth="1.5" fill="none"/>
-          </svg>
-        );
-      case 'holo_bird':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="16" rx="8" ry="6" fill="#06b6d4" opacity="0.4" stroke="#22d3ee" strokeWidth="1"/>
-            <circle cx="16" cy="12" r="5" fill="#06b6d4" opacity="0.5" stroke="#22d3ee" strokeWidth="1"/>
-            <path d="M4 14 L11 16" stroke="#22d3ee" strokeWidth="2"/>
-            <path d="M28 14 L21 16" stroke="#22d3ee" strokeWidth="2"/>
-            <circle cx="14" cy="11" r="1" fill="#fff"/>
-            <circle cx="18" cy="11" r="1" fill="#fff"/>
-            <polygon points="16,13 15,15 17,15" fill="#fbbf24"/>
-          </svg>
-        );
-      case 'robo_bunny':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="10" y="12" width="12" height="12" rx="2" fill="#374151" stroke="#4b5563" strokeWidth="1"/>
-            <rect x="12" y="2" width="3" height="12" rx="1" fill="#6b7280" stroke="#4b5563" strokeWidth="0.5"/>
-            <rect x="17" y="2" width="3" height="12" rx="1" fill="#6b7280" stroke="#4b5563" strokeWidth="0.5"/>
-            <circle cx="14" cy="16" r="2" fill="#ef4444"/>
-            <circle cx="18" cy="16" r="2" fill="#ef4444"/>
-            <rect x="14" y="20" width="4" height="2" rx="1" fill="#22c55e"/>
-          </svg>
-        );
-      case 'data_snake':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <path d="M6 20 Q8 16 12 18 Q16 20 16 14 Q16 8 20 10 Q24 12 26 8" fill="none" stroke="#22c55e" strokeWidth="3"/>
-            <circle cx="26" cy="8" r="3" fill="#22c55e" stroke="#16a34a" strokeWidth="1"/>
-            <circle cx="25" cy="7" r="0.8" fill="#fff"/>
-            <circle cx="27" cy="7" r="0.8" fill="#fff"/>
-            <path d="M28 10 L30 12 L28 14" stroke="#22c55e" strokeWidth="1" fill="none"/>
-          </svg>
-        );
-      case 'pixel_dragon':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <rect x="12" y="8" width="8" height="8" fill="#dc2626"/>
-            <rect x="14" y="4" width="4" height="4" fill="#dc2626"/>
-            <rect x="8" y="12" width="4" height="4" fill="#dc2626"/>
-            <rect x="20" y="12" width="4" height="4" fill="#dc2626"/>
-            <rect x="12" y="16" width="8" height="6" fill="#dc2626"/>
-            <rect x="14" y="6" width="1" height="2" fill="#fff"/>
-            <rect x="17" y="6" width="1" height="2" fill="#fff"/>
-            <rect x="24" y="8" width="4" height="2" fill="#f97316"/>
-            <rect x="10" y="22" width="3" height="4" fill="#dc2626"/>
-            <rect x="19" y="22" width="3" height="4" fill="#dc2626"/>
-          </svg>
-        );
-      case 'void_cat':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="18" rx="8" ry="6" fill="#18181b" stroke="#3f3f46" strokeWidth="1"/>
-            <circle cx="16" cy="10" r="6" fill="#18181b" stroke="#3f3f46" strokeWidth="1"/>
-            <path d="M10 6 L8 2 M22 6 L24 2" stroke="#3f3f46" strokeWidth="2"/>
-            <circle cx="14" cy="9" r="1.5" fill="#a855f7"/>
-            <circle cx="18" cy="9" r="1.5" fill="#a855f7"/>
-            <circle cx="12" cy="14" r="0.5" fill="#fff" opacity="0.3"/>
-            <circle cx="20" cy="16" r="0.5" fill="#fff" opacity="0.3"/>
-            <circle cx="14" cy="20" r="0.5" fill="#fff" opacity="0.3"/>
-          </svg>
-        );
-      case 'quantum_hamster':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="16" rx="10" ry="8" fill="#fbbf24" stroke="#f59e0b" strokeWidth="1"/>
-            <circle cx="12" cy="14" r="2" fill="#18181b"/>
-            <circle cx="20" cy="14" r="2" fill="#18181b"/>
-            <circle cx="12" cy="14" r="0.8" fill="#fff"/>
-            <circle cx="20" cy="14" r="0.8" fill="#fff"/>
-            <ellipse cx="16" cy="18" rx="2" ry="1" fill="#f472b6"/>
-            <circle cx="10" cy="8" r="3" fill="#fbbf24" stroke="#f59e0b" strokeWidth="1"/>
-            <circle cx="22" cy="8" r="3" fill="#fbbf24" stroke="#f59e0b" strokeWidth="1"/>
-            <ellipse cx="8" cy="16" rx="3" ry="2" fill="#fcd34d" opacity="0.6"/>
-            <ellipse cx="24" cy="16" rx="3" ry="2" fill="#fcd34d" opacity="0.6"/>
-          </svg>
-        );
-      default:
-        return <div className="w-8 h-8 bg-slate-700 rounded mx-auto" />;
-    }
-  };
-  
-  return <div className="h-8 flex items-center justify-center">{renderPet()}</div>;
+  const art = getPetArt(petId);
+  return art ? <img src={art} alt="" draggable={false} className="h-[46px] w-[46px]" /> : <EmptySlot />;
 }
 
 function ClickEffectPreview({ effectId }: { effectId: string }) {
@@ -1119,7 +481,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       rarity={skin.rarity}
                       boost={skin.boost}
                     >
-                      <SkinPreview id={skin.id} palette={skin.palette} />
+                      <SkinPreview skin={skin} />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1150,7 +512,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       rarity={head.rarity}
                       boost={head.boost}
                     >
-                      <HeadStylePreview headStyleId={head.id} />
+                      <WearablePreview id={head.id} onHead={false} />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1181,7 +543,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       rarity={acc.rarity}
                       boost={acc.boost}
                     >
-                      <AccessoryPreview accessoryId={acc.id} type={acc.type} />
+                      <WearablePreview id={acc.id} onHead />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1406,7 +768,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       totalAscensions={totalAscensions}
                       ascensionRequirement={skin.ascensionRequirement || 0}
                     >
-                      <SkinPreview id={skin.id} palette={skin.palette} />
+                      <SkinPreview skin={skin} />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1439,7 +801,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       totalAscensions={totalAscensions}
                       ascensionRequirement={head.ascensionRequirement || 0}
                     >
-                      <HeadStylePreview headStyleId={head.id} />
+                      <WearablePreview id={head.id} onHead={false} />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1472,7 +834,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                       totalAscensions={totalAscensions}
                       ascensionRequirement={acc.ascensionRequirement || 0}
                     >
-                      <AccessoryPreview accessoryId={acc.id} type={acc.type} />
+                      <WearablePreview id={acc.id} onHead />
                     </CosmeticCard>
                   ))}
                 </AnimatePresence>
@@ -1537,7 +899,7 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
                           <span className="df-check"><Check className="h-4 w-4" /></span>
                         )}
                         <div className="df-stage mb-2">
-                          <AscensionPetPreview petId={pet.id} />
+                          <PetPreview petId={pet.id} />
                         </div>
                         <h4 className={`text-sm font-semibold text-center mb-1 ${isUnlocked ? 'text-fuchsia-400' : 'text-slate-500'}`}>
                           {pet.name}
@@ -1585,83 +947,4 @@ export const CosmeticsPanel = React.memo(function CosmeticsPanel({
     </div>
   );
 });
-
-function AscensionPetPreview({ petId }: { petId: string }) {
-  const renderPet = () => {
-    switch (petId) {
-      case 'ascension_spark':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <circle cx="16" cy="14" r="8" fill="#fbbf24" opacity="0.3"/>
-            <circle cx="16" cy="14" r="5" fill="#fcd34d"/>
-            <circle cx="14" cy="13" r="1" fill="#fff"/>
-            <circle cx="18" cy="13" r="1" fill="#fff"/>
-            <path d="M16 8 L17 10 L16 11 L15 10 Z" fill="#fef3c7"/>
-            <path d="M10 14 L12 13 L12 15 Z" fill="#fef3c7"/>
-            <path d="M22 14 L20 13 L20 15 Z" fill="#fef3c7"/>
-          </svg>
-        );
-      case 'ascension_ember':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="18" rx="8" ry="6" fill="#ef4444" opacity="0.4"/>
-            <path d="M16 6 Q20 12 18 18 Q16 22 14 18 Q12 12 16 6" fill="#f97316"/>
-            <path d="M16 8 Q18 12 17 16 Q16 18 15 16 Q14 12 16 8" fill="#fbbf24"/>
-            <circle cx="15" cy="12" r="1" fill="#fff" opacity="0.8"/>
-          </svg>
-        );
-      case 'ascension_phantom':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="16" rx="10" ry="8" fill="#06b6d4" opacity="0.2"/>
-            <path d="M10 20 Q10 10 16 8 Q22 10 22 20 Q16 24 10 20" fill="#06b6d4" opacity="0.4"/>
-            <circle cx="13" cy="14" r="2" fill="#fff"/>
-            <circle cx="19" cy="14" r="2" fill="#fff"/>
-            <circle cx="13" cy="14" r="1" fill="#0891b2"/>
-            <circle cx="19" cy="14" r="1" fill="#0891b2"/>
-          </svg>
-        );
-      case 'ascension_nexus':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <polygon points="16,4 26,14 22,24 10,24 6,14" fill="#8b5cf6" stroke="#a78bfa" strokeWidth="1"/>
-            <circle cx="16" cy="14" r="4" fill="#c4b5fd"/>
-            <circle cx="16" cy="14" r="2" fill="#8b5cf6"/>
-            <circle cx="16" cy="14" r="1" fill="#fff"/>
-          </svg>
-        );
-      case 'ascension_oracle':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <ellipse cx="16" cy="14" rx="10" ry="10" fill="#a855f7" opacity="0.3"/>
-            <circle cx="16" cy="14" r="7" fill="#1e1b4b" stroke="#a855f7" strokeWidth="1"/>
-            <circle cx="16" cy="14" r="4" fill="#a855f7"/>
-            <circle cx="16" cy="14" r="2" fill="#e879f9"/>
-            <circle cx="15" cy="13" r="1" fill="#fff"/>
-            <path d="M8 8 L10 10 M24 8 L22 10" stroke="#a855f7" strokeWidth="1"/>
-          </svg>
-        );
-      case 'ascension_infinity':
-        return (
-          <svg width="32" height="28" viewBox="0 0 32 28" className="mx-auto">
-            <defs>
-              <linearGradient id="infinity-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fbbf24"/>
-                <stop offset="50%" stopColor="#a855f7"/>
-                <stop offset="100%" stopColor="#06b6d4"/>
-              </linearGradient>
-            </defs>
-            <path d="M8 14 Q8 8 12 8 Q16 8 16 14 Q16 8 20 8 Q24 8 24 14 Q24 20 20 20 Q16 20 16 14 Q16 20 12 20 Q8 20 8 14" 
-                  fill="none" stroke="url(#infinity-grad)" strokeWidth="3"/>
-            <circle cx="12" cy="14" r="2" fill="#fbbf24"/>
-            <circle cx="20" cy="14" r="2" fill="#06b6d4"/>
-          </svg>
-        );
-      default:
-        return <div className="w-8 h-8 bg-slate-700 rounded mx-auto" />;
-    }
-  };
-  
-  return <div className="h-8 flex items-center justify-center">{renderPet()}</div>;
-}
 

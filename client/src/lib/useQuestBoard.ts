@@ -28,8 +28,8 @@ export function useQuestBoard(opts: {
   const { enabled, language, story, resources, upgrades, totalAscensions, totalClicks, manualSells, completeQuests, onQuestDone } = opts;
   const layerCost = getAscensionCost(totalAscensions);
   const snapshot = useMemo(
-    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, manualSells, layerCost }),
-    [resources, upgrades, totalAscensions, totalClicks, manualSells, layerCost],
+    () => makeQuestSnapshot({ resources, upgrades, totalAscensions, totalClicks, manualSells, layerSeconds: story.layerSeconds, layerCost }),
+    [resources, upgrades, totalAscensions, totalClicks, manualSells, story.layerSeconds, layerCost],
   );
   const board = useMemo(
     () => (enabled ? getQuestBoard(snapshot, story.questsDone) : EMPTY_BOARD),

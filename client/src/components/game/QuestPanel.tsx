@@ -74,7 +74,7 @@ export const QuestPanel = memo(function QuestPanel({ language, board, totalAscen
         <span className="truncate text-[12px] text-violet-200/70" data-testid="layer-name">{getTargetName(pos, language)}</span>
       </div>
 
-      <AriaLine text={active ? getQuestAria(active.def, language) : null} />
+      <AriaLine text={ready ? pick6(language, QUEST_TEXT.ariaReady) : active ? getQuestAria(active.def, language) : null} />
 
       {active && !ready && (
         <div className="space-y-1" data-testid="quest-active" data-quest-id={active.def.id}>

@@ -24,13 +24,14 @@ export const QUEST_TEXT = {
   ariaRigs: draft("Faster. The firewall is noticing us.", "Daha hızlı. Güvenlik duvarı bizi fark ediyor."),
   fillLayer: draft("Fill the layer with crypto", "Katmanı kriptoyla doldur"),
   ariaFill: draft("Almost through. Fill it, then BREACH.", "Az kaldı. Doldur, sonra KIR."),
-  ariaLayer2: draft("Feel that? Everything you built before still counts.", "Hissettin mi? Önceden kurduğun her şey hâlâ sayılıyor."),
+  ariaLayer2: draft("Feel that? Your prestige carries over. This layer breaks faster.", "Hissettin mi? Prestijin seninle geldi. Bu katman daha hızlı kırılır."),
   ariaLayer: draft("Another layer. Fill it, then BREACH.", "Bir katman daha. Doldur, sonra KIR."),
   sideBuild: draft("Own {n} data machines", "{n} veri makinen olsun"),
   sideMine: draft("Own {n} mining rigs", "{n} madencilik teçhizatın olsun"),
   sideHalfway: draft("Fill half the layer", "Katmanın yarısını doldur"),
   // Panel labels.
   layerReady: draft("Layer open. BREACH!", "Katman açık. KIR!"),
+  ariaReady: draft("It's open. Hit BREACH and we go deeper.", "Açıldı. KIR'a bas, daha derine iniyoruz."),
   sideTitle: draft("Side goals", "Yan hedefler"),
   reward: draft("Reward", "Ödül"),
 } satisfies Record<string, L6>;

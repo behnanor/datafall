@@ -6,6 +6,7 @@ import { Shield, Zap, Skull, Trophy, AlertTriangle, Target, Keyboard } from "luc
 import { localizeInlineText, localizeText, useI18n, type LocalizedText } from "@/lib/i18n";
 import { LAYER_COUNT, STORY_FLOW_ENABLED, getChapter, getChapterBossText, getLayerName, isChapterBossAscension } from "@/lib/story";
 import { BOSS_DEFEAT_NOTE, BOSS_DEFEAT_SHORT, BOSS_LAYER_LINE, BOSS_VICTORY_NEXT, BOSS_VICTORY_NEXT_CORE, BOSS_VICTORY_TITLE, CHAPTER_BOSS_INTROS, CHAPTER_BOSS_TAG } from "@/lib/chapterText";
+import { BREACH_CLAIM_BUTTON } from "@/lib/storyText";
 import { AriaLine } from "./AriaLine";
 import { BOSS_MODIFIERS, getEchoTierLabel, PHASING_CYCLE_MS, PHASING_OFF_MS, pick6, type BossVariant, type BossModifierId, BOSS_DEFEAT_PRESTIGE_SHARE, BOSS_RETRIES_PER_FIGHT, BOSS_ASSIST_TIME_MULTIPLIER, BOSS_ASSIST_HP_MULTIPLIER, readBossAssist, writeBossAssist, getBossPowerMultiplier } from "@/lib/bossVariants";
 import { getBossArt, getUiIcon } from '@/lib/uiArt';
@@ -70,7 +71,7 @@ const BOSS_LEVELS = [
   { name: { en: "System Overlord", tr: "Sistem Hükümdarı", "pt-BR": "Soberano do Sistema", es: "Soberano del Sistema", ru: "Повелитель системы", "zh-CN": "系统霸主" }, baseClicks: 35, bossMultiplier: 1.0, timeLimit: 14, color: "#b91c1c" },
   // v1.05 new flow: the 10th fight ends chapter 1 and takes the chapter boss name from story.ts (see getRegularBoss).
   // The Architect is the last enemy and only appears at layer 50.
-  { name: { en: "Edge Warden", tr: "Kenar Bekçisi", "pt-BR": "Edge Warden", es: "Edge Warden", ru: "Edge Warden", "zh-CN": "Edge Warden" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 14, color: "#991b1b" },
+  { name: { en: "Edge Warden", tr: "Kenar Bekçisi", "pt-BR": "Guardião da Borda", es: "Guardián del Borde", ru: "Страж периметра", "zh-CN": "边缘守卫" }, baseClicks: 38, bossMultiplier: 1.0, timeLimit: 14, color: "#991b1b" },
 ];
 // v1.04: from ascension 11 on, the boss rotates through six designs instead of "The Architect" every time
 // (asc 10 to 49). Same difficulty for all six; modifiers still add the twist. One extra second vs the Architect.
@@ -1145,7 +1146,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 data-testid="button-claim-victory"
               >
                 <Trophy className="w-5 h-5 mr-2" />
-                {l('CLAIM REWARDS & ASCEND', 'ÖDÜLLERİ AL VE YÜKSEL', 'RESGATAR RECOMPENSAS E ASCENDER', 'RECLAMAR RECOMPENSAS Y ASCENDER', 'ЗАБРАТЬ НАГРАДЫ И ВОЗНЕСТИСЬ')}
+                {storyFight ? pick6(language, BREACH_CLAIM_BUTTON) : l('CLAIM REWARDS & ASCEND', 'ÖDÜLLERİ AL VE YÜKSEL', 'RESGATAR RECOMPENSAS E ASCENDER', 'RECLAMAR RECOMPENSAS Y ASCENDER', 'ЗАБРАТЬ НАГРАДЫ И ВОЗНЕСТИСЬ')}
               </Button>
             </div>
           )}

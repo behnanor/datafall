@@ -26,9 +26,13 @@ const formatEta = (seconds: number, language: Language): string => {
 const rewardText = (r: QuestReward | null | undefined, language: Language): string => {
   if (!r) return "";
   const parts: string[] = [];
-  if (r.data) parts.push(`+${formatNumber(r.data)} ${getResourceLabel("data", language)}`);
-  if (r.credits) parts.push(`+${formatNumber(r.credits)} ${getResourceLabel("credits", language)}`);
-  if (r.crypto) parts.push(`+${formatNumber(r.crypto)} ${getResourceLabel("crypto", language)}`);
+  // Russian: "Данные +20" (a number before the label would need its case form: "+20 данных").
+  const part = (amount: number, kind: "data" | "credits" | "crypto") => language === "ru"
+    ? `${getResourceLabel(kind, language)} +${formatNumber(amount)}`
+    : `+${formatNumber(amount)} ${getResourceLabel(kind, language)}`;
+  if (r.data) parts.push(part(r.data, "data"));
+  if (r.credits) parts.push(part(r.credits, "credits"));
+  if (r.crypto) parts.push(part(r.crypto, "crypto"));
   return parts.join(" · ");
 };
 

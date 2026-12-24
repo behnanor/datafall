@@ -77,6 +77,12 @@ export const isChapterBossAscension = (totalAscensions: number): boolean => {
 
 /** Id in `chaptersSeen` of the scene after layer 50 (all layers broken, the Core is next). Chapters use 1-5. */
 export const CORE_SCENE_ID = CHAPTER_COUNT + 1;
+/** Id in `chaptersSeen` of the layer 9 scene (ARIA's signal, before the first chapter boss). */
+export const SIGNAL_SCENE_ID = CHAPTER_COUNT + 2;
+/** The layer the signal scene and its big quest belong to. */
+export const SIGNAL_LAYER = 9;
+/** How many layers keep their play time in `story.layerSeconds` (enough for the layer 2 / layer 9 lines). */
+export const TIMED_LAYERS = 10;
 
 /**
  * Scene the player has not seen yet for where they are now: the intro of chapter 2-5 (it also closes the chapter
@@ -86,7 +92,9 @@ export const CORE_SCENE_ID = CHAPTER_COUNT + 1;
  */
 export const getPendingStoryScene = (totalAscensions: number, finaleCompleted: boolean, chaptersSeen: readonly number[]): number | null => {
   const pos = getStoryPosition(totalAscensions, finaleCompleted);
-  const id = pos.kind === "core" ? CORE_SCENE_ID : pos.kind === "layer" && pos.chapter.number >= 2 ? pos.chapter.number : null;
+  const id = pos.kind === "core" ? CORE_SCENE_ID
+    : pos.kind === "layer" && pos.layer === SIGNAL_LAYER ? SIGNAL_SCENE_ID
+      : pos.kind === "layer" && pos.chapter.number >= 2 ? pos.chapter.number : null;
   return id !== null && !chaptersSeen.includes(id) ? id : null;
 };
 
@@ -132,6 +140,8 @@ export interface StoryState {
   questsDone: string[];
   /** The demo's end-of-chapter scene was shown (demo only; the full game ignores it). */
   demoCliffhangerSeen: boolean;
+  /** Play time in seconds of each broken layer, index = layer - 1, first TIMED_LAYERS layers only (0 = unknown). */
+  layerSeconds: number[];
 }
 
 export const INITIAL_STORY: StoryState = {
@@ -140,6 +150,23 @@ export const INITIAL_STORY: StoryState = {
   chaptersSeen: [],
   questsDone: [],
   demoCliffhangerSeen: false,
+  layerSeconds: [],
+};
+
+/** Keeps the play time of a layer the player just broke (layers past TIMED_LAYERS are not kept). */
+export const recordLayerSeconds = (story: StoryState, layer: number, seconds: number): StoryState => {
+  if (!Number.isInteger(layer) || layer < 1 || layer > TIMED_LAYERS || !(seconds > 0)) return story;
+  const next = story.layerSeconds.slice(0, TIMED_LAYERS);
+  while (next.length < layer) next.push(0);
+  next[layer - 1] = Math.round(seconds);
+  return { ...story, layerSeconds: next };
+};
+
+/** How many times faster `layer` broke than the layer before it, or null when either time is unknown. */
+export const getLayerSpeedup = (story: StoryState, layer: number): number | null => {
+  const now = story.layerSeconds[layer - 1] ?? 0;
+  const before = story.layerSeconds[layer - 2] ?? 0;
+  return now > 0 && before > 0 ? before / now : null;
 };
 
 /** What migrateStory needs from the rest of the save. */
@@ -165,7 +192,10 @@ const uniqueStrings = (value: unknown): string[] =>
  * the Core scene (CORE_SCENE_ID) counts as seen too. */
 const chaptersUpTo = (totalAscensions: number): number[] => {
   const seen = Array.from({ length: getChapter(totalAscensions).number }, (_, i) => i + 1);
-  return clampAsc(totalAscensions) >= LAYER_COUNT ? [...seen, CORE_SCENE_ID] : seen;
+  const asc = clampAsc(totalAscensions);
+  if (asc >= SIGNAL_LAYER) seen.push(SIGNAL_SCENE_ID);
+  if (asc >= LAYER_COUNT) seen.push(CORE_SCENE_ID);
+  return seen.sort((a, b) => a - b);
 };
 
 /**
@@ -188,8 +218,11 @@ export const migrateStory = (saved: unknown, ctx: StoryLoadContext): StoryState 
   return {
     version: STORY_VERSION,
     openingDone: raw.openingDone === true || clampAsc(ctx.totalAscensions) > 0 || (typeof raw.openingDone !== "boolean" && progress),
-    chaptersSeen: uniqueInts(raw.chaptersSeen, 1, CORE_SCENE_ID),
+    chaptersSeen: uniqueInts(raw.chaptersSeen, 1, SIGNAL_SCENE_ID),
     questsDone: uniqueStrings(raw.questsDone),
     demoCliffhangerSeen: raw.demoCliffhangerSeen === true,
+    layerSeconds: Array.isArray(raw.layerSeconds)
+      ? raw.layerSeconds.slice(0, TIMED_LAYERS).map(n => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0))
+      : [],
   };
 };

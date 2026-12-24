@@ -33,6 +33,8 @@ import { getAscensionEraHue } from '@/lib/colorEra';
 import { CHAPTER_SCENES, CORE_SCENE, DEMO_CLIFFHANGER_SCENE, DESCENT_ABYSS_NEXT, DESCENT_ABYSS_TITLE, DESCENT_CORE, DESCENT_LOSS_ARIA, DESCENT_NEXT, DESCENT_TITLE_LOSS, DESCENT_TITLE_WIN, type SceneText } from '@/lib/chapterText';
 import { StoryScene, type BreachOutcome, type ResolvedScene } from '@/components/game/StoryScene';
 import { DESCENT_FASTER, SIGNAL_SCENE } from '@/lib/layerStoryText';
+import { ROOM_HINT_TEXT } from '@/lib/hintText';
+import type { RoomHintId } from '@/lib/story';
 import { DescentOverlay, type DescentInfo } from '@/components/game/DescentOverlay';
 import { getPanelReveal, getTeaser, makeQuestSnapshot } from '@/lib/quests';
 import { useQuestBoard } from '@/lib/useQuestBoard';
@@ -80,6 +82,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 const REDUCE_SCENE_GLOW_STORAGE_KEY = 'datafall-reduce-scene-glow';
 const CLICK_TAB_MINING_HINT_STORAGE_KEY = 'datafall-hint-click-tab-mining';
 const FIRST_ASCENSION_PRESTIGE_HINT_STORAGE_KEY = 'datafall-hint-first-ascension-prestige';
+const ROOM_HINT_MS = 12000; // new-flow room tip stays this long unless the player uses the control
 const DEV_LEADERBOARD_CLEAR_STORAGE_KEY = 'datafall-dev-leaderboard-cleared-v1';
 const MAX_ASCENSION_LEADERBOARD = 'max_ascension';
 const MAX_ASCENSION_DAILY_LEADERBOARD = 'max_ascension_daily';
@@ -190,7 +193,7 @@ export default function GamePage() {
       claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, 
       getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, 
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
-      markOpeningDone, replayStory, markChapterSeen, markDemoCliffhangerSeen,
+      markOpeningDone, replayStory, markChapterSeen, markDemoCliffhangerSeen, markHintSeen,
       resetGame, setFullscreen, setWindowed, 
       saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
     } = useGame();
@@ -639,6 +642,34 @@ export default function GamePage() {
   }, [pendingStoryScene, markChapterSeen]);
   // Loot box, protocol picker and pet unlock wait while a scene is due, so the scene comes first and stays clickable.
   const storyHold = pendingStoryScene !== null || showDemoCliffhanger;
+
+  // v1.05 new flow: one-time room tips, shown when they're needed (not as quests): right-click after the first
+  // Core clicks, camera once the first rig stands in the room. Using the control first counts as seen.
+  const hintsFlowOn = STORY_FLOW_ENABLED && story.openingDone;
+  const hintCandidate: RoomHintId | null = hintsFlowOn && !openingActive && !storyHold && descent === null && !isBossEncounterActive
+    ? (!story.hintsSeen.includes('right_click') && story.questsDone.includes('l1_click') ? 'right_click'
+      : !story.hintsSeen.includes('camera') && story.questsDone.includes('l1_rig') ? 'camera' : null)
+    : null;
+  const [roomHint, setRoomHint] = useState<RoomHintId | null>(null);
+  useEffect(() => {
+    if (roomHint !== null || hintCandidate === null) return;
+    const id = window.setTimeout(() => setRoomHint(hintCandidate), 1500);
+    return () => window.clearTimeout(id);
+  }, [hintCandidate, roomHint]);
+  useEffect(() => {
+    if (roomHint === null) return;
+    const id = window.setTimeout(() => { markHintSeen(roomHint); setRoomHint(null); }, ROOM_HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [roomHint, markHintSeen]);
+  const hintsSeenRef = React.useRef(story.hintsSeen);
+  hintsSeenRef.current = story.hintsSeen;
+  const noteRoomControl = useCallback((id: RoomHintId) => {
+    if (!STORY_FLOW_ENABLED || hintsSeenRef.current.includes(id)) return;
+    markHintSeen(id);
+    setRoomHint(current => (current === id ? null : current));
+  }, [markHintSeen]);
+  const handleRoomRightClick = useCallback(() => noteRoomControl('right_click'), [noteRoomControl]);
+  const handleRoomCamera = useCallback(() => noteRoomControl('camera'), [noteRoomControl]);
 
   // Test builds only: console hooks for checking Network Events quickly.
   useEffect(() => {
@@ -2284,6 +2315,11 @@ export default function GamePage() {
           onClose={() => { markWhatsNewSeen(); setIsWhatsNewManualOpen(false); }} />
       )}
       {saveLoadError !== null && <SaveLoadErrorScreen language={language} reason={saveLoadError} onRetry={retrySaveLoad} onOpenFolder={openSaveFolder} onContinueWithout={continueWithoutUnreadableSave} />}
+      {roomHint && (
+        <div className="pointer-events-none fixed bottom-28 left-1/2 z-[45] -translate-x-1/2 rounded-lg border border-cyan-400/40 bg-slate-950/85 px-4 py-2 text-[13px] text-cyan-100 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-300" data-testid={`room-hint-${roomHint}`} role="status">
+          {pick6(language, ROOM_HINT_TEXT[roomHint])}
+        </div>
+      )}
       {descent && <DescentOverlay info={descent} reduceGlow={reduceSceneGlow} onDone={clearDescent} />}
       {storySceneShown && resolvedStoryScene && (
         <StoryScene
@@ -2577,6 +2613,9 @@ export default function GamePage() {
       ) : (
         <MainView
           onClick={mvHandleCoreClick}
+          onRightClick={handleRoomRightClick}
+          onTutorialCameraZoom={handleRoomCamera}
+          onTutorialCameraPan={handleRoomCamera}
           onAutoClickBurst={mvHandleCoreAutoClickBurst}
           onAddDebugData={mvAddDebugData}
           onAddDebugCredits={mvAddDebugCredits}

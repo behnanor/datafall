@@ -37,3 +37,16 @@ Same caveat as the base sim: optimistic, no time spent in menus, boss intros or 
 
 Head Start uses the game's `getHeadStartData` (v1.05: tied to the run's ascension cost). To check run lengths for a
 zigzag, compare neighbouring runs: `VERBOSE=1 POLICY=skilled sh tools/sim/full-sim.sh active 50`.
+
+## New flow (v1.05, first hour)
+
+`FLOW=1` uses the new first-hour rules from `client/src/lib/firstHour.ts`: the Click and Mining tabs open by
+themselves (Click at 5 Basic Data Miners, Mining at a Botnet Cluster + 600 data/s) instead of being bought,
+pay-with-data turns on after the first manual Convert, and run 0 has no contracts. The default follows
+`STORY_FLOW_ENABLED` in `story.ts`. `DECIDE=<s>` makes the buyer look at the shop only every few seconds (a new
+player is about `DECIDE=15`), and `PHASES=1` prints the run-0 timeline. Both sims share the same rules.
+
+```
+FLOW=1 PHASES=1 DECIDE=15 sh tools/sim/full-sim.sh casual 10   # new player, new flow
+FLOW=0 PHASES=1 DECIDE=15 sh tools/sim/full-sim.sh casual 10   # same player, old flow
+```

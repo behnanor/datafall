@@ -154,7 +154,7 @@ export function SandboxRunHud({ language, rules, endsAt, crypto, cryptoPerSecond
   }, []);
   const left = (endsAt - now) / 1000;
   return (
-    <div className="pointer-events-auto fixed left-1/2 top-2 z-[60] -translate-x-1/2 rounded-lg border border-amber-400/60 bg-slate-950/90 px-4 py-2 shadow-lg" data-testid="sandbox-hud">
+    <div className="pointer-events-auto fixed left-1/2 top-[84px] z-[60] -translate-x-1/2 rounded-lg border border-amber-400/60 bg-slate-950/90 px-4 py-2 shadow-lg" data-testid="sandbox-hud">
       <div className="flex items-center gap-4">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-200">{ui(language, rules.mode)}</span>
         <span className={`font-mono text-lg tabular-nums ${left < 30 ? "text-red-300" : "text-slate-100"}`} data-testid="sandbox-time">{formatClock(left)}</span>

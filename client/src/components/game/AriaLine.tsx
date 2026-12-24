@@ -1,9 +1,13 @@
 import { memo } from "react";
-import { Bot } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { getUiIcon } from "@/lib/uiArt";
 
-// v1.05 new flow: one short ARIA line (quests, later chapter scenes). The portrait is a placeholder icon until
-// the art lands; keep the component's props so the art can drop in without touching the callers.
+/** ARIA's face, used wherever she speaks. */
+export const AriaPortrait = ({ size = 38, className = "" }: { size?: number; className?: string }) => (
+  <span className={`df-aria ${className}`} style={{ width: size, height: size }} aria-hidden><img src={getUiIcon("aria")} alt="" draggable={false} /></span>
+);
+
+// v1.05 new flow: one short ARIA line (quests, chapter boss intros).
 export const AriaLine = memo(function AriaLine({ text, testId = "aria-line" }: { text: string | null; testId?: string }) {
   return (
     <AnimatePresence mode="wait">
@@ -17,9 +21,7 @@ export const AriaLine = memo(function AriaLine({ text, testId = "aria-line" }: {
           className="flex items-start gap-2"
           data-testid={testId}
         >
-          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-300/60 bg-cyan-500/15">
-            <Bot className="h-3.5 w-3.5 text-cyan-200" />
-          </span>
+          <AriaPortrait />
           <p className="text-[13px] leading-snug text-cyan-50"><b className="font-display tracking-wider text-cyan-300">ARIA</b> {text}</p>
         </motion.div>
       )}

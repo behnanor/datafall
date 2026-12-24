@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Language } from "@/lib/i18n";
+import { getUiIcon } from "@/lib/uiArt";
 import { pick6, type L6 } from "@/lib/bossVariants";
 
 // v1.04 save safety: shown when a save file exists but could not be read. Autosave stays off while this is
@@ -62,16 +63,17 @@ export function SaveLoadErrorScreen({
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center df-overlay" data-testid="save-load-error">
       <div className="w-[min(560px,92vw)] df-dialog df-c-amber p-6 text-center">
-        <p className="text-[11px] font-mono uppercase tracking-[0.3em] text-amber-300/80">DataFall · Save</p>
+        <img src={getUiIcon('data')} alt="" className="mx-auto mb-1 h-20 w-20" />
+        <p className="text-[11px] uppercase tracking-[0.3em] text-amber-300/80">DataFall · Save</p>
         <h2 className="df-dialog-title mt-2 justify-center">{pick6(language, TEXT.title)}</h2>
-        <p className="mt-3 text-sm text-slate-300">{pick6(language, confirming ? TEXT.skipConfirm : TEXT.body)}</p>
-        {!confirming && <p className="mt-2 font-mono text-[11px] text-slate-500">{reason}</p>}
+        <p className="mt-3 text-base leading-relaxed text-slate-200">{pick6(language, confirming ? TEXT.skipConfirm : TEXT.body)}</p>
+        {!confirming && <p className="df-well mt-4 break-words px-3 py-2 font-mono text-xs text-slate-400">{reason}</p>}
         {failed && <p className="mt-2 text-sm text-red-300">{pick6(language, TEXT.failed)}</p>}
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
           {confirming ? (
             <>
               <Button variant="outline" disabled={busy} onClick={() => setConfirming(false)} data-testid="save-error-cancel">{pick6(language, TEXT.cancel)}</Button>
-              <Button disabled={busy} onClick={() => void continueWithout()} data-testid="save-error-confirm-skip">{pick6(language, TEXT.confirm)}</Button>
+              <Button className="df-btn-main" disabled={busy} onClick={() => void continueWithout()} data-testid="save-error-confirm-skip">{pick6(language, TEXT.confirm)}</Button>
             </>
           ) : (
             <>

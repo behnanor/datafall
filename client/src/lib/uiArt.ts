@@ -5,15 +5,16 @@ const ships = import.meta.glob<string>('../assets/art/ships/*.webp', { eager: tr
 const props = import.meta.glob<string>('../assets/art/props/*.webp', { eager: true, import: 'default', query: '?url' });
 const bosses = import.meta.glob<string>('../assets/art/bosses/*.webp', { eager: true, import: 'default', query: '?url' });
 const floaters = import.meta.glob<string>('../assets/art/floaters/*.webp', { eager: true, import: 'default', query: '?url' });
+const pets = import.meta.glob<string>('../assets/art/pets/*.webp', { eager: true, import: 'default', query: '?url' });
 
 const icon = (name: string) => icons[`../assets/art/icons/${name}.webp`];
 
 export type UiIcon =
   | 'data' | 'nodes' | 'crypto' | 'prestige' | 'ascend' | 'skill_tree' | 'relic_forge' | 'black_market' | 'paragon' | 'cosmetics'
   | 'achievements' | 'stats' | 'leaderboard' | 'paths' | 'settings'
-  | 'relic_node_body' | 'relic_node_head' | 'relic_node_accessory';
+  | 'cursor' | 'aria' | 'relic_node_body' | 'relic_node_head' | 'relic_node_accessory';
 
-export const getUiIcon = (name: UiIcon): string => icon(name);
+export const getUiIcon = (name: UiIcon): string => icon(name === 'cursor' ? 'manual_override' : name);
 
 /** Icon of a game resource. The game calls Nodes "credits". */
 export const getResourceIcon = (resource: string): string | undefined => icon(resource === 'credits' ? 'nodes' : resource);
@@ -32,3 +33,6 @@ export const getBossArt = (id: 'core' | 'signal' | 'echo' | { shape: string; col
   bosses[`../assets/art/bosses/${typeof id === 'string' ? id : `${id.shape}-${id.color.slice(1)}`}.webp`];
 
 export const getFloaterArt = (type: 'data' | 'credits' | 'crit' | 'autoclick' | 'combo'): string => floaters[`../assets/art/floaters/${type}.webp`];
+
+/** Companion next to the character. Old saves can still hold the earlier prestige_ names. */
+export const getPetArt = (petId: string): string | undefined => pets[`../assets/art/pets/${petId.replace('prestige_', 'ascension_')}.webp`];

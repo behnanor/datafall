@@ -82,6 +82,8 @@ import {
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+/** Picture of the unlock burst for the ascensions that open a shop. */
+const SHOP_UNLOCK_ART: Record<number, UiIcon> = { 5: 'relic_forge', 10: 'black_market', 20: 'paragon', 35: 'paragon', 40: 'relic_node_body' };
 const REDUCE_SCENE_GLOW_STORAGE_KEY = 'datafall-reduce-scene-glow';
 const CLICK_TAB_MINING_HINT_STORAGE_KEY = 'datafall-hint-click-tab-mining';
 const FIRST_ASCENSION_PRESTIGE_HINT_STORAGE_KEY = 'datafall-hint-first-ascension-prestige';
@@ -157,7 +159,7 @@ export default function GamePage() {
 
   const [showFinaleCredits, setShowFinaleCredits] = useState(false);
   const lastSubmittedEndlessRef = React.useRef(-1);
-  const [celebration, setCelebration] = useState<{ kind: CelebrationKind; title?: string; subtitle?: string; key: number } | null>(null);
+  const [celebration, setCelebration] = useState<{ kind: CelebrationKind; title?: string; subtitle?: string; art?: UiIcon; key: number } | null>(null);
   const [dailyFriendsLeaderboardEntries, setDailyFriendsLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
   const [dailyFriendsLeaderboardLoading, setDailyFriendsLeaderboardLoading] = useState(false);
   const [dailyFriendsLeaderboardError, setDailyFriendsLeaderboardError] = useState<string | null>(null);
@@ -487,8 +489,8 @@ export default function GamePage() {
     setIsBossEncounterActive(true);
   }, []);
 
-  const celebrate = useCallback((kind: CelebrationKind, title?: string, subtitle?: string) => {
-    setCelebration({ kind, title, subtitle, key: Date.now() });
+  const celebrate = useCallback((kind: CelebrationKind, title?: string, subtitle?: string, art?: UiIcon) => {
+    setCelebration({ kind, title, subtitle, art, key: Date.now() });
     playSound(kind === 'finale' ? 'finale' : kind === 'legendary' ? 'legendary' : kind === 'shop' ? 'shop_unlock' : 'celebrate');
   }, [playSound]);
 
@@ -595,7 +597,10 @@ export default function GamePage() {
     if (stats.totalAscensions >= WEEKLY_UNLOCK_ASCENSION && previous < WEEKLY_UNLOCK_ASCENSION && !IS_DEMO_BUILD) unlocks.push([WEEKLY_UNLOCK_ASCENSION, pick6(language, WEEKLY_UI.unlocked)]);
     // Several systems can open at the same ascension (10: Black Market, a challenge, the weekly run): show them together.
     const reached = unlocks.filter(([level]) => previous < level && stats.totalAscensions >= level);
-    if (reached.length > 0) celebrate('shop', reached.map(([, text]) => text).join(' · '));
+    if (reached.length > 0) {
+      const art = reached.map(([level]) => SHOP_UNLOCK_ART[level]).find(Boolean) ?? 'ascend';
+      celebrate('shop', reached.map(([, text]) => text).join(' · '), undefined, art);
+    }
   }, [stats.totalAscensions, celebrate, l, language, sandboxEpoch]);
 
   // v1.05 new flow: the fall after every breach (won, lost or skipped fight), in the colour of the era the player
@@ -2324,6 +2329,7 @@ export default function GamePage() {
           kind={celebration.kind}
           title={celebration.title}
           subtitle={celebration.subtitle}
+          art={celebration.art}
           reduced={reduceSceneGlow}
           onDone={() => setCelebration(null)}
         />
@@ -2654,6 +2660,7 @@ export default function GamePage() {
         </div>
       ) : (
         <MainView
+          dataPerClick={getDataPerClick()}
           onClick={mvHandleCoreClick}
           onRightClick={handleRoomRightClick}
           onTutorialCameraZoom={handleRoomCamera}

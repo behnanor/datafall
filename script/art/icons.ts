@@ -131,6 +131,19 @@ export const ICONS: Record<string, { build: (k: Kit) => void; yaw?: number; pitc
   }, yaw: 0.3, pitch: 0.12 },
   unlock_click_upgrades: { build: k => lock(k, C.amber) },
   unlock_crypto_mining: { build: k => lock(k, C.red) },
+  // ARIA: a calm helmet with two light eyes and a signal ring.
+  aria: { build: k => {
+    k.solid(ball(0.86, 24).scale(1, 1.02, 0.94), { color: '#cfe6ff', fill: '#a9c4ea', edge: null, metal: 0.2 });
+    k.solid(box(1.34, 0.72, 0.5, 0.24), { at: [0, 0.02, 0.62], color: C.cyan, fill: '#071124', angle: 60 });
+    for (const s of [-1, 1]) {
+      k.light(ring(0.15, 0.055, 24, Math.PI), { at: [s * 0.3, 0.02, 0.9], color: '#a5f3fc' });
+      k.solid(cyl(0.24, 0.24, 0.2, 20), { at: [s * 0.9, 0, 0.06], rot: [0, 0, Math.PI / 2], color: C.cyan, lit: 0.5, angle: 40 });
+      k.light(cyl(0.12, 0.12, 0.04, 16), { at: [s * 1.02, 0, 0.06], rot: [0, 0, Math.PI / 2], color: C.magenta });
+    }
+    k.light(box(0.09, 0.05, 0.62), { at: [0, 0.84, 0.16], rot: [0.2, 0, 0], color: C.cyan });
+    k.light(ring(0.62, 0.045, 48), { at: [0, 1.12, 0], rot: [Math.PI / 2.25, 0, 0], color: C.cyan });
+    k.solid(cyl(0.42, 0.62, 0.26, 24), { at: [0, -0.98, 0], color: C.violet, lit: 0.4, angle: 40 });
+  }, yaw: 0.28, pitch: 0.12 },
 };
 
 function lock(k: Kit, color: string) {

@@ -1,10 +1,16 @@
 import { motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
 import type { Language } from "@/lib/i18n";
+import { getUiIcon, type UiIcon } from "@/lib/uiArt";
 import { pick6 } from "@/lib/bossVariants";
 import { getAbyssBoon, getAbyssBoonDesc, getAbyssBoonName, groupAbyssBoons, type AbyssBoonId } from "@/lib/abyssBoons";
 
 // v1.04 Endless: pick one of three Abyss Boons. Opened from the Endless panel when a pick is waiting.
+const BOON_ICON: Record<AbyssBoonId, UiIcon> = {
+  surge: 'data', miner: 'crypto', striker: 'cursor', precision: 'relic_node_head', lethal: 'relic_node_accessory',
+  breach: 'relic_forge', chrono: 'relic_node_body', harvest: 'prestige', echo_hunter: 'paragon',
+};
+
 export function AbyssBoonDialog({ language, depth, offer, owned, pending, onChoose, onClose }: {
   language: Language;
   depth: number;
@@ -52,18 +58,19 @@ export function AbyssBoonDialog({ language, depth, offer, owned, pending, onChoo
                 style={{ '--ac': boon.color } as React.CSSProperties}
                 data-testid={`abyss-boon-${id}`}
               >
-                <p className="text-sm font-bold" style={{ color: boon.color }}>{getAbyssBoonName(id, language)}</p>
-                <p className="mt-2 text-sm text-slate-100">{getAbyssBoonDesc(id, language)}</p>
+                <div className="df-stage mb-3 !h-20"><img src={getUiIcon(BOON_ICON[id])} alt="" className="h-9 w-9" /></div>
+                <p className="df-dialog-title !text-base" style={{ color: boon.color }}>{getAbyssBoonName(id, language)}</p>
+                <p className="mb-3 mt-2 text-sm text-slate-100">{getAbyssBoonDesc(id, language)}</p>
                 {stacks > 0 && (
                   <p className="mt-2 text-[10px] font-mono text-slate-400">{pick6(language, [`Owned: x${stacks}`, `Sende: x${stacks}`, `Possui: x${stacks}`, `Tienes: x${stacks}`, `Есть: x${stacks}`, `已拥有：x${stacks}`])}</p>
                 )}
-                <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-white">{pick6(language, ["Take", "Al", "Pegar", "Tomar", "Взять", "选择"])}</p>
+                <p className="df-btn-main df-buy mt-auto grid place-items-center">{pick6(language, ["Take", "Al", "Pegar", "Tomar", "Взять", "选择"])}</p>
               </button>
             );
           })}
         </div>
         {grouped.length > 0 && (
-          <div className="mt-4 rounded-lg border border-slate-700 bg-slate-900/50 p-3">
+          <div className="df-well mt-4 p-3">
             <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{pick6(language, ["Your boons", "Lütufların", "Suas bênçãos", "Tus bendiciones", "Твои дары", "你的恩赐"])}</p>
             <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-200">
               {grouped.map(g => <li key={g.id}><span style={{ color: getAbyssBoon(g.id).color }}>{getAbyssBoonName(g.id, language)}</span> x{g.count}</li>)}
@@ -71,7 +78,7 @@ export function AbyssBoonDialog({ language, depth, offer, owned, pending, onChoo
           </div>
         )}
         <div className="mt-4 text-right">
-          <button type="button" onClick={onClose} className="rounded border border-slate-600 px-3 py-1 text-xs text-slate-300 hover:bg-slate-800" data-testid="abyss-boon-later">
+          <button type="button" onClick={onClose} className="df-btn h-9 px-4 text-sm" data-testid="abyss-boon-later">
             {pick6(language, ["Decide later", "Sonra karar ver", "Decidir depois", "Decidir después", "Решить позже", "稍后决定"])}
           </button>
         </div>

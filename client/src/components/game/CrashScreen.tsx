@@ -75,42 +75,15 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
     if (!this.state.error) return this.props.children;
     const text = TEXT[currentLang()];
     return (
-      <div
-        role="alert"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: '#0f172a',
-          color: '#e2e8f0',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-          padding: 24,
-          zIndex: 2147483647,
-        }}
-      >
-        <div style={{ maxWidth: 520, border: '1px solid rgba(34,211,238,0.4)', borderRadius: 12, padding: 28, background: 'rgba(2,6,23,0.9)' }}>
-          <h1 style={{ color: '#22d3ee', fontSize: 22, margin: '0 0 12px' }}>{text.title}</h1>
-          <p style={{ fontSize: 14, lineHeight: 1.5, margin: '0 0 20px', color: '#cbd5e1' }}>{text.body}</p>
-          <p style={{ fontSize: 11, margin: '0 0 20px', color: '#64748b', wordBreak: 'break-word' }}>{String(this.state.error.message).slice(0, 300)}</p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              style={{ background: '#0891b2', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, cursor: 'pointer' }}
-            >
-              {text.reload}
-            </button>
-            {canOpenLogsFolder() && (
-              <button
-                type="button"
-                onClick={openLogsFolder}
-                style={{ background: 'transparent', color: '#94a3b8', border: '1px solid #334155', borderRadius: 8, padding: '10px 18px', fontSize: 14, cursor: 'pointer' }}
-              >
-                {text.logs}
-              </button>
-            )}
+      <div role="alert" className="df-overlay df-crash">
+        <div className="df-dialog df-c-red w-[min(560px,92vw)] p-7">
+          <p className="df-crash-code">DataFall</p>
+          <h1 className="df-dialog-title mt-1">{text.title}</h1>
+          <p className="mt-3 text-base leading-relaxed text-slate-200">{text.body}</p>
+          <p className="df-well mt-4 break-words px-3 py-2 font-mono text-xs text-slate-400">{String(this.state.error.message).slice(0, 300)}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" onClick={() => window.location.reload()} className="df-btn-main df-c-cyan h-11 px-6">{text.reload}</button>
+            {canOpenLogsFolder() && <button type="button" onClick={openLogsFolder} className="df-btn h-11 px-5">{text.logs}</button>}
           </div>
         </div>
       </div>

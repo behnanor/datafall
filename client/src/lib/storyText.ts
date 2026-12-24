@@ -130,3 +130,13 @@ export const BREACH_DIALOG_BODY: L6 = [
 ];
 // Button after a won boss fight under the new flow (was "CLAIM REWARDS & ASCEND").
 export const BREACH_CLAIM_BUTTON: L6 = ["CLAIM REWARDS & GO DEEPER", "ÖDÜLLERİ AL VE DERİNE İN", "PEGAR RECOMPENSAS E DESCER", "RECLAMAR Y BAJAR MÁS", "ЗАБРАТЬ НАГРАДЫ И ВГЛУБЬ", "领取奖励并继续下潜"];
+
+// First loot box (the Encrypted Cache in layer 1) under the new flow: one plain line instead of the cosmetic terms.
+export const FIRST_LOOT_BOX_LINE: L6 = [
+  "Something inside changes your look. Open it, it's yours to keep.",
+  "İçinde görünümünü değiştiren bir şey var. Aç, artık senin.",
+  "Tem algo aqui que muda o seu visual. Abra, é seu para sempre.",
+  "Dentro hay algo que cambia tu aspecto. Ábrela, es tuyo para siempre.",
+  "Внутри — новое оформление. Открой, оно останется навсегда.",
+  "里面的东西能改变你的外观。打开它，永久归你。",
+];

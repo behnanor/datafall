@@ -36,7 +36,7 @@ export const CHAPTER_SCENES: SceneText[] = [
         ["The Edge Warden is gone. The city can't see us anymore.", "Kenar Bekçisi gitti. Şehir artık bizi göremiyor.", "O Guardião da Borda caiu. A cidade não nos vê mais.", "El Guardián del Borde ha caído. La ciudad ya no nos ve.", "Страж периметра пал. Город нас больше не видит.", "边缘守卫倒下了。城市再也看不见我们了。"],
         ["The Warden nearly had us. Messy, but we fell through.", "Bekçi az kalsın yakalıyordu. Dağınık oldu ama geçtik.", "O Guardião quase nos pegou. Foi feio, mas passamos.", "El Guardián casi nos atrapa. Fue un desastre, pero pasamos.", "Страж чуть нас не поймал. Грязно, но мы провалились дальше.", "守卫差点抓住我们。很狼狈，但我们掉下去了。"],
       ),
-      aria(["Below is the Deep Net. People hide things here.", "Aşağısı Derin Ağ. İnsanlar bir şeyleri burada saklar.", "Lá embaixo fica a Rede Profunda. É onde as pessoas escondem coisas.", "Abajo está la Red Profunda. Aquí la gente esconde cosas.", "Ниже — Глубинная сеть. Здесь люди прячут всякое.", "下面是深网。人们把东西藏在这里。"]),
+      aria(["Below is the Deep Net. People hide things here.", "Aşağısı Derin Ağ. İnsanlar bir şeyleri burada saklar.", "Lá embaixo fica a Rede Profunda. Aqui se escondem coisas.", "Abajo está la Red Profunda. Aquí la gente esconde cosas.", "Ниже — Глубинная сеть. Здесь люди прячут всякое.", "下面是深网。人们把东西藏在这里。"]),
       aria(["Stay close. Down here, the network fights back.", "Yakın dur. Burada ağ karşılık veriyor.", "Fique perto. Aqui embaixo, a rede revida.", "No te alejes. Aquí abajo, la red contraataca.", "Держись рядом. Здесь сеть даёт сдачи.", "跟紧我。在这里，网络会反击。"]),
     ],
   },
@@ -91,6 +91,8 @@ export const CORE_SCENE: SceneText = {
       ["The Architect has fallen. Only the Core is left.", "Mimar düştü. Geriye sadece Çekirdek kaldı.", "O Arquiteto caiu. Só resta o Núcleo.", "El Arquitecto ha caído. Solo queda el Núcleo.", "Архитектор пал. Осталось только Ядро.", "架构师倒下了。只剩核心了。"],
       ["The Architect couldn't stop the fall. Only the Core is left.", "Mimar düşüşü durduramadı. Geriye sadece Çekirdek kaldı.", "O Arquiteto não conseguiu impedir a queda. Só resta o Núcleo.", "El Arquitecto no pudo detener la caída. Solo queda el Núcleo.", "Архитектор не смог остановить падение. Осталось только Ядро.", "架构师没能阻止坠落。只剩核心了。"],
     ),
+    // Introduces the Infinity Entity (the layer 50 pet) that the finale credits speak of.
+    aria(["Something slipped out of the Architect: the Infinity Entity. It chose you.", "Mimar'dan bir şey sızdı: Sonsuzluk Varlığı. Seni seçti.", "Algo escapou do Arquiteto: a Entidade Infinita. Ela escolheu você.", "Algo se escapó del Arquitecto: la Entidad Infinita. Te ha elegido.", "Из Архитектора что-то вырвалось: Сущность Бесконечности. Она выбрала тебя.", "有东西从架构师体内逸出：无限实体。它选择了你。"]),
     aria(["Every byte of the world is in there. Let's take it back.", "Dünyanın bütün verisi orada. Geri alalım.", "Cada byte do mundo está lá dentro. Vamos pegar de volta.", "Cada byte del mundo está ahí dentro. Vamos a recuperarlo.", "Там каждый байт мира. Вернём его.", "世上每一个字节都在里面。我们把它夺回来。"]),
   ],
 };
@@ -141,7 +143,7 @@ export const BOSS_LAYER_LINE: L6 = ["Layer {layer} · {name}", "Katman {layer} �
 export const BOSS_VICTORY_TITLE: L6 = ["LAYER BROKEN!", "KATMAN KIRILDI!", "CAMADA ROMPIDA!", "¡CAPA ROTA!", "СЛОЙ ПРОБИТ!", "层已突破！"];
 export const BOSS_VICTORY_NEXT: L6 = ["Next: layer {next} · {name}", "Sıradaki: katman {next} · {name}", "Próxima: camada {next} · {name}", "Siguiente: capa {next} · {name}", "Далее: слой {next} · {name}", "下一层：第 {next} 层 · {name}"];
 export const BOSS_VICTORY_NEXT_CORE: L6 = ["Next: the Core", "Sıradaki: Çekirdek", "Próximo: o Núcleo", "Siguiente: el Núcleo", "Далее: Ядро", "下一站：核心"];
-export const BOSS_DEFEAT_SHORT: L6 = ["The layer still breaks, no loot box", "Katman yine kırılır, ganimet kutusu yok", "A camada cai mesmo assim, sem caixa de recompensa", "La capa se rompe igual, sin caja de botín", "Слой всё равно пробит, без лутбокса", "层仍会被突破，但没有战利品箱"];
+export const BOSS_DEFEAT_SHORT: L6 = ["The layer still breaks, no loot box", "Katman yine kırılır, ganimet kutusu yok", "A camada cai igual, sem caixa de recompensa", "La capa se rompe igual, sin caja de botín", "Слой всё равно пробит, без лутбокса", "层仍会被突破，但没有战利品箱"];
 export const BOSS_DEFEAT_NOTE: L6 = ["The layer still breaks, but there is no loot box.", "Katman yine kırılır, ama ganimet kutusu yok.", "A camada cai mesmo assim, mas não há caixa de recompensa.", "La capa se rompe igual, pero no hay caja de botín.", "Слой всё равно будет пробит, но без лутбокса.", "层仍会被突破，但没有战利品箱。"];
 
 // ---- Demo end screen under the flag ----

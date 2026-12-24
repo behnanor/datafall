@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
+import { getUiIcon, getUpgradeArt } from "@/lib/uiArt";
 import { GitBranch, Cpu, Bitcoin, MousePointerClick, Filter, Zap, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { localizeInlineText, localizeText, useI18n, type Language } from "@/lib/i18n";
@@ -345,7 +346,8 @@ function PathSection({
               data-testid={`upgrade-node-${node.upgrade.id}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
+                <img src={getUpgradeArt(node.upgrade.id)} alt="" draggable={false} className="-my-2 -ml-1 h-14 w-14 shrink-0 object-contain" />
+                <div className="mr-auto min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{node.upgrade.name}</p>
                   <p className="text-[10px] text-muted-foreground">{getTierLabel(pathKey, node.tierLabel, language)}</p>
                 </div>
@@ -457,21 +459,15 @@ export function UpgradePathVisualizer({ upgrades, resources, buttonClassName }: 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={`gap-2 border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-500 ${buttonClassName || ""}`}
-          data-testid="button-upgrade-path"
-        >
-          <GitBranch className="h-4 w-4" />
-          {localizePathUiText(language, "Upgrade Paths", "Yükseltme Hatları", "Rotas de Melhoria", "Rutas de Mejora", "Линии улучшений", "升级路线")}
-        </Button>
+        <button type="button" className={buttonClassName ?? 'df-tile df-c-cyan'} data-testid="button-upgrade-path">
+          <img src={getUiIcon('paths')} alt="" draggable={false} />
+          <span>{localizePathUiText(language, "Upgrade Paths", "Yükseltme Hatları", "Rotas de Melhoria", "Rutas de Mejora", "Линии улучшений", "升级路线")}</span>
+        </button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-5xl max-h-[88vh] bg-background/95 backdrop-blur-xl border-purple-500/30">
+      <DialogContent className="df-c-violet max-w-5xl max-h-[88vh]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-purple-300 font-display tracking-wide">
-            <GitBranch className="h-5 w-5" />
+          <DialogTitle art="paths">
             {localizePathUiText(language, "Machine Upgrade Paths", "Makine Yükseltme Hatları", "Rotas de Melhoria das Máquinas", "Rutas de Mejora de Máquinas", "Линии улучшения машин", "机器升级路线")}
           </DialogTitle>
         </DialogHeader>
@@ -544,7 +540,8 @@ export function UpgradePathVisualizer({ upgrades, resources, buttonClassName }: 
                   const pathName = getPathName(node.pathKey, language);
                   return (
                     <div key={`priority-${node.pathKey}-${node.upgrade.id}`} className="flex items-center justify-between rounded border border-amber-500/20 bg-slate-950/60 px-2 py-1">
-                      <div className="min-w-0">
+                      <img src={getUpgradeArt(node.upgrade.id)} alt="" draggable={false} className="-my-1 mr-2 h-10 w-10 shrink-0 object-contain" />
+                      <div className="mr-auto min-w-0">
                         <p className="truncate text-xs text-amber-100">{node.upgrade.name}</p>
                         <p className="text-[10px] text-slate-400">{pathName} • {localizePathUiText(language, "Lvl", "Sv", "Nvl", "Nv", "Ур.", "等级")} {node.upgrade.count}</p>
                       </div>

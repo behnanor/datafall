@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Clock, Database, Coins, Bitcoin, Zap } from "lucide-react";
+import { Clock, Zap } from "lucide-react";
+import { CurrencyIcon } from "./CurrencyIcon";
 import type { OfflineProgress } from "@/lib/useGame";
 import { localizeInlineText, useI18n, type Language } from "@/lib/i18n";
 
@@ -96,14 +97,14 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+        className="fixed inset-0 z-[100] flex items-center justify-center df-overlay"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         data-testid="modal-offline-progress"
       >
         <motion.div
-          className="relative w-full max-w-md mx-4 bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-cyan-500/50 rounded-xl overflow-hidden shadow-2xl shadow-cyan-500/20"
+          className="relative w-full max-w-md mx-4 df-dialog df-c-cyan overflow-hidden"
           initial={{ scale: 0.8, y: 50 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.8, y: 50 }}
@@ -118,7 +119,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
               >
                 <Zap className="w-12 h-12 mx-auto text-cyan-400" />
               </motion.div>
-              <h2 className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-magenta-400 bg-clip-text text-transparent">
+              <h2 className="df-dialog-title justify-center">
                 {title}
               </h2>
               <div className="flex items-center justify-center gap-2 text-muted-foreground">
@@ -144,7 +145,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.1 }}
                     >
-                      <Database className="w-5 h-5 text-cyan-400" />
+                      <CurrencyIcon kind="data" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{dataLabel}</p>
                         <p className="text-sm font-bold text-cyan-400">+{formatNumber(progress.dataEarned)}</p>
@@ -159,7 +160,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.2 }}
                     >
-                      <Coins className="w-5 h-5 text-amber-400" />
+                      <CurrencyIcon kind="credits" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{nodesLabel}</p>
                         <p className="text-sm font-bold text-amber-400">+{formatNumber(progress.creditsEarned)}</p>
@@ -174,7 +175,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
                       animate={{ x: 0, opacity: 1 }}
                       transition={{ delay: 0.4 }}
                     >
-                      <Bitcoin className="w-5 h-5 text-orange-400" />
+                      <CurrencyIcon kind="crypto" className="h-7 w-7" />
                       <div>
                         <p className="text-xs text-muted-foreground">{l('Crypto', 'Kripto', 'Cripto')}</p>
                         <p className="text-sm font-bold text-orange-400">+{formatNumber(progress.cryptoEarned)}</p>
@@ -187,7 +188,7 @@ export function OfflineProgressModal({ progress, onClose }: OfflineProgressModal
 
             <Button
               onClick={onClose}
-              className="w-full bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-bold"
+              className="w-full df-btn-main h-11"
               data-testid="button-claim-offline"
             >
               <Zap className="w-4 h-4 mr-2" />

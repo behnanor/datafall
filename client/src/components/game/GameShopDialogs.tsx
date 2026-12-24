@@ -7,6 +7,7 @@ import { pick6 } from '@/lib/bossVariants';
 import { getBoostLines, getCurrencyLabel, getParagonEffectLabel, getRarityLabel, getRelicSlotLabel } from '@/lib/gameLocale';
 import { Button } from '@/components/ui/button';
 import { CurrencyIcon } from '@/components/game/CurrencyIcon';
+import { TintedProp } from '@/components/game/TintedProp';
 import { CSSCharacter } from '@/components/game/CyberpunkRoom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { upperForLanguage, useI18n } from "@/lib/i18n";
@@ -179,14 +180,14 @@ export function PrestigeShopDialog({
     : prestigeUpgrades.filter((upgrade) => getPrestigePlaystyle(upgrade.id) === playstyleFilter);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-card/95 border-cyan-500/30 z-[50]">
+      <DialogContent className="df-c-cyan max-w-4xl z-[50]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-cyan-400">
-            <Crown className="w-5 h-5" /> {t('prestigePanel.title')}
+          <DialogTitle art="prestige">
+            {t('prestigePanel.title')}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-2">
-          <div className="bg-cyan-500/10 border border-cyan-500/30 rounded p-3 sticky top-0 z-10 backdrop-blur-sm">
+          <div className="bg-cyan-500/10 border border-cyan-500/30 rounded p-3 sticky top-0 z-10 !bg-[#0d1b30]">
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-cyan-300/70">{t('prestigePanel.balance')}</p>
@@ -207,13 +208,13 @@ export function PrestigeShopDialog({
             <p className="text-[11px] text-cyan-200/80 mt-2">
               {t('prestigePanel.totalPurchasedLevels', { total: prestigeShopSummary.totalLevels })}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group">
+            <div className="df-seg mt-2" role="group">
               {(['all', 'everyone', 'active', 'idle'] as const).map((filter) => (
                 <button
                   key={filter}
                   type="button"
                   onClick={() => setPlaystyleFilter(filter)}
-                  className={`rounded border px-2 py-0.5 text-[10px] font-mono ${playstyleFilter === filter ? 'border-yellow-400/70 bg-yellow-500/20 text-yellow-100' : 'border-muted/40 bg-black/20 text-muted-foreground hover:text-cyan-100'}`}
+                  data-on={playstyleFilter === filter}
                   data-testid={`prestige-filter-${filter}`}
                 >
                   {filter === 'all' ? progressionText(language, 'filterAll') : progressionText(language, PLAYSTYLE_CHIP[filter].key)}
@@ -224,6 +225,7 @@ export function PrestigeShopDialog({
               <p className="text-[10px] text-amber-200/80 mt-1.5">{progressionText(language, 'bestValueHint')}</p>
             )}
           </div>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {visibleUpgrades.map((upgrade) => {
             const currentCost = Math.floor(upgrade.cost * Math.pow(upgrade.costMultiplier, upgrade.count));
             const isMaxed = upgrade.count >= upgrade.maxLevel;
@@ -233,13 +235,13 @@ export function PrestigeShopDialog({
             return (
               <motion.div
                 key={upgrade.id}
-                whileHover={!isMaxed ? { scale: 1.01 } : undefined}
-                className={`border rounded-lg p-3 transition-all ${
+                
+                className={`border rounded-lg px-3 py-2.5 transition-colors ${
                   isMaxed
                     ? 'border-emerald-500/40 bg-emerald-500/10 cursor-default'
                     : canAfford
                       ? 'border-yellow-500/40 bg-yellow-500/5 hover:bg-yellow-500/10 cursor-pointer'
-                      : 'border-muted/30 bg-muted/5 opacity-60 cursor-not-allowed'
+                      : 'border-muted/30 bg-muted/5 cursor-not-allowed'
                 }`}
                 onClick={() => canAfford && buyPrestigeUpgrade(upgrade.id)}
                 data-testid={`prestige-upgrade-${upgrade.id}`}
@@ -268,12 +270,7 @@ export function PrestigeShopDialog({
                       </p>
                     )}
                     <div className="flex items-center gap-2 mt-2">
-                      <div className="flex-1 bg-muted/20 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className={`h-full transition-all ${isMaxed ? 'bg-emerald-500' : 'bg-yellow-500'}`}
-                          style={{ width: `${(upgrade.count / upgrade.maxLevel) * 100}%` }}
-                        />
-                      </div>
+                      <div className={`df-bar flex-1 ${isMaxed ? 'df-c-green' : 'df-c-amber'}`}><i style={{ width: `${(upgrade.count / upgrade.maxLevel) * 100}%` }} /></div>
                       <span className="text-[10px] font-mono text-muted-foreground">
                         {upgrade.count}/{upgrade.maxLevel}
                       </span>
@@ -294,7 +291,7 @@ export function PrestigeShopDialog({
                       <button
                         type="button"
                         onClick={(event) => { event.stopPropagation(); buyPrestigeUpgradeMax(upgrade.id); }}
-                        className="mt-1 rounded border border-yellow-500/50 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-mono font-bold text-yellow-200 hover:bg-yellow-500/25"
+                        className="df-btn-main df-c-amber mt-1.5 px-3 py-1 text-xs"
                         data-testid={`prestige-upgrade-max-${upgrade.id}`}
                       >
                         MAX
@@ -305,6 +302,7 @@ export function PrestigeShopDialog({
               </motion.div>
             );
           })}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -354,10 +352,10 @@ export function CryptoRelicShopDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-card/95 border-red-500/30 z-[52]">
+      <DialogContent className="df-c-red max-w-4xl z-[52]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-red-300">
-            <Cpu className="w-5 h-5" /> {l('Crypto Relic Forge', 'Yadigar Dükkânı', 'Loja de Relíquias', 'Tienda de Reliquias')}
+          <DialogTitle art="relic_forge">
+            {l('Crypto Relic Forge', 'Yadigar Dükkânı', 'Loja de Relíquias', 'Tienda de Reliquias')}
           </DialogTitle>
         </DialogHeader>
         {!isCryptoRelicShopUnlocked ? (
@@ -376,7 +374,7 @@ export function CryptoRelicShopDialog({
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="max-h-[74vh] space-y-4 overflow-y-auto pr-2">
             <div className="rounded-md border border-red-500/25 bg-red-500/5 p-3 text-xs text-red-100/85">
               {l(
                 'Spend Crypto to unlock relics in order, then keep upgrading them. Relics are permanent bonuses: they work without equipping, and each one can be upgraded up to your current Ascension level.',
@@ -407,9 +405,9 @@ export function CryptoRelicShopDialog({
                 return (
                   <div key={node.id} className="relative">
                     {index > 0 && <div className="absolute -top-3 left-1/2 h-3 w-px -translate-x-1/2 bg-red-400/40" />}
-                    <motion.div whileHover={{ scale: 1.01 }} className={`rounded-lg border p-3 ${unlocked ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-red-500/35 bg-red-500/5'}`}>
+                    <motion.div className={`rounded-lg border p-3 ${unlocked ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-red-500/35 bg-red-500/5'}`}>
                       <div className="grid grid-cols-[96px_minmax(0,1fr)_140px] gap-3 items-center">
-                        <div className="rounded-md border border-red-400/25 bg-slate-950/70 py-2">{renderRelicGlyph(node.id)}</div>
+                        <div className="df-stage df-c-red h-24">{renderRelicGlyph(node.id)}</div>
                         <div>
                           <p className="text-sm font-bold text-red-100">{node.name}</p>
                           <p className="text-xs text-red-100/70">{node.description}</p>
@@ -426,7 +424,7 @@ export function CryptoRelicShopDialog({
                               {isCapped ? (
                                 <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-center text-xs text-amber-200">{l('Ascension Cap', 'Yükseliş Sınırı', 'Limite de Ascensão')}</div>
                               ) : (
-                                <Button onClick={() => buyCryptoRelic(node.id)} disabled={!canBuy} className="w-full h-8 bg-red-600 hover:bg-red-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs">
+                                <Button onClick={() => buyCryptoRelic(node.id)} disabled={!canBuy} className="df-btn-main df-c-red w-full h-8 text-xs">
                                   {l(`Upgrade Lv.${level + 1}`, `Sv.${level + 1} Yükselt`, `Melhorar Nv.${level + 1}`, `Mejorar Nv.${level + 1}`)}
                                 </Button>
                               )}
@@ -434,13 +432,13 @@ export function CryptoRelicShopDialog({
                               {equipped ? (
                                 <div className="rounded border border-cyan-500/40 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado', 'Equipado')}</div>
                               ) : (
-                                <Button onClick={() => equipCosmetic(node.slot, node.cosmeticId)} className="w-full h-8 bg-cyan-600 hover:bg-cyan-500 text-xs">{l('Equip Visual', 'Görseli Tak', 'Equipar Visual', 'Equipar Visual')}</Button>
+                                <Button onClick={() => equipCosmetic(node.slot, node.cosmeticId)} className="df-btn-main df-c-cyan w-full h-8 text-xs">{l('Equip Visual', 'Görseli Tak', 'Equipar Visual', 'Equipar Visual')}</Button>
                               )}
                             </>
                           ) : (
                             <>
                               <div className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-center text-xs text-red-200">{formatNumber(nextCost)} {getCurrencyLabel('crypto', language)}</div>
-                              <Button onClick={() => buyCryptoRelic(node.id)} disabled={!canBuy} className="w-full h-8 bg-red-600 hover:bg-red-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs">{l('Unlock Lv.1', 'Sv.1 Kilidini Aç', 'Desbloquear Nv.1', 'Desbloquear Nv.1')}</Button>
+                              <Button onClick={() => buyCryptoRelic(node.id)} disabled={!canBuy} className="df-btn-main df-c-red w-full h-8 text-xs">{l('Unlock Lv.1', 'Sv.1 Kilidini Aç', 'Desbloquear Nv.1', 'Desbloquear Nv.1')}</Button>
                             </>
                           )}
                         </div>
@@ -466,13 +464,8 @@ export function CryptoRelicShopDialog({
                   return (
                     <motion.div key={skin.id} whileHover={{ scale: 1.01 }} className={`rounded-lg border p-3 ${equipped ? 'border-cyan-400/60 bg-cyan-500/10' : owned ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-500/35 bg-slate-900/50'}`}>
                       <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
-                        <div className="relative h-20 rounded-md border border-cyan-500/30 bg-slate-950/70 [perspective:700px]">
-                          <div className="absolute left-1/2 top-1/2 h-12 w-16 -translate-x-1/2 -translate-y-1/2 [transform-style:preserve-3d]">
-                            <div className="absolute inset-0 rounded border [transform:translateZ(8px)]" style={{ borderColor: skin.colors.primary, background: `linear-gradient(180deg, ${skin.colors.primary}22 0%, ${skin.colors.secondary}66 65%, rgba(2,6,23,0.95) 100%)`, boxShadow: `0 0 10px ${skin.colors.glow}` }} />
-                            <div className="absolute left-0.5 top-1 h-9 w-2.5 rounded border [transform:rotateY(-62deg)_translateZ(2px)]" style={{ borderColor: skin.colors.primary, background: `${skin.colors.primary}77` }} />
-                            <div className="absolute right-0.5 top-1 h-9 w-2.5 rounded border [transform:rotateY(62deg)_translateZ(2px)]" style={{ borderColor: skin.colors.primary, background: `${skin.colors.secondary}77` }} />
-                            <div className="absolute left-1/2 top-0.5 h-3.5 w-12 -translate-x-1/2 rounded border [transform:rotateX(65deg)_translateZ(9px)]" style={{ borderColor: skin.colors.primary, background: `${skin.colors.secondary}66` }} />
-                          </div>
+                        <div className="df-stage h-full min-h-[104px]" style={{ '--stage-zoom': 1 } as React.CSSProperties}>
+                          <TintedProp name="casing" color={skin.colors.primary} light={skin.colors.primary} size={96} />
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-cyan-100">{skin.name}</p>
@@ -483,10 +476,10 @@ export function CryptoRelicShopDialog({
                               equipped ? (
                                 <div className="rounded border border-cyan-500/45 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado', 'Equipado')}</div>
                               ) : (
-                                <Button onClick={() => equipCosmetic('machineboxskin', skin.id)} className="h-8 w-full bg-cyan-600 hover:bg-cyan-500 text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
+                                <Button onClick={() => equipCosmetic('machineboxskin', skin.id)} className="df-btn-main df-c-cyan h-8 w-full text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
                               )
                             ) : (
-                              <Button onClick={() => buyCosmetic('machineboxskin', skin.id)} disabled={!canBuy} className="h-8 w-full bg-red-600 hover:bg-red-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(skin.price)} {getCurrencyLabel('crypto', language)}</Button>
+                              <Button onClick={() => buyCosmetic('machineboxskin', skin.id)} disabled={!canBuy} className="df-btn-main df-c-red h-8 w-full text-xs">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(skin.price)} {getCurrencyLabel('crypto', language)}</Button>
                             )}
                           </div>
                         </div>
@@ -555,10 +548,10 @@ export function BlackMarketDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[84vh] bg-card/95 border-rose-500/35 z-[53]">
+      <DialogContent className="df-c-red max-w-5xl h-[84vh] z-[53]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-rose-300">
-            <Sparkles className="w-5 h-5" /> {l('Black Market Spaceship', 'Karaborsa Pazar', 'Mercado Negro', 'Mercado Negro')}
+          <DialogTitle art="black_market">
+            {l('Black Market Spaceship', 'Karaborsa Pazar', 'Mercado Negro', 'Mercado Negro')}
           </DialogTitle>
         </DialogHeader>
         {!isBlackMarketUnlocked ? (
@@ -594,10 +587,8 @@ export function BlackMarketDialog({
                   return (
                     <div key={cape.id} className={`rounded-lg border p-3 ${equipped ? 'border-cyan-400/60 bg-cyan-500/10' : owned ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-600/40 bg-slate-900/55'}`}>
                       <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
-                        <div className="relative h-20 rounded border border-cyan-500/30 bg-slate-950/70">
-                          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[1.65]">
-                            <CSSCharacter skinPalette={equippedSkinPalette} accessoryId="none" headStyleId="default" capeId={cape.id} wingId="none" />
-                          </div>
+                        <div className="df-stage df-stage--figure h-full min-h-[104px]">
+                          <div><CSSCharacter skinPalette={equippedSkinPalette} accessoryId="none" headStyleId="default" capeId={cape.id} wingId="none" /></div>
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-cyan-100">{cape.name}</p>
@@ -606,9 +597,9 @@ export function BlackMarketDialog({
                           {boostLines.length > 0 && <p className="text-[10px] text-emerald-300/90">{boostLines.join(' | ')}</p>}
                           <div className="mt-2">
                             {owned ? (
-                              equipped ? <div className="rounded border border-cyan-500/45 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic('cape', cape.id)} className="h-8 w-full bg-cyan-600 hover:bg-cyan-500 text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
+                              equipped ? <div className="rounded border border-cyan-500/45 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic('cape', cape.id)} className="df-btn-main df-c-cyan h-8 w-full text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
                             ) : (
-                              <Button onClick={() => buyCosmetic('cape', cape.id)} disabled={!canAfford} className="h-8 w-full bg-rose-600 hover:bg-rose-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs">
+                              <Button onClick={() => buyCosmetic('cape', cape.id)} disabled={!canAfford} className="df-btn-main df-c-red h-8 w-full text-xs">
                                 {l('Buy', 'Satın Al', 'Comprar')} {formatNumber(cape.price)}{cape.currency === 'ascension' ? <span className="inline-flex items-center ml-1 align-middle"><CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span> : ` ${getCurrencyLabel(cape.currency, language)}`}
                               </Button>
                             )}
@@ -634,10 +625,8 @@ export function BlackMarketDialog({
                   return (
                     <div key={wing.id} className={`rounded-lg border p-3 ${equipped ? 'border-fuchsia-400/60 bg-fuchsia-500/10' : owned ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-600/40 bg-slate-900/55'}`}>
                       <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
-                        <div className="relative h-20 rounded border border-fuchsia-500/30 bg-slate-950/70">
-                          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[1.65]">
-                            <CSSCharacter skinPalette={equippedSkinPalette} accessoryId="none" headStyleId="default" capeId="none" wingId={wing.id} />
-                          </div>
+                        <div className="df-stage df-stage--figure df-c-pink h-full min-h-[104px]">
+                          <div><CSSCharacter skinPalette={equippedSkinPalette} accessoryId="none" headStyleId="default" capeId="none" wingId={wing.id} /></div>
                         </div>
                         <div>
                           <p className="text-sm font-semibold text-fuchsia-100">{wing.name}</p>
@@ -646,9 +635,9 @@ export function BlackMarketDialog({
                           {boostLines.length > 0 && <p className="text-[10px] text-emerald-300/90">{boostLines.join(' | ')}</p>}
                           <div className="mt-2">
                             {owned ? (
-                              equipped ? <div className="rounded border border-fuchsia-500/45 bg-fuchsia-500/10 px-2 py-1 text-center text-xs text-fuchsia-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic('wing', wing.id)} className="h-8 w-full bg-fuchsia-600 hover:bg-fuchsia-500 text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
+                              equipped ? <div className="rounded border border-fuchsia-500/45 bg-fuchsia-500/10 px-2 py-1 text-center text-xs text-fuchsia-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic('wing', wing.id)} className="df-btn-main df-c-pink h-8 w-full text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>
                             ) : (
-                              <Button onClick={() => buyCosmetic('wing', wing.id)} disabled={!canAfford} className="h-8 w-full bg-rose-600 hover:bg-rose-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs">
+                              <Button onClick={() => buyCosmetic('wing', wing.id)} disabled={!canAfford} className="df-btn-main df-c-red h-8 w-full text-xs">
                                 {l('Buy', 'Satın Al', 'Comprar')} {formatNumber(wing.price)}{wing.currency === 'ascension' ? <span className="inline-flex items-center ml-1 align-middle"><CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span> : ` ${getCurrencyLabel(wing.currency, language)}`}
                               </Button>
                             )}
@@ -673,7 +662,7 @@ export function BlackMarketDialog({
                       {upgrade.id === 'adjacency_matrix' && <div className="mt-1 space-y-1 text-[10px] text-cyan-200/85"><p>{l(`Miners detected: ${adjacencyFormationBonus.machineCount} | Adjacent pairs: ${adjacencyFormationBonus.adjacentPairs}`, `Tespit edilen madenci: ${adjacencyFormationBonus.machineCount} | Komşu çiftler: ${adjacencyFormationBonus.adjacentPairs}`, `Mineradoras detectadas: ${adjacencyFormationBonus.machineCount} | Pares adjacentes: ${adjacencyFormationBonus.adjacentPairs}`, `Mineros detectados: ${adjacencyFormationBonus.machineCount} | Pares adyacentes: ${adjacencyFormationBonus.adjacentPairs}`)}</p><p className="text-cyan-100/90">{l('Layout guide: Horizontal 3 miners = Click, Vertical 3 miners = Production, 2x2 block = Crypto.', 'Düzen rehberi: Yatay 3 madenci = Tıklama, Dikey 3 madenci = Üretim, 2x2 blok = Kripto.', 'Guia de layout: 3 mineradoras na horizontal = Clique, 3 na vertical = Produção, bloco 2x2 = Cripto.', 'Guía de distribución: 3 mineros en horizontal = Clic, 3 en vertical = Producción, bloque 2x2 = Cripto.')}</p><p>{l('Horizontal sets', 'Yatay setler', 'Conjuntos horizontais', 'Conjuntos horizontales')}: {adjacencyFormationBonus.clickChains} | {adjacencyFormationBonus.active ? '+' : l('Potential +', 'Potansiyel +', 'Potencial +', 'Potencial +')}{(adjacencyFormationBonus.active ? adjacencyFormationBonus.clickBoostPercent : adjacencyFormationBonus.potentialClickBoostPercent).toFixed(1)}% {l('click', 'tıklama', 'clique', 'clic')}</p><p>{l('Vertical sets', 'Dikey setler', 'Conjuntos verticais', 'Conjuntos verticales')}: {adjacencyFormationBonus.productionChains} | {adjacencyFormationBonus.active ? '+' : l('Potential +', 'Potansiyel +', 'Potencial +', 'Potencial +')}{(adjacencyFormationBonus.active ? adjacencyFormationBonus.productionBoostPercent : adjacencyFormationBonus.potentialProductionBoostPercent).toFixed(1)}% {l('production', 'Üretim', 'produção', 'producción')}</p><p>2x2 {l('clusters', 'küme', 'grupos', 'bloques')}: {adjacencyFormationBonus.cryptoClusters} | {adjacencyFormationBonus.active ? '+' : l('Potential +', 'Potansiyel +', 'Potencial +', 'Potencial +')}{(adjacencyFormationBonus.active ? adjacencyFormationBonus.cryptoBoostPercent : adjacencyFormationBonus.potentialCryptoBoostPercent).toFixed(1)}% {l('crypto', 'kripto', 'cripto', 'cripto')}</p><p>{l('Luck bonus', 'Şans bonusu', 'Bônus de sorte', 'Bonus de suerte')}: {adjacencyFormationBonus.active ? '+' : l('Potential +', 'Potansiyel +', 'Potencial +', 'Potencial +')}{(adjacencyFormationBonus.active ? adjacencyFormationBonus.luckBoostPercent : adjacencyFormationBonus.potentialLuckBoostPercent).toFixed(1)}%</p></div>}
                       {upgrade.id === 'click_overflow' && <p className="mt-1 text-[10px] text-cyan-200/85">{l('Current crit chance', 'Güncel kritik şansı', 'Chance crítica atual', 'Prob. crítica actual')}: {(getTotalCritChance() * 100).toFixed(1)}%</p>}
                       <div className="mt-2">
-                        {purchased ? <div className="rounded border border-emerald-500/45 bg-emerald-500/10 px-2 py-1 text-center text-xs text-emerald-200">{l('Purchased', 'Alındı', 'Comprado')}</div> : <Button onClick={() => buyBlackMarketUpgrade(upgrade.id)} disabled={!canAfford} className="h-8 w-full bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs"><span className="inline-flex items-center gap-1">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(upgrade.cost)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
+                        {purchased ? <div className="rounded border border-emerald-500/45 bg-emerald-500/10 px-2 py-1 text-center text-xs text-emerald-200">{l('Purchased', 'Alındı', 'Comprado')}</div> : <Button onClick={() => buyBlackMarketUpgrade(upgrade.id)} disabled={!canAfford} className="df-btn-main df-c-amber h-8 w-full text-xs"><span className="inline-flex items-center gap-1">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(upgrade.cost)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
                       </div>
                     </div>
                   );
@@ -734,10 +723,10 @@ export function ParagonLabDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl h-[82vh] bg-card/95 border-amber-500/35 z-[54]">
+      <DialogContent className="df-c-amber max-w-4xl h-[82vh] z-[54]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-display text-amber-300">
-            <Crown className="w-5 h-5" /> {l('Paragon Lab', 'Paragon Laboratuvarı', 'Laboratório Paragon', 'Laboratorio Paragon')}
+          <DialogTitle art="paragon">
+            {l('Paragon Lab', 'Paragon Laboratuvarı', 'Laboratório Paragon', 'Laboratorio Paragon')}
           </DialogTitle>
         </DialogHeader>
         {!isParagonLabUnlocked ? (
@@ -801,7 +790,7 @@ export function ParagonLabDialog({
                       {/* Uncapped modules fill the bar once per 10 levels. */}
                       <div className="mt-2 h-1.5 w-full rounded-full bg-muted/20 overflow-hidden"><div className={`h-full ${uncapped ? 'bg-orange-500' : 'bg-amber-500'}`} style={{ width: `${uncapped ? (level % 10) * 10 : (level / upgrade.maxLevel) * 100}%` }} /></div>
                       <div className="mt-3">
-                        {isLocked && needsFinale ? <div className="rounded border border-orange-600/50 bg-orange-950/40 px-2 py-1 text-center text-xs text-orange-200">{pick6(language, ['Endless: unlocks after you break the Core', 'Sonsuz: Çekirdeği kırınca açılır', 'Infinito: libera depois de quebrar o Núcleo', 'Infinito: se desbloquea al romper el Núcleo', 'Бесконечный режим: откроется после разрушения Ядра', '无尽：击破核心后解锁'])}</div> : isLocked ? <div className="rounded border border-slate-600/50 bg-slate-800/60 px-2 py-1 text-center text-xs text-slate-300">{pick6(language, [`${tierLabel}: unlocks at ascension ${lockedAt}`, `${tierLabel}: yükseliş ${lockedAt} ile açılır`, `${tierLabel}: desbloqueia na ascensão ${lockedAt}`, `${tierLabel}: se desbloquea en la ascensión ${lockedAt}`, `${tierLabel}: открывается на вознесении ${lockedAt}`, `${tierLabel}：第 ${lockedAt} 次飞升解锁`])}</div> : isMaxed ? <div className="rounded border border-emerald-500/45 bg-emerald-500/10 px-2 py-1 text-center text-xs text-emerald-200">{l('Maxed', 'Maksimum', 'Máximo')}</div> : <Button onClick={() => buyParagonUpgrade(upgrade.id)} disabled={!canAfford} className="h-8 w-full bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs"><span className="inline-flex items-center gap-1">{l('Upgrade', 'Yükselt', 'Melhorar')} {formatNumber(currentCost)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
+                        {isLocked && needsFinale ? <div className="rounded border border-orange-600/50 bg-orange-950/40 px-2 py-1 text-center text-xs text-orange-200">{pick6(language, ['Endless: unlocks after you break the Core', 'Sonsuz: Çekirdeği kırınca açılır', 'Infinito: libera depois de quebrar o Núcleo', 'Infinito: se desbloquea al romper el Núcleo', 'Бесконечный режим: откроется после разрушения Ядра', '无尽：击破核心后解锁'])}</div> : isLocked ? <div className="rounded border border-slate-600/50 bg-slate-800/60 px-2 py-1 text-center text-xs text-slate-300">{pick6(language, [`${tierLabel}: unlocks at ascension ${lockedAt}`, `${tierLabel}: yükseliş ${lockedAt} ile açılır`, `${tierLabel}: desbloqueia na ascensão ${lockedAt}`, `${tierLabel}: se desbloquea en la ascensión ${lockedAt}`, `${tierLabel}: открывается на вознесении ${lockedAt}`, `${tierLabel}：第 ${lockedAt} 次飞升解锁`])}</div> : isMaxed ? <div className="rounded border border-emerald-500/45 bg-emerald-500/10 px-2 py-1 text-center text-xs text-emerald-200">{l('Maxed', 'Maksimum', 'Máximo')}</div> : <Button onClick={() => buyParagonUpgrade(upgrade.id)} disabled={!canAfford} className="df-btn-main df-c-amber h-8 w-full text-xs"><span className="inline-flex items-center gap-1">{l('Upgrade', 'Yükselt', 'Melhorar')} {formatNumber(currentCost)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
                       </div>
                     </div>
                   );
@@ -830,7 +819,7 @@ export function ParagonLabDialog({
                   return (
                     <div key={offer.id} className={`rounded-lg border p-3 ${equipped ? 'border-cyan-400/60 bg-cyan-500/10' : owned ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-600/40 bg-slate-900/55'}`}>
                       <div className="grid grid-cols-[86px_minmax(0,1fr)] gap-3">
-                        <div className="relative h-20 rounded border border-cyan-500/30 bg-slate-950/70 overflow-hidden">{renderParagonOfferPreview(offer)}</div>
+                        <div className="df-stage df-stage--fill df-c-amber h-full min-h-[104px]">{renderParagonOfferPreview(offer)}</div>
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-semibold text-cyan-100">{offer.name}</p>
@@ -840,7 +829,7 @@ export function ParagonLabDialog({
                           <p className="mt-1 text-[11px] text-slate-300/85">{offer.description}</p>
                           {boostLines.length > 0 && <p className="mt-1 text-[10px] text-emerald-300/90">{boostLines.join(' | ')}</p>}
                           <div className="mt-2">
-                            {owned ? (equipped ? <div className="rounded border border-cyan-500/45 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic(offer.slot, offer.id)} className="h-8 w-full bg-cyan-600 hover:bg-cyan-500 text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>) : <Button onClick={() => buyCosmetic(offer.slot, offer.id)} disabled={!canAfford} className="h-8 w-full bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-400 text-xs"><span className="inline-flex items-center gap-1">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(offer.price)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
+                            {owned ? (equipped ? <div className="rounded border border-cyan-500/45 bg-cyan-500/10 px-2 py-1 text-center text-xs text-cyan-200">{l('Equipped', 'Takılı', 'Equipado')}</div> : <Button onClick={() => equipCosmetic(offer.slot, offer.id)} className="df-btn-main df-c-cyan h-8 w-full text-xs">{l('Equip', 'Tak', 'Equipar')}</Button>) : <Button onClick={() => buyCosmetic(offer.slot, offer.id)} disabled={!canAfford} className="df-btn-main df-c-amber h-8 w-full text-xs"><span className="inline-flex items-center gap-1">{l('Buy', 'Satın Al', 'Comprar')} {formatNumber(offer.price)}<CurrencyIcon kind="ascension" className="w-3.5 h-3.5 text-amber-300" /></span></Button>}
                           </div>
                         </div>
                       </div>

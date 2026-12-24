@@ -60,10 +60,10 @@ export function SaveLoadErrorScreen({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 backdrop-blur-sm" data-testid="save-load-error">
-      <div className="w-[min(560px,92vw)] rounded-xl border border-amber-500/50 bg-slate-950/95 p-6 text-center shadow-2xl">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center df-overlay" data-testid="save-load-error">
+      <div className="w-[min(560px,92vw)] df-dialog df-c-amber p-6 text-center">
         <p className="text-[11px] font-mono uppercase tracking-[0.3em] text-amber-300/80">DataFall · Save</p>
-        <h2 className="mt-2 text-2xl font-bold text-amber-100">{pick6(language, TEXT.title)}</h2>
+        <h2 className="df-dialog-title mt-2 justify-center">{pick6(language, TEXT.title)}</h2>
         <p className="mt-3 text-sm text-slate-300">{pick6(language, confirming ? TEXT.skipConfirm : TEXT.body)}</p>
         {!confirming && <p className="mt-2 font-mono text-[11px] text-slate-500">{reason}</p>}
         {failed && <p className="mt-2 text-sm text-red-300">{pick6(language, TEXT.failed)}</p>}
@@ -75,7 +75,7 @@ export function SaveLoadErrorScreen({
             </>
           ) : (
             <>
-              <Button onClick={onRetry} data-testid="save-error-retry">{pick6(language, TEXT.retry)}</Button>
+              <Button className="df-btn-main" onClick={onRetry} data-testid="save-error-retry">{pick6(language, TEXT.retry)}</Button>
               <Button variant="outline" onClick={onOpenFolder} data-testid="save-error-open-folder">{pick6(language, TEXT.folder)}</Button>
               <Button variant="ghost" onClick={() => setConfirming(true)} data-testid="save-error-skip">{pick6(language, TEXT.skip)}</Button>
             </>

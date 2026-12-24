@@ -16,12 +16,12 @@ export function AbyssBoonDialog({ language, depth, offer, owned, pending, onChoo
 }) {
   const grouped = groupAbyssBoons(owned);
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 backdrop-blur-sm" data-testid="abyss-boon-dialog">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-[min(680px,94vw)] max-h-[90vh] overflow-y-auto rounded-xl border border-orange-500/40 bg-slate-950/95 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center df-overlay" data-testid="abyss-boon-dialog">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-[min(680px,94vw)] max-h-[90vh] overflow-y-auto df-dialog df-c-orange p-6">
         <p className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.3em] text-orange-300/80">
           <Sparkles className="h-3.5 w-3.5" /> {pick6(language, ["Endless", "Sonsuz", "Infinito", "Infinito", "Бесконечный режим", "无尽"])} · {pick6(language, ["Depth", "Derinlik", "Profundidade", "Profundidad", "Глубина", "深度"])} {depth}
         </p>
-        <h2 className="mt-2 text-2xl font-bold text-white">
+        <h2 className="df-dialog-title mt-2">
           {pick6(language, ["Choose an Abyss Boon", "Bir Uçurum Lütfu seç", "Escolha uma Bênção Abissal", "Elige una Bendición Abisal", "Выбери дар бездны", "选择一项深渊恩赐"])}
         </h2>
         <p className="mt-1 text-sm text-slate-300">
@@ -48,8 +48,8 @@ export function AbyssBoonDialog({ language, depth, offer, owned, pending, onChoo
                 key={id}
                 type="button"
                 onClick={() => onChoose(id)}
-                className="group rounded-lg border-2 bg-slate-900/70 p-4 text-left transition hover:-translate-y-0.5 hover:bg-slate-900"
-                style={{ borderColor: `${boon.color}88`, boxShadow: `0 0 18px ${boon.color}22` }}
+                className="df-item group !p-4 text-left"
+                style={{ '--ac': boon.color } as React.CSSProperties}
                 data-testid={`abyss-boon-${id}`}
               >
                 <p className="text-sm font-bold" style={{ color: boon.color }}>{getAbyssBoonName(id, language)}</p>

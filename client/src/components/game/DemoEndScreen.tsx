@@ -25,10 +25,10 @@ const openUrl = (url: string) => { window.open(url, "_blank"); };
 // Like the March demo: the demo ends at its ascension cap; the screen stays (also on relaunch) with store / Discord / quit.
 export function DemoEndScreen({ language, ascensions, onQuit }: { language: Language; ascensions: number; onQuit: () => void }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 backdrop-blur-sm" data-testid="demo-end-screen">
-      <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="w-[min(560px,92vw)] rounded-xl border border-cyan-500/40 bg-slate-950/95 p-6 text-center shadow-2xl">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center df-overlay" data-testid="demo-end-screen">
+      <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="w-[min(560px,92vw)] df-dialog df-c-cyan p-6 text-center">
         <p className="text-[11px] font-mono uppercase tracking-[0.3em] text-cyan-300/80">DataFall · Demo</p>
-        <h2 className="mt-2 text-2xl font-bold text-cyan-100">
+        <h2 className="df-dialog-title mt-2 justify-center">
           {pick6(language, ["You reached the end of the demo", "Demonun sonuna ulaştın", "Você chegou ao fim da demo", "Has llegado al final de la demo", "Вы дошли до конца демо", "你已完成试玩内容"])}
         </h2>
         <p className="mt-2 text-sm text-slate-300">
@@ -38,7 +38,7 @@ export function DemoEndScreen({ language, ascensions, onQuit }: { language: Lang
           {FEATURES.map((f, i) => <li key={i} className="flex gap-2"><span className="text-cyan-400">▸</span>{pick6(language, f)}</li>)}
         </ul>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-          <Button onClick={openFullGameStore} className="h-11 flex-1 bg-gradient-to-r from-cyan-600 to-fuchsia-600 font-bold hover:from-cyan-500 hover:to-fuchsia-500" data-testid="button-demo-store">
+          <Button onClick={openFullGameStore} className="h-11 flex-1 df-btn-main" data-testid="button-demo-store">
             {pick6(language, ["Get the full game on Steam", "Tam sürümü Steam'de al", "Obter o jogo completo na Steam", "Consigue el juego completo en Steam", "Полная версия в Steam", "在 Steam 获取完整版"])}
           </Button>
           <Button variant="outline" onClick={() => openUrl(DISCORD_URL)} className="h-11 sm:w-36 border-cyan-500/40 text-cyan-100" data-testid="button-demo-discord">

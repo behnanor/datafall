@@ -6,6 +6,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Settings2, X } from 'lucide-react';
 import { formatNumber } from '@/lib/useGame';
 import { useLiveResource, type LiveResources } from '@/lib/liveResources';
+import { getFloaterArt, getShipArt, getUpgradeArt } from '@/lib/uiArt';
+import { getResourceLabel } from '@/lib/gameText';
+import { ResourceHud } from './ResourceHud';
 import type { ResourceType, TimeWarpMiniGameState, TimeWarpResolutionFeedback } from '@/lib/useGame';
 import { CyberpunkRoom, DEFAULT_SKIN, DEFAULT_THEME, type CharacterReaction, type ThemeColors, type SkinPalette } from './CyberpunkRoom';
 import { localizeInlineText, useI18n } from '@/lib/i18n';
@@ -13,7 +16,6 @@ import { emitRoomFx } from '@/lib/roomFx';
 
 // three.js is only downloaded when the WebGL room is on.
 // Keeps the labels readable in front of a bright theme planet.
-const LABEL_SHADOW = '0 0 3px rgba(2, 6, 23, 0.95), 0 0 8px rgba(2, 6, 23, 0.9)';
 
 const RoomCanvas = lazy(() => import('./room3d/RoomCanvas'));
 
@@ -226,18 +228,12 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
             exit={{ opacity: 0, y: -20, scale: 0.8 }}
             className="absolute top-[162px] left-1/2 transform -translate-x-1/2 z-20"
           >
-            <div className="bg-fuchsia-500/20 border border-fuchsia-400/60 rounded-lg px-4 py-2 backdrop-blur-sm shadow-[0_0_20px_rgba(232,121,249,0.3)]">
+            <div className="df-hud df-c-pink !py-1">
               <div className="flex items-center gap-3">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                  className="text-fuchsia-400"
-                >
-                  ⚡
-                </motion.div>
+                <img src={getFloaterArt('autoclick')} alt="" draggable={false} />
                 <div className="text-center">
-                  <div className="text-fuchsia-300 text-xs uppercase tracking-wider">{autoClickActiveLabel}</div>
-                  <div className="text-fuchsia-400 font-mono font-bold text-xl">
+                  <div className="text-xs text-fuchsia-200">{autoClickActiveLabel}</div>
+                  <div className="df-num text-xl font-bold leading-none text-fuchsia-200">
                     {(autoClickRemainingTime / 1000).toFixed(1)}s
                   </div>
                 </div>
@@ -256,18 +252,12 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
             exit={{ opacity: 0, y: -20, scale: 0.8 }}
             className="absolute top-[230px] left-1/2 transform -translate-x-1/2 z-20"
           >
-            <div className="bg-yellow-500/20 border border-yellow-400/60 rounded-lg px-4 py-2 backdrop-blur-sm shadow-[0_0_20px_rgba(250,204,21,0.3)]">
+            <div className="df-hud df-c-amber !py-1">
               <div className="flex items-center gap-3">
-                <motion.div
-                  animate={{ scale: [1, 1.18, 1] }}
-                  transition={{ duration: 0.55, repeat: Infinity, ease: "easeInOut" }}
-                  className="text-yellow-300"
-                >
-                  ✦
-                </motion.div>
+                <img src={getFloaterArt('crit')} alt="" draggable={false} />
                 <div className="text-center">
-                  <div className="text-yellow-200 text-xs uppercase tracking-wider">{critBoostActiveLabel}</div>
-                  <div className="text-yellow-300 font-mono font-bold text-xl">
+                  <div className="text-xs text-yellow-100">{critBoostActiveLabel}</div>
+                  <div className="df-num text-xl font-bold leading-none text-yellow-200">
                     {(critRemainingTime / 1000).toFixed(1)}s
                   </div>
                 </div>
@@ -339,7 +329,9 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
   const containerRef = useRef<HTMLDivElement>(null);
   // Game feel: the room layer shakes on crits, the Total Data number bumps on clicks.
   const roomShakeRef = useRef<HTMLDivElement>(null);
-  const dataCounterRef = useRef<HTMLDivElement>(null);
+  // Before mining there is no crypto to show.
+  const cryptoUnlocked = ascensionLevel > 0 || upgrades.some(upgrade => upgrade.id === 'unlock_crypto_mining' && upgrade.count > 0);
+  const dataCounterRef = useRef<HTMLElement>(null);
   // Read on every render (cheap localStorage read) so the Settings toggle applies to the next click.
   const popClickNumbers = clickJuiceAllowed();
   const blackMarketShipRef = useRef<HTMLButtonElement>(null);
@@ -894,11 +886,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
     label: string;
     ariaLabel: string;
     idPrefix: string;
-    cyanFrom: string;
-    cyanTo: string;
-    magentaFrom: string;
-    magentaTo: string;
-    variant?: 'classic' | 'relic' | 'paragon';
+    art: 'relic' | 'market' | 'paragon';
+    accent: string;
     motionProfile?: 'soft' | 'wide' | 'tight';
   }) => (
     <motion.button
@@ -925,109 +914,20 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       data-testid={`${options.idPrefix}-spaceship`}
     >
       <div className="relative pointer-events-none" style={{ perspective: 960 }}>
-        <motion.div
-          animate={
-            options.motionProfile === 'wide'
-              ? { rotateY: [-12, 12, -12] }
-              : options.motionProfile === 'tight'
-                ? { rotateY: [-8, 8, -8] }
-                : { rotateY: [-10, 10, -10] }
-          }
-          transition={{
-            duration: options.motionProfile === 'wide' ? 5.9 : options.motionProfile === 'tight' ? 4.6 : 5.2,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          style={{ transformStyle: 'preserve-3d' }}
+        <img
+          src={getShipArt(options.art)}
+          alt=""
+          draggable={false}
+          width={236}
+          height={188}
+          style={{ transform: options.art === 'market' ? 'scaleX(-1)' : undefined, maxWidth: 'none' }}
+        />
+        <div
+          className={`df-hud ${options.accent} absolute left-1/2 top-[158px] -translate-x-1/2 whitespace-nowrap`}
+          style={{ padding: '5px 14px' }}
         >
-          <svg width="216" height="188" viewBox="0 0 216 188" style={{ filter: 'drop-shadow(0 0 20px rgba(232,121,249,0.38))' }}>
-            <defs>
-              <linearGradient id={`${options.idPrefix}-neon-cyan`} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={options.cyanFrom} />
-                <stop offset="100%" stopColor={options.cyanTo} />
-              </linearGradient>
-              <linearGradient id={`${options.idPrefix}-neon-magenta`} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={options.magentaFrom} />
-                <stop offset="100%" stopColor={options.magentaTo} />
-              </linearGradient>
-            </defs>
-            <rect x="150" y="146" width="10" height="5" fill={options.cyanFrom} />
-            <rect x="162" y="146" width="5" height="5" fill={options.cyanFrom} />
-            <rect x="28" y="150" width="10" height="5" fill={options.magentaFrom} />
-            <rect x="40" y="150" width="5" height="5" fill={options.magentaFrom} />
-            {options.variant === 'relic' ? (
-              <g transform="translate(8,20)">
-                <path
-                  d="M8 116 L34 98 L64 92 L98 90 L132 92 L162 98 L188 116 L180 126 L168 130 L146 132 L50 132 L28 130 L16 126 Z"
-                  fill="rgba(6,10,30,0.94)"
-                  stroke={`url(#${options.idPrefix}-neon-magenta)`}
-                  strokeWidth="3.2"
-                />
-                <path d="M30 112 L56 102 L160 102 L186 112 L176 120 L40 120 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.35" />
-                <rect x="48" y="108" width="118" height="8" rx="2" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.86" />
-                <path d="M96 90 L120 90 L132 74 L84 74 Z" fill="rgba(10,18,42,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.6" />
-                <path d="M90 74 L126 74 L118 56 L98 56 Z" fill="rgba(8,20,44,0.96)" stroke={`url(#${options.idPrefix}-neon-cyan)`} strokeWidth="2" />
-                <path d="M108 36 L124 56 L108 76 L92 56 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.8" stroke="#9ff7ff" strokeWidth="1.6" />
-                <path d="M108 42 L118 56 L108 68 L98 56 Z" fill="rgba(10,230,255,0.25)" />
-                <path d="M42 98 L52 82 L70 80 L60 98 Z" fill="rgba(7,21,45,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <path d="M174 98 L164 82 L146 80 L156 98 Z" fill="rgba(7,21,45,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <path d="M108 132 L98 156 L118 156 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.85" />
-              </g>
-            ) : options.variant === 'paragon' ? (
-              <g transform="translate(8,16)">
-                <ellipse cx="100" cy="88" rx="86" ry="44" fill="rgba(5,10,32,0.86)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="3" />
-                <ellipse cx="100" cy="88" rx="68" ry="30" fill="rgba(8,14,40,0.95)" stroke={`url(#${options.idPrefix}-neon-cyan)`} strokeWidth="2.4" />
-                <ellipse cx="100" cy="88" rx="52" ry="20" fill="none" stroke={`url(#${options.idPrefix}-neon-cyan)`} strokeWidth="2" opacity="0.92" />
-                <ellipse cx="100" cy="72" rx="24" ry="14" fill="rgba(8,16,48,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <circle cx="100" cy="72" r="10" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.92" />
-                <circle cx="100" cy="72" r="5" fill="#e0fbff" opacity="0.9" />
-                <path d="M100 22 L100 60" stroke={`url(#${options.idPrefix}-neon-cyan)`} strokeWidth="3" opacity="0.9" />
-                <path d="M100 104 L100 160" stroke={`url(#${options.idPrefix}-neon-cyan)`} strokeWidth="3" opacity="0.78" />
-                <rect x="24" y="84" width="152" height="8" rx="2" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.86" />
-                <path d="M34 116 L50 100 L64 100 L48 116 Z" fill="rgba(10,20,50,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <path d="M166 116 L150 100 L136 100 L152 116 Z" fill="rgba(10,20,50,0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <rect x="48" y="50" width="10" height="22" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.75" />
-                <rect x="142" y="50" width="10" height="22" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.75" />
-              </g>
-            ) : (
-              <g transform="translate(16,22)">
-                <path
-                  d="M26 128 L58 90 L112 90 L142 58 L151 63 L144 74 L166 69 L181 84 L162 92 L167 118 L142 134 L125 170 L96 140 L67 153 L57 138 L31 149 L19 136 L28 121 Z"
-                  fill="rgba(8, 6, 24, 0.9)"
-                  stroke={`url(#${options.idPrefix}-neon-magenta)`}
-                  strokeWidth="3.4"
-                  strokeLinejoin="round"
-                />
-                <path d="M40 122 L64 96 L101 96 L78 114 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.92" />
-                <path d="M111 92 L126 77 L139 81 L122 96 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.88" />
-                <path d="M146 84 L159 70 L169 72 L156 86 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.86" />
-                <path d="M86 144 L105 131 L114 136 L94 149 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.84" />
-                <path d="M136 152 L149 119 L154 119 L141 154 Z" fill={`url(#${options.idPrefix}-neon-cyan)`} opacity="0.82" />
-                <path d="M32 126 L44 138 L44 154 L27 139 Z" fill="rgba(52,214,243,0.24)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.5" />
-                <path d="M64 90 L114 90 L124 99 L72 99 Z" fill="rgba(8, 6, 24, 0.95)" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.4" />
-                <path d="M114 90 L142 58" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.5" />
-                <path d="M79 114 L121 75" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.4" />
-                <path d="M57 136 L40 146" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <path d="M121 96 L144 116" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" />
-                <path d="M28 121 L64 90" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.2" opacity="0.88" />
-                <path d="M67 153 L31 149" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.1" opacity="0.82" />
-                <path d="M125 170 L142 134" stroke={`url(#${options.idPrefix}-neon-magenta)`} strokeWidth="2.1" opacity="0.82" />
-              </g>
-            )}
-          </svg>
-        </motion.div>
-        <motion.div
-          className="absolute left-1/2 top-[146px] -translate-x-1/2 rounded-md border border-cyan-400/70 bg-slate-950/70 px-3 py-1"
-          animate={{ opacity: [0.78, 1, 0.78] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-          style={{
-            boxShadow: '0 0 16px rgba(34,211,238,0.45), inset 0 0 12px rgba(34,211,238,0.15)',
-          }}
-        >
-          <div className="text-[10px] font-mono font-bold tracking-[0.22em] text-cyan-300 whitespace-nowrap">
-            {options.label}
-          </div>
-        </motion.div>
+          <span className="font-display text-[13px] font-semibold tracking-wide" style={{ color: 'color-mix(in srgb, var(--ac) 45%, #fff)' }}>{options.label}</span>
+        </div>
       </div>
     </motion.button>
   );
@@ -1114,11 +1014,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           label: l('RELIC FORGE', 'YADİGÂR DÜKKÂNI', 'LOJA DE RELÍQUIAS', 'TIENDA DE RELIQUIAS'),
           ariaLabel: l('Open Crypto Relic Shop', 'Yadigar Dükkânını Aç', 'Abrir Loja de Relíquias', 'Abrir Tienda de Reliquias'),
           idPrefix: 'crypto-relic',
-          cyanFrom: '#3df1ff',
-          cyanTo: '#34d6f3',
-          magentaFrom: '#f87171',
-          magentaTo: '#ef4444',
-          variant: 'relic',
+          art: 'relic',
+          accent: 'df-c-red',
           motionProfile: 'wide',
         })}
 
@@ -1130,10 +1027,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           label: l('BLACK MARKET', 'KARABORSA PAZAR', 'MERCADO NEGRO', 'MERCADO NEGRO'),
           ariaLabel: l('Open Black Market', 'Karaborsa Pazarı Aç', 'Abrir Mercado Negro', 'Abrir Mercado Negro'),
           idPrefix: 'black-market',
-          cyanFrom: '#7cf6ff',
-          cyanTo: '#34d6f3',
-          magentaFrom: '#ff69ff',
-          magentaTo: '#d946ef',
+          art: 'market',
+          accent: 'df-c-pink',
           motionProfile: 'tight',
         })}
 
@@ -1145,11 +1040,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
           label: l('PARAGON LAB', 'PARAGON LABORATUVARI', 'LABORATÓRIO PARAGON', 'LABORATORIO PARAGON'),
           ariaLabel: l('Open Paragon Lab', 'Paragon Laboratuvarını Aç', 'Abrir Laboratório Paragon', 'Abrir Laboratorio Paragon'),
           idPrefix: 'paragon-lab',
-          cyanFrom: '#fde68a',
-          cyanTo: '#f59e0b',
-          magentaFrom: '#c084fc',
-          magentaTo: '#9333ea',
-          variant: 'paragon',
+          art: 'paragon',
+          accent: 'df-c-violet',
           motionProfile: 'soft',
         })}
       </div>
@@ -1170,33 +1062,13 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
         </div>
       )}
 
-      {/* Total Data - Top Center */}
-      <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-20 text-center flex gap-12">
-        <div className="text-center">
-          <div 
-            ref={dataCounterRef}
-            className="font-mono font-bold text-cyan-400 glow-text tracking-tight"
-            style={{ fontSize: `clamp(1.5rem, 2.5rem, 3rem)` }}
-          >
-            <LiveNumber field="data" floor />
-          </div>
-          <div className="text-xs font-mono text-cyan-400/80 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
-            {l('Total Data', 'Toplam Veri', 'Dados Totais', 'Datos Totales')}
-          </div>
-        </div>
-
-        <div className="text-center">
-          <div 
-            className="font-mono font-bold text-amber-400 glow-text tracking-tight"
-            style={{ fontSize: `clamp(1.5rem, 2.5rem, 3rem)` }}
-          >
-            <LiveNumber field="credits" floor />
-          </div>
-          <div className="text-xs font-mono text-amber-400/90 uppercase tracking-widest mt-2" style={{ textShadow: LABEL_SHADOW }}>
-            {nodesLabel}
-          </div>
-        </div>
-      </div>
+      <ResourceHud
+        language={language}
+        labels={{ data: getResourceLabel('data', language), nodes: getResourceLabel('credits', language), crypto: getResourceLabel('crypto', language) }}
+        showCrypto={cryptoUnlocked}
+        tutorialHighlight={tutorialHighlight}
+        dataRef={dataCounterRef}
+      />
 
       <BoostStatusOverlays
         autoClickBoostEndTime={autoClickBoostEndTime}
@@ -1290,10 +1162,10 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
                   />
                 </div>
 
-                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-violet-200 drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
+                <div className="font-display text-base font-bold text-violet-100 drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
                   {timeWarpAnomalyLabel}
                 </div>
-                <div className="text-xs font-mono text-cyan-200 drop-shadow-[0_0_8px_rgba(34,211,238,0.55)]">
+                <div className="df-num text-sm text-cyan-100">
                   {language === 'tr'
                     ? `Tıklama: ${activeTimeWarpMiniGame.clicks} | Sarmal: ${formatWarpDuration(activeTimeWarpMiniGame.projectedSeconds)}`
                     : language === 'es'
@@ -1310,11 +1182,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
                         ? `${collapseLabel} ${(timeWarpRemainingMs / 1000).toFixed(1)}с`
                       : `${collapseLabel} ${(timeWarpRemainingMs / 1000).toFixed(1)}s`}
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-violet-950/55">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-violet-500 transition-all duration-75"
-                      style={{ width: `${timeWarpRemainingRatio * 100}%` }}
-                    />
+                  <div className="df-bar df-c-violet">
+                    <i style={{ width: `${timeWarpRemainingRatio * 100}%` }} />
                   </div>
                 </div>
               </div>
@@ -1349,11 +1218,11 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
               transition={{ duration: 0.28, ease: 'easeOut' }}
               className="absolute left-1/2 top-1/2 w-[min(88vw,34rem)] -translate-x-1/2 -translate-y-1/2"
             >
-              <div className="rounded-2xl border border-cyan-400/40 bg-slate-950/72 px-5 py-4 text-center shadow-[0_0_40px_rgba(34,211,238,0.22)] backdrop-blur-md">
-                <div className="mb-2 text-[11px] font-mono uppercase tracking-[0.28em] text-cyan-200/85">
+              <div className="df-dialog df-c-cyan px-6 py-5 text-center">
+                <div className="mb-2 font-display text-base font-semibold text-cyan-200">
                   {warpReleasedLabel}
                 </div>
-                <div className="text-2xl font-mono font-bold text-white drop-shadow-[0_0_10px_rgba(34,211,238,0.42)]">
+                <div className="df-num text-4xl font-bold text-white">
                   +{Math.floor(timeWarpFeedback.bonusSeconds / 60)}m
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
@@ -1389,30 +1258,11 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       </AnimatePresence>
 
       {/* Click Power - Bottom Left */}
-      <div className="absolute bottom-12 left-12 z-20 text-center">
-        <motion.div 
-          className="font-mono font-bold text-cyan-400 glow-text tracking-tight"
-          key={`clicks-${Math.floor(clickPower / 10)}`}
-          animate={{ 
-            scale: 1 + Math.min(clickPower / 200, 0.3),
-          }}
-          transition={{ type: "tween", duration: 0.2 }}
-          style={{ fontSize: `clamp(1.5rem, ${1 + clickPower * 0.006}rem, 3rem)` }}
-        >
-          {formatNumber(Math.floor(clickPower))}
-        </motion.div>
-        <div className="text-xs font-mono text-cyan-400/60 uppercase tracking-widest mt-2">
-          {clickPowerLabel}
-        </div>
-      </div>
-
-      {/* Production Rate - Bottom Right */}
-      <div className="absolute bottom-12 right-12 z-20 text-center">
-        <div className="text-sm font-mono text-cyan-400/80 uppercase tracking-widest mb-1">
-          {productionRateLabel}
-        </div>
-        <div className="text-4xl font-mono font-bold text-cyan-400 glow-text tracking-tight">
-          <LiveNumber field="dataPerSecond" prefix="+" suffix="/s" />
+      <div className="df-hud df-c-amber absolute bottom-5 left-5 z-20 pointer-events-none">
+        <img src={getUpgradeArt('manual_override')} alt="" draggable={false} />
+        <div>
+          <b>{formatNumber(Math.floor(clickPower))}</b>
+          <small>{clickPowerLabel}</small>
         </div>
       </div>
 
@@ -1501,10 +1351,10 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             } : { opacity: 0, y: -120 }}
             exit={{ opacity: 0 }}
             transition={popClickNumbers ? { duration: 1.2, times: [0, 0.1, 0.65, 1], ease: 'easeOut' } : { duration: 1.2, ease: 'linear' }}
-            className={`absolute pointer-events-none font-mono font-bold z-50 whitespace-nowrap ${
+            className={`absolute pointer-events-none font-display font-bold z-50 whitespace-nowrap ${
               click.isCrit 
-                ? 'text-red-400 text-2xl drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]' 
-                : 'text-yellow-300 text-lg drop-shadow-[0_0_8px_rgba(253,224,71,0.6)]'
+                ? 'text-red-300 text-3xl drop-shadow-[0_0_8px_rgba(239,68,68,0.6)]' 
+                : 'text-yellow-200 text-xl drop-shadow-[0_0_8px_rgba(253,224,71,0.6)]'
             }`}
             style={{ 
               left: `${click.x}px`,
@@ -1538,15 +1388,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             transition={{ duration: 0.6, ease: "easeOut" }}
             className="fixed right-96 top-20 pointer-events-none z-[9999]"
           >
-            <div className="relative px-6 py-3 bg-gradient-to-r from-violet-500/30 to-cyan-500/30 border border-violet-400/70 rounded-lg backdrop-blur-md shadow-xl shadow-violet-500/30">
-              {/* Glow background */}
-              <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-violet-500/10 to-cyan-500/10 blur-md -z-10" />
-              
-              <div className="text-sm font-mono font-bold uppercase tracking-wider whitespace-nowrap">
-                <span className="bg-gradient-to-r from-violet-300 via-cyan-300 to-violet-300 bg-clip-text text-transparent drop-shadow-lg">
-                  ✓ {upgrade.text}
-                </span>
-              </div>
+            <div className="df-panel df-c-green whitespace-nowrap px-6 py-3 font-display text-sm font-semibold text-emerald-100">
+              ✓ {upgrade.text}
             </div>
           </motion.div>
         )}
@@ -1555,10 +1398,8 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
       {/* Edit Mode Toggle Button */}
       {onUpdatePosition && (
         <motion.button
-          className={`absolute top-4 right-4 z-30 p-3 rounded-xl border-2 transition-all ${
-            editMode
-              ? 'bg-purple-500/30 border-purple-400 text-purple-300 shadow-[0_0_20px_rgba(168,85,247,0.4)]'
-              : 'bg-slate-800/60 border-slate-600/50 text-slate-400 hover:border-purple-400/50 hover:text-purple-300'
+          className={`df-hud df-c-violet absolute bottom-5 right-5 z-30 font-display font-semibold transition-colors ${
+            editMode ? 'text-white' : 'text-slate-300 hover:text-white'
           }`}
           onClick={() => setEditMode(!editMode)}
           whileHover={{ scale: 1.05 }}
@@ -1588,9 +1429,9 @@ export const MainView = memo(function MainView({ onClick, onAutoClickBurst, onRi
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-purple-900/80 border border-purple-500/50 rounded-lg px-4 py-2 backdrop-blur-sm"
+            className="absolute bottom-32 left-1/2 -translate-x-1/2 z-30 df-panel !absolute df-c-violet px-5 py-2.5"
           >
-            <p className="text-purple-300 text-sm text-center">
+            <p className="text-center text-sm text-slate-100">
               <span className="font-semibold">{l('Edit Mode:', 'Düzenleme Modu:', 'Modo de Edição:', 'Modo de Edición:')}</span>{' '}
               {l('Drag miners directly on the floor tiles', 'Madencileri doğrudan zemin karelerine sürükle', 'Arraste os mineradores diretamente para os pisos', 'Arrastra los mineros directamente sobre las baldosas del suelo')}
             </p>

@@ -51,7 +51,7 @@ export function FinaleCredits({ totalAscensions, onContinue }: FinaleCreditsProp
           </motion.p>
         ))}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 + lines.length * 0.9 }}>
-          <Button onClick={onContinue} className="mt-4 bg-orange-600 hover:bg-orange-500" data-testid="button-enter-endless">
+          <Button onClick={onContinue} className="df-btn-main df-c-orange mt-4 h-12 px-8 text-base" data-testid="button-enter-endless">
             {l('Enter Endless Mode', 'Sonsuz Moda Gir', 'Entrar no Modo Infinito', 'Entrar al Modo Infinito', 'Войти в бесконечный режим')}
           </Button>
         </motion.div>

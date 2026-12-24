@@ -2335,7 +2335,7 @@ export default function GamePage() {
           onDone={() => setCelebration(null)}
         />
       )}
-      {IS_DEMO_BUILD && !showDemoEnd && !openingActive && <DemoPrompts language={language} hideButton={isSettingsOpen} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
+      {IS_DEMO_BUILD && !showDemoEnd && !openingActive && <DemoPrompts language={language} storyFlow={STORY_FLOW_ENABLED} hideButton={isSettingsOpen} hideReminder={isBossEncounterActive} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
       {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && !openingActive && (
         <WhatsNewDialog language={language} ascensions={stats.totalAscensions} giftClaimed={whatsNew.giftClaimed}
           seenVersion={whatsNew.seenVersion} manual={isWhatsNewManualOpen && whatsNew.seenVersion === WHATS_NEW_VERSION}
@@ -2583,7 +2583,10 @@ export default function GamePage() {
                 teaser={questTeaser}
                 flash={questFlash}
               />
+            ) : sandboxRun ? (
+              <p className="text-[13px] text-amber-200" data-testid="sandbox-no-breach">{pick6(language, WEEKLY_UI.noBreach)}</p>
             ) : undefined}
+            breachBlocked={!!sandboxRun}
             storyFlow={STORY_FLOW_ENABLED ? { breachLabel: getBreachLabel(language), reveal: questReveal } : null}
           />
         </div>

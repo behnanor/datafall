@@ -39,6 +39,8 @@ interface ResourcePanelProps {
   challenges?: ChallengeState;
   // v1.05 weekly/daily run panel (rendered by Game.tsx), shown under the challenges.
   sandboxSlot?: ReactNode;
+  /** Weekly/daily run: breaching is off for the whole run, so the button never lights up. */
+  breachBlocked?: boolean;
   onStartChallenge?: (id: ChallengeId) => void;
   onAbandonChallenge?: () => void;
   automation?: AutomationSettings;
@@ -130,6 +132,7 @@ export const ResourcePanel = memo(function ResourcePanel({
   onSetAutomation,
   challenges,
   sandboxSlot,
+  breachBlocked = false,
   onStartChallenge,
   onAbandonChallenge,
   finaleCompleted = false,
@@ -209,7 +212,7 @@ export const ResourcePanel = memo(function ResourcePanel({
   
   const prestigeGain = getPrestigeGain();
   const ascensionCost = getAscensionCost(ascensionLevel);
-  const canAscend = resources.crypto.amount >= ascensionCost;
+  const canAscend = !breachBlocked && resources.crypto.amount >= ascensionCost;
   const missingCrypto = Math.max(0, ascensionCost - resources.crypto.amount);
   const isBlackMarketUnlocked = blackMarketUnlocked || ascensionLevel >= blackMarketUnlockRequirement;
   

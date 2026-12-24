@@ -709,12 +709,12 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   if (!isOpen) return null;
   
   const containerClass = isMainScreen 
-    ? "absolute inset-0 flex items-center justify-center bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
-    : "fixed inset-0 z-50 flex items-center justify-center df-overlay";
+    ? "absolute inset-0 flex overflow-y-auto p-4 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
+    : "fixed inset-0 z-50 flex overflow-y-auto p-4 df-overlay";
   
   const contentClass = isMainScreen
-    ? "df-dialog relative w-full max-w-3xl mx-4 overflow-hidden"
-    : "df-dialog relative w-full max-w-2xl mx-4 overflow-hidden";
+    ? "df-dialog relative w-full max-w-3xl m-auto overflow-hidden"
+    : "df-dialog relative w-full max-w-2xl m-auto overflow-hidden";
   
   return (
     <AnimatePresence>
@@ -745,12 +745,12 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
           exit={{ scale: 0.8, y: 50 }}
         >
           {phase === 'intro' && (
-            <div className="p-8 text-center space-y-6">
+            <div className="p-8 text-center space-y-6 [@media(max-height:820px)]:p-5 [@media(max-height:820px)]:space-y-3">
               <motion.div
                 animate={{ y: [0, -8, 0] }}
                 transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
               >
-                <img src={bossArt} alt="" draggable={false} className="mx-auto h-52 w-auto" />
+                <img src={bossArt} alt="" draggable={false} className="mx-auto h-52 w-auto [@media(max-height:820px)]:h-28" />
               </motion.div>
               
               <div className="space-y-2">

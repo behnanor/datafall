@@ -13,6 +13,7 @@ import {
   formatDepth, getBreachLabel, getChapter, getChapterBossText, getLayerName, getStoryPosition, getTargetName, isChapterBossAscension, migrateStory,
   type StoryState,
 } from '../../client/src/lib/story';
+import { isClickTabRevealed, isMiningRevealed } from '../../client/src/lib/firstHour';
 
 type Save = Record<string, any>;
 type Expect = Partial<Pick<StoryState, 'openingDone' | 'chaptersSeen' | 'questsDone' | 'demoCliffhangerSeen'>> & {
@@ -162,6 +163,23 @@ console.log('\nQuests:');
   console.log(`  layer 7 at 95%: completes [${b.toComplete.map(q => q.id)}], crypto +${r.crypto} of ${Math.floor(cost)}`);
   check('side cap', (r.crypto ?? 0) <= Math.ceil(cost * 0.05), `crypto ${r.crypto} over the missing 5%`);
   check('side once', getQuestBoard(s, b.toComplete.map(q => q.id)).toComplete.length === 0, 'side goals pay twice');
+}
+
+// 3b. New-flow tab unlocks (firstHour.ts) on load, before any production tick (data/s counted as 0).
+// A save past the first ascension, or one that already bought the unlock, must have the tab at once; a fresh save must not.
+console.log('\nTab unlocks on load (new flow):');
+for (const f of files) {
+  const save: Save = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+  const asc = Number(save.stats?.totalAscensions ?? 0);
+  const ups: Array<{ id: string; count: number }> = Array.isArray(save.upgrades) ? save.upgrades.map((u: any) => ({ id: String(u?.id), count: Number(u?.count ?? 0) })) : [];
+  const snap = { totalAscensions: asc, dataPerSecond: 0, upgrades: ups };
+  const owned = (id: string) => (ups.find(u => u.id === id)?.count ?? 0) > 0;
+  const click = isClickTabRevealed(snap), mining = isMiningRevealed(snap);
+  console.log(`  ${f}: Click ${click ? 'open' : 'hidden'}, Mining ${mining ? 'open' : 'hidden'}`);
+  if (asc > 0) check(f, click && mining, 'tabs must be open after the first ascension');
+  if (owned('unlock_click_upgrades')) check(f, click, 'bought Click unlock must stay open');
+  if (owned('unlock_crypto_mining')) check(f, mining, 'bought Mining unlock must stay open');
+  if (f === 'fresh.json') check(f, !click && !mining, 'fresh save must start with both tabs hidden');
 }
 
 // 4. Real save files from the command line (printed only).

@@ -3,6 +3,8 @@ import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants
 import { getUnlockedAbyssVariants } from './endless';
 import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, type StoryState } from './story';
 import { makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
+import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
+import { markTiming } from './testTiming';
 import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, SKILL_TICK_SLEEP_GAP_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
 import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, FIRST_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
@@ -1452,6 +1454,8 @@ export interface PlayerStats {
   totalCosmeticsOwned: number;
   dailyAscensions: number;
   dailyAscensionDate: string;
+  /** v1.05: times the player pressed Convert by hand (new flow turns on pay-with-data after the first one). */
+  manualSells: number;
 }
 
 const getCurrentUtcDateStamp = (): string => {
@@ -1496,6 +1500,7 @@ const INITIAL_STATS: PlayerStats = {
   totalCosmeticsOwned: 0,
   dailyAscensions: 0,
   dailyAscensionDate: getCurrentUtcDateStamp(),
+  manualSells: 0,
 };
 
 // Contract NPCs - Cyberpunk characters that give missions
@@ -7225,7 +7230,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
          next.credits.amount += creditsGained;
          // Track credits earned
          setStats(s => {
-           const updated = { ...s, totalCreditsEarned: s.totalCreditsEarned + creditsGained };
+           const updated = { ...s, totalCreditsEarned: s.totalCreditsEarned + creditsGained, manualSells: (s.manualSells ?? 0) + 1 };
            checkAchievements(updated, resources.data.perSecond);
            return updated;
          });
@@ -7256,7 +7261,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         next.credits.amount += creditsGained;
         // Track credits earned
         setStats(s => {
-          const updated = { ...s, totalCreditsEarned: s.totalCreditsEarned + creditsGained };
+          const updated = { ...s, totalCreditsEarned: s.totalCreditsEarned + creditsGained, manualSells: (s.manualSells ?? 0) + 1 };
           checkAchievements(updated, resources.data.perSecond);
           return updated;
         });
@@ -7298,6 +7303,10 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       if (isOneTimeUnlock && upgrade.count >= 1) {
         return nextRes;
       }
+      // New flow: the Click and Mining tabs are granted by the game (see firstHour.ts), never bought.
+      if (STORY_FLOW_ENABLED && (upgradeId === CLICK_UNLOCK_ID || upgradeId === MINING_UNLOCK_ID)) {
+        return nextRes;
+      }
 
       const effectiveQuantity = isOneTimeUnlock ? 1 : quantity;
       // Calculate the current cost from baseCost and current count (not from cached upgrade.cost)
@@ -7310,7 +7319,7 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
       let currentCount = upgrade.count;
       let autoSoldData = 0;
       let autoSoldNodes = 0;
-      const saleRate = statsRef.current.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRateRef.current : null;
+      const saleRate = isAutoSellActive(statsRef.current.totalAscensions, statsRef.current.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRateRef.current : null;
       
       for (let i = 0; i < effectiveQuantity; i++) {
         // Pay with data: sell just enough data for the missing Nodes (after the first ascension).
@@ -8211,6 +8220,44 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
   useEffect(() => {
     dataPerSecondRef.current = resources.data.perSecond;
   }, [resources.data.perSecond]);
+
+  // ---- v1.05 new flow: first-hour unlocks (firstHour.ts) ----
+  // The Click and Mining tabs open by themselves when their predicate turns true, instead of being bought.
+  // Old saves that already own the unlocks keep them; saves without them get them as soon as the rule holds.
+  const clickUnlockOwned = (upgrades.find(u => u.id === CLICK_UNLOCK_ID)?.count ?? 0) > 0;
+  const miningUnlockOwned = (upgrades.find(u => u.id === MINING_UNLOCK_ID)?.count ?? 0) > 0;
+  useEffect(() => {
+    if (!STORY_FLOW_ENABLED || !loadReadyRef.current) return;
+    if (clickUnlockOwned && miningUnlockOwned) return;
+    const snapshot = { totalAscensions: stats.totalAscensions, dataPerSecond: resources.data.perSecond, upgrades };
+    const grant: string[] = [];
+    if (!clickUnlockOwned && isClickTabRevealed(snapshot)) grant.push(CLICK_UNLOCK_ID);
+    if (!miningUnlockOwned && isMiningRevealed(snapshot)) grant.push(MINING_UNLOCK_ID);
+    if (grant.length === 0) return;
+    setUpgrades(prev => prev.map(u => (grant.includes(u.id) && u.count < 1 ? { ...u, count: 1 } : u)));
+    for (const id of grant) {
+      markTiming(id === CLICK_UNLOCK_ID ? 'click_tab_open' : 'mining_tab_open', { playTimeSec: stats.playTime, ascension: stats.totalAscensions });
+    }
+  }, [clickUnlockOwned, miningUnlockOwned, upgrades, resources.data.perSecond, stats.totalAscensions, stats.playTime]);
+
+  // Test builds only: first-hour timing marks (testTiming.ts). Cheap checks, the log keeps one mark per key.
+  const timingRunStartRef = useRef<{ asc: number; at: number } | null>(null);
+  useEffect(() => {
+    if (!IS_TEST_BUILD || !loadReadyRef.current) return;
+    const asc = stats.totalAscensions;
+    const info = { playTimeSec: stats.playTime, ascension: asc };
+    const prev = timingRunStartRef.current;
+    if (!prev) timingRunStartRef.current = { asc, at: stats.playTime };
+    else if (asc > prev.asc) {
+      markTiming('ascension', { ...info, note: `run ${Math.round((stats.playTime - prev.at) / 60 * 10) / 10} min` });
+      timingRunStartRef.current = { asc, at: stats.playTime };
+    }
+    if ((stats.manualSells ?? 0) > 0) markTiming('first_manual_sell', { playTimeSec: stats.playTime });
+    for (const [id, key] of [['data_miner_v1', 'first_miner'], ['botnet_node', 'first_botnet'], ['crypto_rig_basic', 'first_rig']] as const) {
+      if ((upgrades.find(u => u.id === id)?.count ?? 0) > 0) markTiming(key, info);
+    }
+    if (resources.crypto.amount >= getAscensionCost(asc)) markTiming('ascension_ready', info);
+  }, [upgrades, stats.totalAscensions, stats.manualSells, stats.playTime, resources.crypto.amount]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -9979,6 +10026,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, completeQuests, markDemoCliffhangerSeen, replayStory };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, completeQuests, markDemoCliffhangerSeen, replayStory };
 };
 

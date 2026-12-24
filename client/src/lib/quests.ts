@@ -12,6 +12,7 @@
 import type { Language } from "./i18n";
 import { pick6, type L6 } from "./bossVariants";
 import { QUEST_TEXT, TEASER_TEXT } from "./questText";
+import { CLICK_TAB_MINERS, MINING_TAB_BOTNETS, MINING_TAB_DATA_PER_SECOND } from "./firstHour";
 
 // ---- Snapshot of the game state the quests read ----
 
@@ -73,9 +74,9 @@ const fill = (text: L6, values: Record<string, string | number>): L6 =>
 const T = QUEST_TEXT;
 
 /** Thresholds of the layer-1 chain (economy thread may tune them). */
-// clickTabMiners / miningDataPerSecond mirror the tab gates in lib/firstHour.ts (economy part): the quest only
+// clickTabMiners / miningDataPerSecond come from the tab gates in lib/firstHour.ts (economy part): the quest only
 // shows the way there; it is done when the unlock is owned, however it came.
-export const FIRST_LAYER = { clicks: 10, miners: 3, nodes: 5, clickTabMiners: 5, botnets: 1, miningDataPerSecond: 600, rigs: 3 } as const;
+export const FIRST_LAYER = { clicks: 10, miners: 3, nodes: 5, clickTabMiners: CLICK_TAB_MINERS, botnets: MINING_TAB_BOTNETS, miningDataPerSecond: MINING_TAB_DATA_PER_SECOND, rigs: 3 } as const;
 
 // Layer 1: one guided chain from the first click to the first breach.
 const FIRST_LAYER_CHAIN: QuestDef[] = [

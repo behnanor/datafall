@@ -1,6 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
+import { INITIAL_STORY, STORY_FLOW_ENABLED, migrateStory, type StoryState } from './story';
 import { canResetSkills, emitSkillProc, getCascadeTarget, getDataInterest, getReplicationTarget, getSkill, getSkillRunMods, getSkillStatus, getTimeBreakerClicks, migrateSkillTree, setTimeBreakerClicks, INITIAL_SKILL_TREE, SKILL_TREE_UI, CHAIN_REACTION_COOLDOWN_MS, CHAIN_REACTION_SECONDS, FINAL_SPRINT_MULTIPLIER, FINAL_SPRINT_THRESHOLD, AUTOPILOT_DELAY_MS, LIVE_WIRE_SECONDS, SELF_REPLICATION_MS, SKILL_TICK_SLEEP_GAP_MS, TIME_BREAKER_CLICKS, TIME_BREAKER_MAX_SECONDS, type SkillId, type SkillTreeState } from './skillTree';
 import { combineRunMods, getRunProtocol, migrateRunProtocol, rollProtocolOffer, INITIAL_RUN_PROTOCOL, RUN_PROTOCOL_UNLOCK_ASCENSION, type RunProtocolId, type RunProtocolState, scaleEventMods, rollNextEventDelaySec, pickNetworkEvent, getNetworkEvent, SIGNAL_FORK_OPTIONS, ENCRYPTED_CACHE_CLICKS, FIRST_CACHE_SECONDS, ENCRYPTED_CACHE_DATA_SECONDS, ENCRYPTED_CACHE_CRYPTO_SECONDS, ROGUE_BROKER_COST_SHARE, CHOICE_DECIDE_SECONDS, EVENTS_MIN_UPGRADES, NETWORK_EVENT_BLOCKING_SELECTOR, type ActiveNetworkEvent, type NetworkEventId, type RunMods } from './runVariety';
 import { type AbyssBoonId, isAbyssBoonId, computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks } from './abyssBoons';
@@ -383,7 +384,7 @@ const resolveTutorialPhase = (currentPhase: number, completedObjectives: string[
 
 // Tutorial saves from before v1.04 used 6 phases (with camera, Prestige and Cosmetics steps).
 // Finished tutorials stay finished; unfinished ones restart at the first open step of the new flow.
-const migrateTutorial = (saved: unknown): TutorialState => {
+export const migrateTutorial = (saved: unknown): TutorialState => {
   const raw = (saved && typeof saved === 'object' ? saved : {}) as Partial<TutorialState>;
   const completedObjectives = Array.isArray(raw.completedObjectives)
     ? raw.completedObjectives.filter((id): id is string => typeof id === 'string')
@@ -417,6 +418,19 @@ const migrateTutorial = (saved: unknown): TutorialState => {
   merged.phaseRewardsGranted = Math.max(0, Math.min(TUTORIAL_PHASES.length, granted));
   return merged;
 };
+
+// v1.05 new flow: once the story flow has replaced the tutorial, the save keeps writing a finished `tutorial`
+// slice. A v1.04 build (Steam rollback) then never shows the old tutorial or pays its rewards again.
+export const finishLegacyTutorial = (tutorial: TutorialState): TutorialState => ({
+  ...tutorial,
+  started: true,
+  skipped: true,
+  rewardGranted: true,
+  currentPhase: TUTORIAL_PHASES.length - 1,
+  completedObjectives: Array.from(new Set([...tutorial.completedObjectives, ...TUTORIAL_ALL_OBJECTIVE_IDS])),
+  phaseRewardsGranted: TUTORIAL_PHASES.length,
+  version: TUTORIAL_VERSION,
+});
 
 // Migration helpers: merge saved data with the current canonical definitions.
 // These prevent old saves (or partially written cloud saves) from breaking the game.
@@ -4440,6 +4454,8 @@ export interface SaveData {
   skillTree?: SkillTreeState;
   // v1.05: the first-run Encrypted Cache already gave its loot box (optional, only matters before ascension 1).
   firstCacheLootClaimed?: boolean;
+  // v1.05 new flow: opening, chapters seen, quests paid (optional, older saves load without it; see lib/story.ts).
+  story?: StoryState;
 }
 
 // v1.03: returning players (saves from before v1.03) see a one-time "What's new" screen and get one loot box.
@@ -5137,6 +5153,7 @@ export const useGame = () => {
   const [runProtocol, setRunProtocol] = useState<RunProtocolState>(INITIAL_RUN_PROTOCOL);
   // v1.05 first-run surprise: the first Encrypted Cache a new player cracks drops a loot box.
   const [firstCacheLootClaimed, setFirstCacheLootClaimed] = useState(false);
+  const [story, setStory] = useState<StoryState>(INITIAL_STORY);
   const [firstCacheLoot, setFirstCacheLoot] = useState<LootBoxReward | null>(null);
   const clearFirstCacheLoot = useCallback(() => setFirstCacheLoot(null), []);
   const [networkEvent, setNetworkEvent] = useState<ActiveNetworkEvent | null>(null);
@@ -5397,6 +5414,11 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         ? { ...INITIAL_RUN_PROTOCOL, offer: rollProtocolOffer(savedAscensions, null), pending: true }
         : migrateRunProtocol(base.runProtocol));
       setSkillTree(migrateSkillTree(base.skillTree, savedAscensions));
+      setStory(migrateStory(base.story, {
+        totalAscensions: savedAscensions,
+        totalClicks: Number(baseStats.totalClicks ?? 0),
+        ownsAnyUpgrade: Array.isArray(base.upgrades) && base.upgrades.some((u: any) => (u?.count ?? 0) > 0),
+      }));
     }
     // A save from before v1.03 (with real progress) is a returning player: show What's new + gift once.
     {
@@ -8244,7 +8266,7 @@ useEffect(() => {
     cosmetics,
     contracts,
     roomLayout,
-    tutorial,
+    tutorial: STORY_FLOW_ENABLED && story.openingDone ? finishLegacyTutorial(tutorial) : tutorial,
     automation,
     challenges,
     finale,
@@ -8252,6 +8274,7 @@ useEffect(() => {
     runProtocol,
     skillTree,
     firstCacheLootClaimed,
+    story,
     version: 3,
     lastSaveTimestamp: Date.now(),
   });
@@ -9796,6 +9819,26 @@ useEffect(() => {
     await saveGameState(latestSnapshotRef.current());
   }, [saveGameState]);
 
+  // v1.05 new flow: story setters for the opening scene, chapter intros and quests.
+  const markOpeningDone = useCallback(() => {
+    setStory(prev => (prev.openingDone ? prev : { ...prev, openingDone: true }));
+  }, []);
+  const markChapterSeen = useCallback((chapter: number) => {
+    setStory(prev => (prev.chaptersSeen.includes(chapter) ? prev : { ...prev, chaptersSeen: [...prev.chaptersSeen, chapter].sort((a, b) => a - b) }));
+  }, []);
+  const markQuestsDone = useCallback((ids: string[]) => {
+    setStory(prev => {
+      const fresh = ids.filter(id => !prev.questsDone.includes(id));
+      return fresh.length === 0 ? prev : { ...prev, questsDone: [...prev.questsDone, ...fresh] };
+    });
+  }, []);
+  const markDemoCliffhangerSeen = useCallback(() => {
+    setStory(prev => (prev.demoCliffhangerSeen ? prev : { ...prev, demoCliffhangerSeen: true }));
+  }, []);
+  const replayStory = useCallback(() => {
+    setStory(prev => ({ ...prev, openingDone: false, chaptersSeen: [] }));
+  }, []);
+
   const resetGame = useCallback(() => {
     loadReadyRef.current = false;
     setResources(INITIAL_STATE.resources);
@@ -9805,6 +9848,7 @@ useEffect(() => {
     setStats(INITIAL_STATS);
     setCosmetics(INITIAL_COSMETICS);
     setSkillTree(INITIAL_SKILL_TREE);
+    setStory(INITIAL_STORY);
     setElapsedTime(0);
     timeWarpCooldownUntilRef.current = 0;
     clearComboSpawnTimeouts();
@@ -9901,6 +9945,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: stats.totalAscensions >= AUTO_SELL_UNLOCK_ASCENSION ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markDemoCliffhangerSeen, replayStory };
 };
 

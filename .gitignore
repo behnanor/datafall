@@ -11,3 +11,4 @@ release/
 tmp/
 tools/sim/.sim.cjs
 tools/sim/.full-sim.cjs
+tools/save-check/.save-check.cjs

@@ -33,6 +33,17 @@ import { STORY_FLOW_ENABLED } from '../../client/src/lib/story';
 import { isClickTabRevealed, isMiningRevealed, isAutoSellActive, CLICK_UNLOCK_ID, MINING_UNLOCK_ID } from '../../client/src/lib/firstHour';
 import { AUTO_SELL_UNLOCK_ASCENSION } from '../../client/src/lib/useGame';
 import { getQuestBoard, sumQuestRewards } from '../../client/src/lib/quests';
+import { CHALLENGES, applyQuickBoot, getChallengeSkillPoints, getSpecialistId, hasPerk, WIDE_OFFER_SIZE, type ChallengeId } from '../../client/src/lib/challenges';
+import { computeChallengeRewardBoost } from '../../client/src/lib/useGame';
+// CHAL=1: the player clears every challenge in the run where it opens (its handicap is not simulated), so from the
+// next run on they have its flat reward or perk (Quick Boot, Wide Offer, Hidden/Deep Branch, Specialist; Overcharge
+// is left out because the sim has no click crits). Default off, like the old sims.
+const CHAL = (process.env.CHAL ?? '0') !== '0';
+// CHALSET=old (the 4 flat-bonus ones) | new (the 6 perk ones) | all (default).
+const CHALSET = process.env.CHALSET ?? 'all';
+const challengesDone = (ascensions: number): ChallengeId[] => (CHAL
+  ? CHALLENGES.filter(c => ascensions > c.unlockAscension && (CHALSET === 'all' || (CHALSET === 'new') === !!c.perk)).map(c => c.id)
+  : []);
 
 // What-if knobs for tuning: ABYSSMULT (Abyss Core cost growth), ABYSSPCT (its % per level), BOONPCT (Surge/Deep Ledger %).
 if (process.env.ABYSSMULT) PARAGON_UPGRADES.find(u => u.id === 'abyss_core')!.costMultiplier = Number(process.env.ABYSSMULT);
@@ -56,7 +67,8 @@ const PATH_ORDER: SkillPath[] = BUILD
   : [];
 const learnedAt = (ascensions: number): SkillId[] => {
   const state = { learned: [] as SkillId[], resetAt: null };
-  for (const path of PATH_ORDER) for (const s of SKILLS) if (s.path === path && getSkillStatus(state, ascensions, s.id) === 'available') state.learned.push(s.id);
+  const bonus = getChallengeSkillPoints(challengesDone(ascensions));
+  for (const path of PATH_ORDER) for (const s of SKILLS) if (s.path === path && getSkillStatus(state, ascensions, s.id, bonus) === 'available') state.learned.push(s.id);
   return state.learned;
 };
 // v1.05 Room Grid (lib/roomGrid.ts). GRID=planned: a player who builds around the Core taps (best machine of each
@@ -116,7 +128,10 @@ const rollFirst = (r: () => number, rate: number) => {
   return Math.round((lo + r() * (hi - lo)) / Math.max(0.25, rate));
 };
 function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BASE_CRYPTO_VALUE): RunResult {
-  const ups: Upgrade[] = (INITIAL_STATE.upgrades as Upgrade[]).map(u => ({ ...u, count: asc > 0 && (u.id === 'unlock_click_upgrades' || u.id === 'unlock_crypto_mining' || u.id === 'zero_day') ? 1 : 0 }));
+  const done = challengesDone(asc);
+  const baseUps: Upgrade[] = (INITIAL_STATE.upgrades as Upgrade[]).map(u => ({ ...u, count: asc > 0 && (u.id === 'unlock_click_upgrades' || u.id === 'unlock_crypto_mining' || u.id === 'zero_day') ? 1 : 0 }));
+  const ups: Upgrade[] = asc > 0 ? applyQuickBoot(baseUps, done) : baseUps;
+  const chalBoost = computeChallengeRewardBoost(done);
   const get = (id: string) => ups.find(u => u.id === id)!;
   // Manual Convert before pay-with-data is on: the player sells, then buys at the next decision.
   let soldPending = false;
@@ -127,8 +142,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   let data = startData, credits = 0, crypto = 0;
   const need = getAscensionCost(asc);
   const pb = pBonuses(), bt = boonTotals();
-  const boosts = { ...NO_BOOSTS, productionBoost: bt.productionBoost, cryptoBoost: bt.cryptoBoost, clickBoost: bt.clickBoost };
-  const clickBoost = prestige.filter(p => p.effect.type === 'click_boost').reduce((m, p) => m * (1 + p.effect.value * p.count), 1) * pb.clickMultiplier * (1 + bt.clickBoost / 100);
+  const boosts = { ...NO_BOOSTS, productionBoost: bt.productionBoost + chalBoost.productionBoost, cryptoBoost: bt.cryptoBoost + chalBoost.cryptoBoost, clickBoost: bt.clickBoost + chalBoost.clickBoost };
+  const clickBoost = prestige.filter(p => p.effect.type === 'click_boost').reduce((m, p) => m * (1 + p.effect.value * p.count), 1) * pb.clickMultiplier * (1 + (bt.clickBoost + chalBoost.clickBoost) / 100);
   const sellBase = 1 + prestige.filter(p => p.effect.type === 'sell_boost').reduce((s, p) => s + p.effect.value * p.count, 0);
   const proto = protocol ? RUN_PROTOCOLS.find(p => p.id === protocol)!.mods : null;
   const r = rng(seed);
@@ -149,7 +164,7 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
   const recompute = () => {
     // Autopilot needs hands off the core, so the sim only counts it for players who (almost) never click.
     mods = combineRunMods(proto, evMods, getSkillRunMods(skills, { upgrades: ups, autopilot: CLICKS_PER_S < 0.05, sprint }));
-    rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, machineBoosts: gridBoosts(ups, asc), runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto });
+    rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, machineBoosts: gridBoosts(ups, asc), runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto, specialistId: hasPerk(done, 'specialist') ? getSpecialistId(ups) : null });
   };
   recompute();
   const clickValue = () => (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost * mods.click;
@@ -385,7 +400,7 @@ while (asc < stopAsc) {
   const seed = asc * 7919 + 13;
   let cands: Array<RunProtocolId | null> = [null];
   if (process.env.FIXED && asc >= 1) cands = [process.env.FIXED === 'standard' ? null : process.env.FIXED as RunProtocolId];
-  else if (OPT.proto && asc >= 1) cands = [null, ...rollProtocolOffer(asc, prevProtocol)];
+  else if (OPT.proto && asc >= 1) cands = [null, ...rollProtocolOffer(asc, prevProtocol, hasPerk(challengesDone(asc), 'wide_offer') ? WIDE_OFFER_SIZE : undefined)];
   let bestT = Infinity, bestCv = BASE_CRYPTO_VALUE;
   if (cands.length > 1 || CV_LIST.length > 1) for (const cand of cands) for (const cv of CV_LIST) {
     const res = oneRun(cand, seed, cv);

@@ -13,25 +13,7 @@ import { BREACH_DIALOG_BODY } from "@/lib/storyText";
 import { ECHO_EVERY_DEPTHS, getEchoPrestigeMultiplier, pick6 } from "@/lib/bossVariants";
 import { SKILL_TREE_UI, SKILL_TREE_UNLOCK_ASCENSION } from "@/lib/skillTree";
 
-type LocalizedTuple = [en: string, tr: string, pt: string, es: string, ru: string];
-const CHALLENGE_TEXT: Record<ChallengeId, { name: LocalizedTuple; rule: LocalizedTuple }> = {
-  no_clicks: {
-    name: ['Hands Off', 'Eller Uzakta', 'Mãos Livres', 'Manos Fuera', 'Руки прочь'],
-    rule: ['Clicks earn nothing. Ascend on production alone.', 'Tıklamalar hiçbir şey kazandırmaz. Sadece üretimle yüksel.', 'Cliques não rendem nada. Ascenda só com produção.', 'Los clics no dan nada. Asciende solo con producción.', 'Клики ничего не дают. Вознеситесь только на производстве.'],
-  },
-  half_crypto: {
-    name: ['Crypto Drought', 'Kripto Kuraklığı', 'Seca de Cripto', 'Sequía de Cripto', 'Криптозасуха'],
-    rule: ['All crypto production is halved.', 'Tüm kripto üretimi yarıya iner.', 'Toda a produção de cripto cai pela metade.', 'Toda la producción de cripto se reduce a la mitad.', 'Вся добыча крипты уменьшена вдвое.'],
-  },
-  sprint: {
-    name: ['Overclock Sprint', 'Hız Koşusu', 'Sprint Overclock', 'Sprint Overclock', 'Разгонный спринт'],
-    rule: ['Ascend within 30 minutes.', '30 dakika içinde yüksel.', 'Ascenda em até 30 minutos.', 'Asciende en menos de 30 minutos.', 'Вознеситесь за 30 минут.'],
-  },
-  bare_metal: {
-    name: ['Bare Metal', 'Çıplak Metal', 'Metal Puro', 'Metal Desnudo', 'Голое железо'],
-    rule: ['Cosmetic and relic bonuses are turned off.', 'Kozmetik ve relik bonusları kapalı.', 'Bônus de cosméticos e relíquias desligados.', 'Bonos de cosméticos y reliquias desactivados.', 'Бонусы косметики и реликвий отключены.'],
-  },
-};
+import { CHALLENGE_TEXT, CHALLENGE_PERK_TEXT, CHALLENGE_UI } from "@/lib/challenges";
 import type { SteamLeaderboardEntry } from "@/lib/steamIntegration";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ChevronsDown, ChevronsUp, Keyboard, Lock, RotateCcw } from "lucide-react";
@@ -55,6 +37,8 @@ interface ResourcePanelProps {
   echoBonus?: number;
   onStartFinale?: () => void;
   challenges?: ChallengeState;
+  // v1.05 weekly/daily run panel (rendered by Game.tsx), shown under the challenges.
+  sandboxSlot?: ReactNode;
   onStartChallenge?: (id: ChallengeId) => void;
   onAbandonChallenge?: () => void;
   automation?: AutomationSettings;
@@ -145,6 +129,7 @@ export const ResourcePanel = memo(function ResourcePanel({
   automation,
   onSetAutomation,
   challenges,
+  sandboxSlot,
   onStartChallenge,
   onAbandonChallenge,
   finaleCompleted = false,
@@ -494,7 +479,10 @@ export const ResourcePanel = memo(function ResourcePanel({
 
       {challenges && onStartChallenge && onAbandonChallenge && !(storyFlow && ascensionLevel < CHALLENGE_UNLOCK_ASCENSION) && (
         <div className="df-panel df-c-orange shrink-0 p-3 space-y-2.5" data-testid="challenges-panel">
-          <h3 className="df-title">{localizeInlineText(language, 'Challenges', 'Meydan Okumalar', 'Desafios', 'Desafíos', 'Испытания')}</h3>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="df-title">{localizeInlineText(language, 'Challenges', 'Meydan Okumalar', 'Desafios', 'Desafíos', 'Испытания')}</h3>
+            <span className="text-[10px] font-mono text-slate-400" data-testid="challenges-progress">{challenges.completed.length}/{CHALLENGES.length} {pick6(language, CHALLENGE_UI.progress)}</span>
+          </div>
           {ascensionLevel < CHALLENGE_UNLOCK_ASCENSION ? (
             <p className="text-[10px] font-mono text-slate-400">{localizeInlineText(language, `Unlocks at ascension ${CHALLENGE_UNLOCK_ASCENSION}`, `Yükseliş ${CHALLENGE_UNLOCK_ASCENSION} ile açılır`, `Desbloqueia na ascensão ${CHALLENGE_UNLOCK_ASCENSION}`, `Se desbloquea en la ascensión ${CHALLENGE_UNLOCK_ASCENSION}`, `Открывается на вознесении ${CHALLENGE_UNLOCK_ASCENSION}`)}</p>
           ) : (
@@ -502,12 +490,13 @@ export const ResourcePanel = memo(function ResourcePanel({
               <p className="text-[10px] text-slate-400">{localizeInlineText(language, 'Starting restarts your current run. Ascend during the challenge to complete it.', 'Başlatmak mevcut turu yeniden başlatır. Tamamlamak için meydan okuma sırasında yüksel.', 'Começar reinicia a run atual. Ascenda durante o desafio para concluí-lo.', 'Empezar reinicia la partida actual. Asciende durante el desafío para completarlo.', 'Старт перезапускает текущий забег. Вознеситесь во время испытания, чтобы пройти его.')}</p>
               {CHALLENGES.map(challenge => {
                 const text = CHALLENGE_TEXT[challenge.id];
+                const perk = challenge.perk ? CHALLENGE_PERK_TEXT[challenge.perk] : null;
                 const done = challenges.completed.includes(challenge.id);
                 const active = challenges.active === challenge.id;
                 if (ascensionLevel < challenge.unlockAscension && !active && !done) {
                   return (
                     <div key={challenge.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/20 px-2 py-1 text-[10px] text-slate-500" data-testid={`challenge-locked-${challenge.id}`}>
-                      <span>{localizeInlineText(language, ...text.name)}</span>
+                      <span>{pick6(language, text.name)}</span>
                       <span className="font-mono">{pick6(language, [`Ascension ${challenge.unlockAscension}`, `Yükseliş ${challenge.unlockAscension}`, `Ascensão ${challenge.unlockAscension}`, `Ascensión ${challenge.unlockAscension}`, `Вознесение ${challenge.unlockAscension}`, `第 ${challenge.unlockAscension} 次飞升`])}</span>
                     </div>
                   );
@@ -515,11 +504,15 @@ export const ResourcePanel = memo(function ResourcePanel({
                 return (
                   <div key={challenge.id} className={`rounded border px-2 py-1.5 ${active ? 'border-orange-400/70 bg-orange-500/10' : done ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-slate-700 bg-slate-900/40'}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-100">{localizeInlineText(language, ...text.name)}</span>
+                      <span className="text-[11px] font-semibold text-slate-100">{pick6(language, text.name)}</span>
                       {done && <span className="text-[10px] font-mono text-emerald-300">✓</span>}
                     </div>
-                    <p className="text-[10px] text-slate-400">{localizeInlineText(language, ...text.rule)}</p>
-                    <p className="text-[10px] text-emerald-300/90">{localizeInlineText(language, 'Reward', 'Ödül', 'Recompensa', 'Recompensa', 'Награда')}: {getBoostLines(challenge.reward, language).join(', ')}</p>
+                    <p className="text-[10px] text-slate-400">{pick6(language, text.rule)}</p>
+                    {perk ? (
+                      <p className="text-[10px] text-emerald-300/90" data-testid={`challenge-perk-${challenge.id}`}>{pick6(language, CHALLENGE_UI.perk)}: <span className="font-semibold">{pick6(language, perk.name)}</span>. {pick6(language, perk.desc)}</p>
+                    ) : (
+                      <p className="text-[10px] text-emerald-300/90">{localizeInlineText(language, 'Reward', 'Ödül', 'Recompensa', 'Recompensa', 'Награда')}: {getBoostLines(challenge.reward, language).join(', ')}</p>
+                    )}
                     {active ? (
                       <div className="mt-1 flex items-center justify-between gap-2">
                         {challenge.id === 'sprint' && (
@@ -553,6 +546,7 @@ export const ResourcePanel = memo(function ResourcePanel({
           )}
         </div>
       )}
+      {sandboxSlot}
       <div className="df-dim mt-auto flex shrink-0 justify-between px-1 text-[12.5px]">
         <span>v{__APP_VERSION__}</span>
         <span className="df-num">{formatTime(elapsedTime)}</span>

@@ -2443,7 +2443,7 @@ export default function GamePage() {
       {/* Loot Box Modal */}
       <Suspense fallback={null}>
         <LootBoxDialog
-          open={lootBoxReward !== null && isLootBoxDialogOpen && !storyHold}
+          open={lootBoxReward !== null && isLootBoxDialogOpen && !storyHold && descent === null}
           onOpenChange={handleLootBoxDialogOpenChange}
           l={l}
           language={language}
@@ -2711,6 +2711,7 @@ export default function GamePage() {
           tutorialHighlight={tutorialHighlight}
           showBlackMarketShip={isBlackMarketUnlocked}
           reduceSceneGlow={reduceSceneGlow}
+          upgradeToastLow={sandboxRun !== null}
           onOpenBlackMarket={mvHandleOpenBlackMarket}
           showCryptoRelicShip={isCryptoRelicShopUnlocked}
           onOpenCryptoRelicShop={mvHandleOpenCryptoRelicShop}
@@ -2795,7 +2796,7 @@ export default function GamePage() {
       <SkillProcLayer hidden={isBossEncounterActive} />
       {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
+        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && descent === null && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}

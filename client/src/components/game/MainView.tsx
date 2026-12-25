@@ -452,7 +452,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
     return { x: width * 0.82, y: height * 0.24 };
   }, [showBlackMarketShip, showCryptoRelicShip, showParagonShip]);
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
     const zoomSpeed = 0.1;
     const newZoom = e.deltaY < 0 
@@ -469,6 +469,18 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
       y: Math.max(-maxPan.y, Math.min(maxPan.y, prev.y))
     }));
   }, [zoom, getMaxPan, onTutorialCameraZoom]);
+
+  // React wheel listeners are passive, so preventDefault() there only logs a warning.
+  // Attach a native non-passive listener that always calls the latest handler.
+  const handleWheelRef = useRef(handleWheel);
+  handleWheelRef.current = handleWheel;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => handleWheelRef.current(e);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button === 1) {
@@ -964,7 +976,6 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
     <div 
       className="flex-1 relative overflow-hidden bg-black isolate" 
       ref={containerRef}
-      onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}

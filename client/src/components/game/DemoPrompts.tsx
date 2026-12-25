@@ -45,7 +45,7 @@ export function DemoPrompts({ language, cryptoMiningUnlocked, hideButton = false
   return (
     <>
       {!hideButton && <button type="button" onClick={openStore} data-testid="button-demo-full-game"
-        className="fixed bottom-3 left-1/2 z-[45] -translate-x-1/2 df-btn df-c-pink !fixed h-8 gap-1.5 whitespace-nowrap px-4 text-[13px]">
+        className="fixed bottom-3 left-1/2 z-[45] -translate-x-1/2 df-btn-main df-c-pink !fixed h-8 gap-1.5 whitespace-nowrap px-4 text-[13px]">
         <ShoppingCart className="h-3.5 w-3.5" />
         {pick6(language, ["Demo · Get the full game", "Demo · Tam oyunu al", "Demo · Jogo completo", "Demo · Juego completo", "Демо · Полная версия", "试玩 · 获取完整版"])}
       </button>}

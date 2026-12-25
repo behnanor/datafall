@@ -2796,7 +2796,7 @@ export default function GamePage() {
       <SkillProcLayer hidden={isBossEncounterActive} />
       {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && descent === null && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
+        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && descent === null && !newlyUnlockedAscensionPet && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}
@@ -2833,7 +2833,7 @@ export default function GamePage() {
       {/* Ascension Pet Unlock Modal */}
       <Suspense fallback={null}>
         <AscensionPetUnlockDialog
-          open={!!newlyUnlockedAscensionPet && !showDemoEnd && !storyHold}
+          open={!!newlyUnlockedAscensionPet && !showDemoEnd && !storyHold && descent === null && !isLootBoxDialogOpen}
           onOpenChange={(open: boolean) => {
             if (!open) claimAscensionPetUnlock();
           }}
@@ -2848,7 +2848,7 @@ export default function GamePage() {
       {/* Tutorial Completion Reward Modal */}
       <Suspense fallback={null}>
         <TutorialRewardDialog
-          open={!!newlyUnlockedTutorialReward && !isAscendDialogOpen && !isBossEncounterActive && !showDemoEnd}
+          open={!!newlyUnlockedTutorialReward && !isAscendDialogOpen && !isBossEncounterActive && !showDemoEnd && descent === null}
           onOpenChange={(open: boolean) => {
             if (!open) claimTutorialRewardUnlock();
           }}

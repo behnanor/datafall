@@ -50,6 +50,8 @@ interface MainViewProps {
   onTutorialCameraZoom?: () => void;
   onTutorialCameraPan?: () => void;
   lastUpgradeInfo: { name: string; effect: string } | null;
+  /** Weekly/daily run: its timer box sits at the top centre, so the upgrade toast drops below it. */
+  upgradeToastLow?: boolean;
   onClearUpgrade: () => void;
   upgrades?: any[];
   onAchievementUnlocked?: boolean;
@@ -279,7 +281,7 @@ const BoostStatusOverlays = memo(function BoostStatusOverlays({
   );
 });
 
-export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, roomGrid, showArrangeButton = true, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false }: MainViewProps) {
+export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoClickBurst, onRightClick, onAddDebugData, onAddDebugCredits, onAddDebugCrypto, onAddDebugPrestige, onAddDebugAscensionCount, onSpawnDebugPickup, onSpawnAllDebugPickups, onForceDebugTimeWarp, onTutorialCameraZoom, onTutorialCameraPan, lastUpgradeInfo, onClearUpgrade, upgrades = [], onAchievementUnlocked = false, onPickupCollected = false, onClearAchievement, onClearPickup, autoClickBoostEndTime = 0, critBoostEndTime = 0, activeTimeWarpMiniGame = null, timeWarpFeedback = null, onClearTimeWarpFeedback, onTimeWarpMiniGameClick, themeColors, skinPalette, activeAccessoryId = 'none', activeCapeId = 'none', activeWingId = 'none', activeHeadStyleId = 'default', activePetId = 'none', activeAscensionPetId = 'none', activeClickEffectId = 'none', abyssHue = null, activeMachineBoxSkin, ascensionLevel = 0, machinePositions = [], onUpdatePosition, roomGrid, showArrangeButton = true, tutorialHighlight, showBlackMarketShip = false, onOpenBlackMarket, showCryptoRelicShip = false, onOpenCryptoRelicShop, showParagonShip = false, onOpenParagonShop, reduceSceneGlow = false, upgradeToastLow = false }: MainViewProps) {
   const { language } = useI18n();
   const l = useCallback((en: string, tr: string, pt: string, es?: string, ru?: string) => (
     localizeInlineText(language, en, tr, pt, es, ru)
@@ -1398,7 +1400,7 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
             }}
             exit={{ opacity: 0, scale: 0.8, x: 50 }}
             transition={{ duration: 0.6, ease: "easeOut" }}
-            className="fixed right-96 top-20 pointer-events-none z-[9999]"
+            className={`fixed right-96 ${upgradeToastLow ? 'top-[196px]' : 'top-20'} pointer-events-none z-[9999]`}
           >
             <div className="df-panel df-c-green whitespace-nowrap px-6 py-3 font-display text-sm font-semibold text-emerald-100">
               ✓ {upgrade.text}

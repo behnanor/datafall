@@ -557,6 +557,8 @@ export default function GamePage() {
   const celebratedEpochRef = React.useRef(sandboxEpoch);
   const descentEpochRef = React.useRef(sandboxEpoch);
   useEffect(() => {
+    // Before the save has loaded the count is the default 0, so loading ascension 1 would look like a real +1.
+    if (!loadReady) { celebratedAscensionRef.current = null; return; }
     const previous = celebratedAscensionRef.current;
     celebratedAscensionRef.current = stats.totalAscensions;
     if (celebratedEpochRef.current !== sandboxEpoch) { celebratedEpochRef.current = sandboxEpoch; return; }
@@ -582,13 +584,15 @@ export default function GamePage() {
       const art = reached.map(([level]) => SHOP_UNLOCK_ART[level]).find(Boolean) ?? 'ascend';
       celebrate('shop', reached.map(([, text]) => text).join(' · '), undefined, art);
     }
-  }, [stats.totalAscensions, celebrate, l, language, sandboxEpoch]);
+  }, [stats.totalAscensions, celebrate, l, language, sandboxEpoch, loadReady]);
 
   // v1.05 new flow: the fall after every breach (won, lost or skipped fight), in the colour of the era the player
   // lands in. Only on a real +1 ascension, never on load.
   const [descent, setDescent] = useState<DescentInfo | null>(null);
   const descentAscRef = React.useRef<number | null>(null);
   useEffect(() => {
+    // Same as above: no fall for the jump from the default 0 to a loaded ascension 1.
+    if (!loadReady) { descentAscRef.current = null; return; }
     const previous = descentAscRef.current;
     descentAscRef.current = stats.totalAscensions;
     if (descentEpochRef.current !== sandboxEpoch) { descentEpochRef.current = sandboxEpoch; return; }
@@ -614,7 +618,7 @@ export default function GamePage() {
     if (speedup !== null && speedup >= 1.2) info.aria = pick6(language, DESCENT_FASTER).replace('{x}', speedup.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
     setDescent(info);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stats.totalAscensions, sandboxEpoch]);
+  }, [stats.totalAscensions, sandboxEpoch, loadReady]);
   const clearDescent = useCallback(() => setDescent(null), []);
 
   // v1.05 new flow: chapter scenes (chapter 2-5 intros, the Core after layer 50). Read from the saved state, so a

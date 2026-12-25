@@ -17,8 +17,9 @@ import { useBossMechanic } from './useBossMechanic';
 interface BossEncounterProps {
   isOpen: boolean;
   onClose: () => void;
-  onVictory: () => void;
-  onDefeat: () => void;
+  // v1.05: the base prestige frozen when the result screen opened, so the claim pays what the screen shows.
+  onVictory: (frozenPrestigeGain?: number) => void;
+  onDefeat: (frozenPrestigeGain?: number) => void;
   prestigeGain: number;
   ascensionLevel: number;
   dataPerClick: number;
@@ -141,6 +142,18 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   const { language } = useI18n();
   const l = (en: string, tr: string, pt: string, es?: string, ru?: string) => localizeInlineText(language, en, tr, pt, es, ru);
   const [phase, setPhase] = useState<'intro' | 'battle' | 'victory' | 'defeat'>('intro');
+  // v1.05: crypto keeps flowing behind the boss screen, so the live prestige gain keeps rising.
+  // Freeze it when the fight ends: the result screen shows one number and the claim pays exactly that.
+  const [frozenPrestigeGain, setFrozenPrestigeGain] = useState<number | null>(null);
+  const livePrestigeGainRef = useRef(prestigeGain);
+  livePrestigeGainRef.current = prestigeGain;
+  useEffect(() => {
+    if (phase === 'victory' || phase === 'defeat') {
+      setFrozenPrestigeGain(prev => prev ?? livePrestigeGainRef.current);
+    } else {
+      setFrozenPrestigeGain(null);
+    }
+  }, [phase]);
   const [bossHealth, setBossHealth] = useState(100);
   const [maxHealth, setMaxHealth] = useState(100);
   const [timeLeft, setTimeLeft] = useState(20);
@@ -655,22 +668,23 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
   };
   
   const handleVictory = () => {
-    onVictory();
+    onVictory(resultPrestigeGain);
     onClose();
   };
   
   const handleDefeat = () => {
-    onDefeat();
+    onDefeat(resultPrestigeGain);
     onClose();
   };
   
+  const resultPrestigeGain = frozenPrestigeGain ?? prestigeGain;
   const healthPercent = (bossHealth / maxHealth) * 100;
   const timePercent = Math.max(0, (timeLeft / timeLimit) * 100);
   const overclockRemaining = Math.max(0, overclockUntil - battleNow);
   const overclockActive = overclockRemaining > 0;
   const lowHealthDanger = healthPercent <= 30;
-  const penaltyPrestige = Math.floor(prestigeGain * BOSS_DEFEAT_PRESTIGE_SHARE);
-  const victoryPrestige = Math.floor(prestigeGain * (kind === "echo" ? echoPrestigeMultiplier : 1) * Math.max(1, victoryPrestigeMultiplier));
+  const penaltyPrestige = Math.floor(resultPrestigeGain * BOSS_DEFEAT_PRESTIGE_SHARE);
+  const victoryPrestige = Math.floor(resultPrestigeGain * (kind === "echo" ? echoPrestigeMultiplier : 1) * Math.max(1, victoryPrestigeMultiplier));
   const keptPercent = Math.round(BOSS_DEFEAT_PRESTIGE_SHARE * 100);
   const assistToggle = assistAllowed ? (
     <button

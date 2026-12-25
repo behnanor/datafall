@@ -146,7 +146,10 @@ const calculateUpgradeCost = (upgrade: Upgrade, quantity: number): Record<string
   return costs;
 };
 
-const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePreview, buyMode, getBulkProductionGain, language, productionMultipliers = NO_MULTIPLIERS, autoSellRate = null }: {
+// Shown on an upgrade during the ascension it opens at, until it is bought.
+const NEW_LABEL: Partial<Record<Language, string>> = { en: 'New', tr: 'Yeni', 'pt-BR': 'Novo', es: 'Nuevo', ru: 'Новое', 'zh-CN': '新' };
+
+const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePreview, buyMode, getBulkProductionGain, language, productionMultipliers = NO_MULTIPLIERS, autoSellRate = null, isNew = false }: {
   productionMultipliers?: ProductionMultipliers;
   autoSellRate?: NodeSaleRate | null;
   upgrade: Upgrade;
@@ -157,6 +160,7 @@ const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePrevi
   buyMode: BuyMode;
   getBulkProductionGain: (upgrade: Upgrade, quantity: number) => number;
   language: Language;
+  isNew?: boolean;
 }) => {
   const isOneTimeUnlock = upgrade.effect?.type === 'unlock';
   const styles = CATEGORY_STYLES[category] ?? CATEGORY_STYLES.fabrication;
@@ -222,7 +226,14 @@ const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePrevi
           {art && <img src={art} alt="" className="df-card-art" draggable={false} />}
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <span className="font-display text-[16.5px] font-semibold leading-tight text-white">{upgrade.name}</span>
+              <span className="font-display text-[16.5px] font-semibold leading-tight text-white">
+                {upgrade.name}
+                {isNew && (
+                  <span className="ml-1.5 inline-block rounded px-1.5 align-middle text-[10.5px] font-bold uppercase tracking-wide text-black" style={{ background: 'color-mix(in srgb, var(--ac) 75%, #fff)' }} data-testid={`upgrade-new-${upgrade.id}`}>
+                    {NEW_LABEL[language] ?? NEW_LABEL.en}
+                  </span>
+                )}
+              </span>
               {!isOneTimeUnlock && (
                 <span className="df-num shrink-0 text-right text-[12px] leading-none" style={{ color: 'color-mix(in srgb, var(--ac) 60%, #fff)' }}>
                   {translate(language, 'common.levelShort')} <b className="text-[20px] text-white">{upgrade.count}</b>
@@ -276,7 +287,8 @@ const UpgradeCard = memo(({ upgrade, category, resources, onBuy, getUpgradePrevi
 
 UpgradeCard.displayName = 'UpgradeCard';
 
-const UpgradeList = memo(({ category, upgrades, resources, onBuy, getUpgradePreview, buyMode, getBulkProductionGain, language, productionMultipliers, autoSellRate }: { 
+const UpgradeList = memo(({ category, upgrades, resources, onBuy, getUpgradePreview, buyMode, getBulkProductionGain, language, productionMultipliers, autoSellRate, ascensionLevel = 0 }: { 
+  ascensionLevel?: number;
   productionMultipliers?: ProductionMultipliers;
   autoSellRate?: NodeSaleRate | null;
   category: string;
@@ -308,6 +320,7 @@ const UpgradeList = memo(({ category, upgrades, resources, onBuy, getUpgradePrev
           language={language}
           productionMultipliers={productionMultipliers}
           autoSellRate={autoSellRate}
+          isNew={(upgrade.requiredAscensions ?? 0) > 0 && upgrade.requiredAscensions === ascensionLevel && upgrade.count === 0}
         />
       ))}
     </div>
@@ -399,19 +412,19 @@ export const UpgradePanel = memo(function UpgradePanel({ upgrades: allUpgrades, 
         <div className="flex-1 overflow-hidden relative">
           <TabsContent value="fabrication" className="h-full mt-0 absolute inset-0">
             <ScrollArea className="h-full">
-              <UpgradeList category="fabrication" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} />
+              <UpgradeList category="fabrication" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} ascensionLevel={ascensionLevel} />
             </ScrollArea>
           </TabsContent>
 
           <TabsContent value="click_upgrades" className="h-full mt-0 absolute inset-0">
             <ScrollArea className="h-full">
-              <UpgradeList category="click_upgrades" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} />
+              <UpgradeList category="click_upgrades" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} ascensionLevel={ascensionLevel} />
             </ScrollArea>
           </TabsContent>
           
           <TabsContent value="crypto_mining" className="h-full mt-0 absolute inset-0">
              <ScrollArea className="h-full">
-              <UpgradeList category="crypto_mining" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} />
+              <UpgradeList category="crypto_mining" upgrades={unlockedUpgrades} resources={resources} onBuy={onBuy} getUpgradePreview={getUpgradePreview} buyMode={buyMode} getBulkProductionGain={getBulkProductionGain} language={language} productionMultipliers={productionMultipliers} autoSellRate={autoSellRate} ascensionLevel={ascensionLevel} />
             </ScrollArea>
           </TabsContent>
 

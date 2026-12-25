@@ -173,7 +173,10 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
     rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: boosts, paragonProductionMultiplier: pb.productionMultiplier, paragonCryptoMultiplier: pb.cryptoMultiplier, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0, machineBoosts: gridBoosts(ups, asc), runDataMultiplier: mods.data, runCryptoMultiplier: mods.crypto, specialistId: hasPerk(done, 'specialist') ? getSpecialistId(ups) : null });
   };
   recompute();
-  const clickValue = () => (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost * mods.click;
+  const clickBase = () => (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost * mods.click;
+  // v1.05: Keystroke Macro multiplies the whole click.
+  const clickMult = () => 1 + ups.filter(u => u.effect.type === 'click_multiplier').reduce((s, u) => s + getEffectiveValue(u), 0);
+  const clickValue = () => clickBase() * clickMult();
   while (crypto < need && t < 200 * 3600) {
     data += rates.data + CLICKS_PER_S * clickValue(); credits += rates.credits; crypto += rates.crypto; t++;
     if (skills.length) {
@@ -265,7 +268,8 @@ function oneRun(protocol: RunProtocolId | null, seed: number, CRYPTO_VALUE = BAS
         if (u.effect.type === 'unlock') { if (FLOW) continue; if (u.count === 0 && data >= dataCost) { best = { u, c, score: -1 }; break; } continue; }
         let gain = 0;
         if (u.effect.type === 'production') { u.count++; gain = getEffectiveValue(u); u.count--; if (u.effect.resource === 'crypto') gain *= CRYPTO_VALUE; }
-        else if (u.effect.type === 'click') gain = CLICKS_PER_S * u.effect.value * clickBoost;
+        else if (u.effect.type === 'click') gain = CLICKS_PER_S * u.effect.value * clickBoost * clickMult();
+        else if (u.effect.type === 'click_multiplier') gain = CLICKS_PER_S * clickBase() * u.effect.value;
         else continue;
         if (gain <= 0) continue;
         const score = dataCost / gain;

@@ -62,3 +62,10 @@ perk ones, or all. Default off.
 ```
 CHAL=1 SKILLS=miner sh tools/sim/full-sim.sh active 50
 ```
+
+## Extra tiers (v1.05)
+
+13 upgrades added in v1.05 (4 data machines, 4 rigs, 5 click upgrades) open at ascensions 1-12 via `requiredAscensions`,
+so run 0 is unchanged. Keystroke Macro (`click_multiplier`) multiplies the whole click; both sims count it.
+Check (FLOW=1, before -> after): first ascension 4.6/6.8 min unchanged; active asc 50 5.81 -> 5.62 h; casual asc 40 5.34 -> 5.15 h;
+idle asc 30 4.24 -> 4.05 h; Endless depth 50 12.6 -> 11.3 h.

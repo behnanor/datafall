@@ -1,6 +1,6 @@
 import {
-  AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, ColorManagement, CustomBlending, CylinderGeometry, EdgesGeometry,
-  GLSL3, HalfFloatType, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  AddEquation, BoxGeometry, BufferAttribute, BufferGeometry, ColorManagement, ConeGeometry, CustomBlending, CylinderGeometry, EdgesGeometry,
+  DodecahedronGeometry, GLSL3, HalfFloatType, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   LinearSRGBColorSpace, LineSegments, Matrix4, Mesh, OctahedronGeometry, OneFactor, OrthographicCamera, PlaneGeometry, Points,
   Scene, ShaderMaterial, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, ZeroFactor, DoubleSide,
   type IUniform, type Texture,
@@ -67,6 +67,7 @@ const FACE_STYLE: Record<MachineVariant, number> = {
   quantum: 2, ai: 2, neural: 2, singularity: 2,
   crypto: 3, defi: 3,
   overclock: 4, mining6: 4,
+  relay: 0, hive: 0, photonic: 2, orbital: 2, mining_gpu: 1, mining_cryo: 1,
 };
 
 // Hologram over each machine. Mining rigs have a big fan there instead.
@@ -83,6 +84,11 @@ const createHologram = (variant: MachineVariant): { solid: BufferGeometry; spin:
     case 'singularity': return { solid: new TorusGeometry(0.25, 0.045, 8, 28).rotateX(1.15), spin: 1.4 };
     case 'overclock': return { solid: new OctahedronGeometry(0.22, 1), spin: 2.2 };
     case 'mining6': return { solid: new TorusGeometry(0.22, 0.06, 4, 6).rotateX(Math.PI / 2), spin: 2.4 };
+    // v1.05 extra tiers
+    case 'relay': return { solid: new ConeGeometry(0.17, 0.34, 4), spin: 0.9 };
+    case 'photonic': return { solid: new DodecahedronGeometry(0.21, 0), spin: 0.7 };
+    case 'hive': return { solid: new CylinderGeometry(0.22, 0.22, 0.16, 6).rotateX(Math.PI / 2), spin: 1.0 };
+    case 'orbital': return { solid: new TorusGeometry(0.24, 0.03, 6, 32).rotateX(Math.PI / 2).rotateZ(0.4), spin: 1.8 };
     default: return null;
   }
 };

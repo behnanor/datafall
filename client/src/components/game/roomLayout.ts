@@ -1,6 +1,8 @@
 // Where every machine stands and which colours it has. Shared by the classic (HTML/SVG) room and the WebGL room.
 
-export type MachineVariant = 'data' | 'data_gold' | 'crypto' | 'quantum' | 'ai' | 'botnet' | 'defi' | 'neural' | 'singularity' | 'mining1' | 'mining2' | 'mining3' | 'mining4' | 'mining5' | 'overclock' | 'mining6';
+export type MachineVariant = 'data' | 'data_gold' | 'crypto' | 'quantum' | 'ai' | 'botnet' | 'defi' | 'neural' | 'singularity' | 'mining1' | 'mining2' | 'mining3' | 'mining4' | 'mining5' | 'overclock' | 'mining6'
+  // v1.05 extra tiers
+  | 'relay' | 'photonic' | 'hive' | 'orbital' | 'mining_gpu' | 'mining_cryo';
 
 export const VARIANT_COLORS: Record<MachineVariant, { primary: string; secondary: string; glow: string }> = {
   data: { primary: '#06b6d4', secondary: '#0891b2', glow: 'rgba(6, 182, 212, 0.6)' },
@@ -21,6 +23,13 @@ export const VARIANT_COLORS: Record<MachineVariant, { primary: string; secondary
   overclock: { primary: '#fb923c', secondary: '#f97316', glow: 'rgba(251, 146, 60, 0.8)' },
   // White-hot, clearly apart from the gold Server Rack.
   mining6: { primary: '#f8fafc', secondary: '#fdba74', glow: 'rgba(255, 237, 213, 0.9)' },
+  // v1.05 extra tiers: each one a hue no other machine has.
+  relay: { primary: '#38bdf8', secondary: '#0284c7', glow: 'rgba(56, 189, 248, 0.6)' },
+  photonic: { primary: '#818cf8', secondary: '#6366f1', glow: 'rgba(129, 140, 248, 0.65)' },
+  hive: { primary: '#a3e635', secondary: '#65a30d', glow: 'rgba(163, 230, 53, 0.6)' },
+  orbital: { primary: '#2dd4bf', secondary: '#0d9488', glow: 'rgba(45, 212, 191, 0.65)' },
+  mining_gpu: { primary: '#f0abfc', secondary: '#c026d3', glow: 'rgba(240, 171, 252, 0.6)' },
+  mining_cryo: { primary: '#7dd3fc', secondary: '#38bdf8', glow: 'rgba(125, 211, 252, 0.7)' },
 };
 
 export interface MachineColorSkin {
@@ -117,6 +126,12 @@ export const MACHINE_VISUAL_ANCHOR: Record<MachineVariant, { x: number; y: numbe
   mining5: { x: 0, y: 0, scale: 0.8 },
   overclock: { x: 0, y: 0, scale: 0.9 },
   mining6: { x: 0, y: 0, scale: 0.8 },
+  relay: { x: 0, y: 0, scale: 0.9 },
+  photonic: { x: 0, y: 0, scale: 0.88 },
+  hive: { x: 0, y: 0, scale: 0.88 },
+  orbital: { x: 0, y: 0, scale: 0.86 },
+  mining_gpu: { x: 0, y: 0, scale: 0.86 },
+  mining_cryo: { x: 0, y: 0, scale: 0.82 },
 };
 
 export function gridToScreen(row: number, col: number): { x: number; y: number } {
@@ -141,8 +156,6 @@ const MACHINE_CONFIGS: MachineConfig[] = [
   { upgradeId: 'neural_network', variant: 'neural', gridRow: 0, gridCol: 0, size: 22, name: 'Neural Network' },
   { upgradeId: 'crypto_rig_basic', variant: 'mining1', gridRow: 0, gridCol: 0, size: 24, name: 'Mining Rig Basic' },
   { upgradeId: 'crypto_rig_advanced', variant: 'mining2', gridRow: 0, gridCol: 0, size: 26, name: 'Mining Rig Pro' },
-  { upgradeId: 'blockchain_optimizer', variant: 'crypto', gridRow: 0, gridCol: 0, size: 22, name: 'Blockchain Hub' },
-  { upgradeId: 'defi_protocol', variant: 'defi', gridRow: 0, gridCol: 0, size: 22, name: 'DeFi Protocol' },
   { upgradeId: 'quantum_server', variant: 'quantum', gridRow: 0, gridCol: 0, size: 26, name: 'Quantum Computer' },
   { upgradeId: 'ai_core', variant: 'ai', gridRow: 0, gridCol: 0, size: 26, name: 'AI Core' },
   { upgradeId: 'singularity_nexus', variant: 'singularity', gridRow: 0, gridCol: 0, size: 28, name: 'Singularity Nexus' },
@@ -151,6 +164,15 @@ const MACHINE_CONFIGS: MachineConfig[] = [
   { upgradeId: 'mining_datacenter', variant: 'mining5', gridRow: 0, gridCol: 0, size: 30, name: 'Mining Datacenter' },
   { upgradeId: 'overclock_core', variant: 'overclock', gridRow: 0, gridCol: 0, size: 30, name: 'Overclocked Core' },
   { upgradeId: 'overclock_rig', variant: 'mining6', gridRow: 0, gridCol: 0, size: 32, name: 'Overclocked Rig' },
+  // v1.05 extra tiers. The two crypto ones reuse the old unused Blockchain Hub and DeFi looks.
+  { upgradeId: 'darknet_relay', variant: 'relay', gridRow: 0, gridCol: 0, size: 24, name: 'Darknet Relay' },
+  { upgradeId: 'photonic_array', variant: 'photonic', gridRow: 0, gridCol: 0, size: 26, name: 'Photonic Array' },
+  { upgradeId: 'drone_hive', variant: 'hive', gridRow: 0, gridCol: 0, size: 26, name: 'Drone Swarm Hive' },
+  { upgradeId: 'orbital_uplink', variant: 'orbital', gridRow: 0, gridCol: 0, size: 28, name: 'Orbital Uplink' },
+  { upgradeId: 'gpu_stack_rig', variant: 'mining_gpu', gridRow: 0, gridCol: 0, size: 24, name: 'GPU Stack Rig' },
+  { upgradeId: 'blockchain_validator', variant: 'crypto', gridRow: 0, gridCol: 0, size: 24, name: 'Blockchain Validator' },
+  { upgradeId: 'defi_engine', variant: 'defi', gridRow: 0, gridCol: 0, size: 26, name: 'DeFi Liquidity Engine' },
+  { upgradeId: 'cryo_hash_vault', variant: 'mining_cryo', gridRow: 0, gridCol: 0, size: 28, name: 'Cryo Hash Vault' },
 ];
 
 export function getEvolutionTier(count: number): number {

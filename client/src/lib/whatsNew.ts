@@ -27,12 +27,12 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
         "终于有剧情了：ARIA 带你下潜 50 层直达核心，共 5 章，配有简短场景。现在每次飞升都会突破一层。",
       ] },
       { id: "new-opening", area: "content", text: [
-        "New opening and quests replace the old tutorial: one clear goal at a time, each with a reward. Your save skips the opening; Settings > Story plays it again.",
-        "Eski eğitimin yerine yeni açılış ve görevler: her seferinde tek, net, ödüllü bir hedef. Kaydın açılışı atlar; Ayarlar > Hikâye ile yeniden izleyebilirsin.",
-        "Nova abertura e missões no lugar do tutorial antigo: uma meta clara por vez, cada uma com recompensa. Seu save pula a abertura; Configurações > História mostra de novo.",
-        "Nueva introducción y misiones en lugar del tutorial antiguo: un objetivo claro cada vez, con recompensa. Tu partida se salta la introducción; Ajustes > Historia la repite.",
-        "Новое вступление и задания вместо старого обучения: одна понятная цель за раз, у каждой награда. Сохранение пропускает вступление; Настройки > История покажут его снова.",
-        "新的开场与任务取代了旧教程：一次只有一个明确目标，每个都有奖励。已有存档会跳过开场，可在设置 > 剧情中重看。",
+        "New opening and quests replace the old tutorial: one clear goal at a time, each with a reward. Have an older save? Start the new story from zero (your old save is kept and Settings > Story brings it back) or continue it.",
+        "Eski eğitimin yerine yeni açılış ve görevler: her seferinde tek, net, ödüllü bir hedef. Eski bir kaydın mı var? Yeni hikâyeye sıfırdan başla (eski kaydın saklanır, Ayarlar > Hikâye'den geri getirilir) ya da kaydınla devam et.",
+        "Nova abertura e missões no lugar do tutorial antigo: uma meta clara por vez, cada uma com recompensa. Tem um save antigo? Comece a nova história do zero (o save antigo fica guardado e volta em Configurações > História) ou continue com ele.",
+        "Nueva introducción y misiones en lugar del tutorial antiguo: un objetivo claro cada vez, con recompensa. ¿Tienes una partida antigua? Empieza la nueva historia desde cero (la antigua se guarda y vuelve desde Ajustes > Historia) o sigue con ella.",
+        "Новое вступление и задания вместо старого обучения: одна понятная цель за раз, у каждой награда. Есть старое сохранение? Начните новую историю с нуля (старое сохранится, вернуть его можно в Настройки > История) или продолжите его.",
+        "新的开场与任务取代了旧教程：一次只有一个明确目标，每个都有奖励。有旧存档？可以从零开始新故事（旧存档会保留，可在设置 > 剧情中恢复），也可以继续使用旧存档。",
       ] },
       { id: "chapter-bosses", area: "boss", text: [
         "Each chapter ends with a named boss and its own kind of fight: break Shield Relays, type a Cipher Lock, dodge Purge Sweeps, repeat Mirror Nodes. The Architect waits at layer 50 and uses all four.",

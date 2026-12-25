@@ -1,7 +1,7 @@
 import { emitJuiceBanner } from './juice';
 import { isSpecialBoss, BOSS_DEFEAT_PRESTIGE_SHARE, pick6 } from './bossVariants';
 import { getUnlockedAbyssVariants } from './endless';
-import { INITIAL_STORY, STORY_FLOW_ENABLED, isChapterBossAscension, migrateStory, recordLayerSeconds, type StoryState } from './story';
+import { INITIAL_STORY, STORY_FLOW_ENABLED, isChapterBossAscension, hasRealProgress, migrateStory, recordLayerSeconds, type StoryState } from './story';
 import { FIRST_EVENT_AFTER_QUEST, makeQuestSnapshot, primeQuestsOnLoad, type QuestReward } from './quests';
 import { CLICK_UNLOCK_ID, MINING_UNLOCK_ID, isAutoSellActive, isClickTabRevealed, isMiningRevealed } from './firstHour';
 import { markTiming } from './testTiming';
@@ -4613,7 +4613,14 @@ export interface SaveData {
   sandboxRuns?: SandboxRunsState;
   // Set only on the weekly/daily run's own state. A save carrying it is never written.
   weeklySandbox?: boolean;
+  // v1.05 fresh start offer for saves from before v1.05: 'pending' until the player picks
+  // "start the new story from zero" or "continue with my save" (missing = decide on load).
+  freshStart?: FreshStartState;
 }
+
+export type FreshStartState = 'pending' | 'done';
+/** What the kept pre-1.05 save holds, for Settings > "Bring back my old save". */
+export interface KeptSaveInfo { ascensions: number; playSeconds: number }
 
 // v1.03: returning players (saves from before v1.03) see a one-time "What's new" screen and get one loot box.
 // Bump it so returning players see the new notes once (text in lib/whatsNew.ts).
@@ -4636,7 +4643,11 @@ type ElectronSaveApi = {
   onFlushSaveRequest?: (callback: () => Promise<void>) => (() => void) | undefined;
   importLiveSave?: () => Promise<{ data?: string | null } | undefined>;
   importDemoSave?: () => Promise<{ data?: string | null } | undefined>;
+  keepOldSave?: (payload: { fileName: string; data: string }) => Promise<{ ok?: boolean; file?: string; reason?: string } | undefined>;
+  loadKeptSave?: (payload: { fileName: string }) => Promise<{ ok?: boolean; data?: string | null; reason?: string } | undefined>;
 };
+// v1.05 fresh start: browser copy of the kept pre-1.05 save (desktop keeps it as a file, see electron/main.js).
+const KEPT_SAVE_KEY = `${SAVE_NAMESPACE}_before_1_05`;
 const getElectronSaveApi = (): ElectronSaveApi | null => {
   if (typeof window === 'undefined') return null;
   return ((window as unknown as { electronAPI?: ElectronSaveApi }).electronAPI) ?? null;
@@ -4810,6 +4821,54 @@ const storageAdapter = {
       return !!result?.ok;
     } catch {
       return false;
+    }
+  },
+
+  // v1.05 fresh start: keep the old save in a file of its own before the reset. Resolves true only when the
+  // copy is written and read back (desktop) or stored (browser); otherwise the game must not reset.
+  keepOldSave: async (saveString: string): Promise<boolean> => {
+    let browserOk = false;
+    try {
+      localStorage.setItem(KEPT_SAVE_KEY, saveString);
+      browserOk = localStorage.getItem(KEPT_SAVE_KEY) === saveString;
+    } catch {
+      browserOk = false;
+    }
+    const api = getElectronSaveApi();
+    if (!api?.keepOldSave) return browserOk;
+    try {
+      const result = await api.keepOldSave({ fileName: STEAM_SAVE_FILE, data: saveString });
+      if (!result?.ok) console.log('[Save] keeping the old save failed:', result?.reason);
+      return !!result?.ok;
+    } catch (e: any) {
+      console.log('[Save] keeping the old save failed:', e?.message || e);
+      return false;
+    }
+  },
+
+  loadKeptSave: async (): Promise<SaveData | null> => {
+    const parse = (raw: string | null | undefined): SaveData | null => {
+      try {
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === 'object' && parsed.saveNamespace === SAVE_NAMESPACE ? (parsed as SaveData) : null;
+      } catch {
+        return null;
+      }
+    };
+    const api = getElectronSaveApi();
+    if (api?.loadKeptSave) {
+      try {
+        const result = await api.loadKeptSave({ fileName: STEAM_SAVE_FILE });
+        const fromFile = parse(result?.data);
+        if (fromFile) return fromFile;
+      } catch {
+        // fall back to the browser copy
+      }
+    }
+    try {
+      return parse(localStorage.getItem(KEPT_SAVE_KEY));
+    } catch {
+      return null;
     }
   },
 
@@ -5317,6 +5376,9 @@ export const useGame = () => {
   // v1.05 first-run surprise: the first Encrypted Cache a new player cracks drops a loot box.
   const [firstCacheLootClaimed, setFirstCacheLootClaimed] = useState(false);
   const [story, setStory] = useState<StoryState>(INITIAL_STORY);
+  // v1.05 fresh start offer (see SaveData.freshStart) and the kept pre-1.05 save, if any.
+  const [freshStart, setFreshStart] = useState<FreshStartState>('done');
+  const [keptSaveInfo, setKeptSaveInfo] = useState<KeptSaveInfo | null>(null);
   const storyRef = useRef(story);
   storyRef.current = story;
   const paidQuestIdsRef = useRef(new Set<string>());
@@ -5624,6 +5686,13 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
         grid: { liveLinks: loadedGrid.liveLinks, tapWithLinks: loadedGrid.tapWithLinks },
       });
       setStory({ ...loadedStory, questsDone: primeQuestsOnLoad(questSnapshot, loadedStory.questsDone) });
+      // v1.05: a save from before v1.05 (no story slice) with real progress is offered a fresh start once.
+      const fromBeforeV105 = base.story === undefined && !base.weeklySandbox && hasRealProgress({
+        totalAscensions: savedAscensions,
+        totalClicks: Number(baseStats.totalClicks ?? 0),
+        ownsAnyUpgrade: Array.isArray(base.upgrades) && base.upgrades.some((u: any) => (u?.count ?? 0) > 0),
+      });
+      setFreshStart(base.freshStart === 'pending' || (base.freshStart === undefined && fromBeforeV105) ? 'pending' : 'done');
     }
     // A save from before v1.03 (with real progress) is a returning player: show What's new + gift once.
     {
@@ -8564,6 +8633,7 @@ useEffect(() => {
     story,
     sandboxRuns,
     weeklySandbox: sandboxRun ? true : undefined,
+    freshStart,
     version: 3,
     lastSaveTimestamp: Date.now(),
   });
@@ -10301,6 +10371,54 @@ useEffect(() => {
     setStory(prev => ({ ...prev, openingDone: false, chaptersSeen: [] }));
   }, []);
 
+  // v1.05 fresh start. Continue: keep the save, never ask again.
+  const continueOldSave = useCallback(() => {
+    setFreshStart('done');
+  }, []);
+
+  // Start the new story from zero: flush the save, keep a verified copy of it in a file of its own
+  // (plus a rollback copy in backups/), and only then reset. Resolves false (nothing reset) if the copy failed.
+  const resetGameRef = useRef<() => void>(() => {});
+  const startFreshStory = useCallback(async (): Promise<boolean> => {
+    if (!loadReadyRef.current) return false;
+    const snapshot: SaveData = { ...latestSnapshotRef.current(), freshStart: 'done', saveNamespace: SAVE_NAMESPACE, economyVersion: ECONOMY_VERSION };
+    await saveGameState(latestSnapshotRef.current());
+    const kept = await storageAdapter.keepOldSave(JSON.stringify(snapshot));
+    if (!kept) return false;
+    resetGameRef.current();
+    return true;
+  }, [saveGameState]);
+
+  // Settings > "Bring back my old save": write the kept save as the live save and reload. The current run
+  // is not lost: the main process keeps it in backups/ (rollback copy, or .bak).
+  const restoreKeptSave = useCallback(async (): Promise<boolean> => {
+    if (!loadReadyRef.current || sandboxActiveRef.current) return false;
+    const kept = await storageAdapter.loadKeptSave();
+    if (!kept) return false;
+    await saveGameState(latestSnapshotRef.current());
+    loadReadyRef.current = false; // no autosave/unload flush may write the current run back over it
+    const ok = await storageAdapter.save({ ...kept, freshStart: 'done', weeklySandbox: undefined, lastSaveTimestamp: Date.now() });
+    if (!ok) {
+      loadReadyRef.current = true;
+      return false;
+    }
+    window.location.reload();
+    return true;
+  }, [saveGameState]);
+
+  useEffect(() => {
+    if (!loadReady) return;
+    let cancelled = false;
+    void storageAdapter.loadKeptSave().then((kept) => {
+      if (cancelled || !kept) return;
+      setKeptSaveInfo({
+        ascensions: Number(kept.stats?.totalAscensions) || 0,
+        playSeconds: Number(kept.stats?.playTime) || 0,
+      });
+    });
+    return () => { cancelled = true; };
+  }, [loadReady]);
+
   const resetGame = useCallback(() => {
     loadReadyRef.current = false;
     setResources(INITIAL_STATE.resources);
@@ -10361,6 +10479,7 @@ useEffect(() => {
       window.location.reload();
     });
   }, [clearComboSpawnTimeouts, clearAllFloatingPickupRemovalTimeouts]);
+  resetGameRef.current = resetGame;
 
   const localizedUpgrades = useMemo(
     () => upgrades.map(upgrade => localizeUpgradeText(upgrade, language)),
@@ -10407,6 +10526,6 @@ useEffect(() => {
   const getLocalizedActiveLootBoxSkin = useCallback(() => localizeCatalogEntry(getActiveLootBoxSkin(), language), [getActiveLootBoxSkin, language]);
   const getLocalizedActiveMachineBoxSkin = useCallback(() => localizeCatalogEntry(getActiveMachineBoxSkin(), language), [getActiveMachineBoxSkin, language]);
 
-  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, roomGrid, arrangeMachine, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult };
+  return { resources, upgrades: localizedUpgrades, clickResource, clickResourceBurst, buyUpgrade, sellResource, sellAllResource, playSound, lastUpgradeInfo, setLastUpgradeInfo, getUpgradePreview, addDebugData, addDebugData100k, addDebugCredits, addDebugCrypto, addDebugPrestige, addDebugAscensionCount, setDebugTime, spawnDebugPickup, spawnAllDebugPickups, forceDebugTimeWarp, getTotalCritChance, getBulkProductionGain, productionMultipliers, autoSellRate: isAutoSellActive(stats.totalAscensions, stats.manualSells ?? 0, STORY_FLOW_ENABLED, AUTO_SELL_UNLOCK_ASCENSION) ? nodeSaleRate : null, masterVolume, toggleMasterVolume, musicVolume, setMusicVolume, sfxVolume, setSfxVolume, isMusicPlaying, toggleMusic, skipTrack, elapsedTime, floatingPickups, removeFloatingPickup, setPickupSpawningPaused, ascend, ascendVictory, ascendDefeat, getPrestigeGain, buyPrestigeUpgrade, buyPrestigeUpgradeMax, upgradePaceDelayMultiplier, automation, setAutomation, challenges, startChallenge, abandonChallenge, finale, completeFinale, recordFinaleDefeat, clearCoreSignal, chooseAbyssBoon, whatsNew, markWhatsNewSeen, claimWelcomeGift, firstCacheLoot, clearFirstCacheLoot, setAbyssVariant, onPickupClick, prestigeUpgrades: localizedPrestigeUpgrades, onCritPickupClick, achievements: localizedAchievements, stats, newlyUnlockedAchievement: localizedNewlyUnlockedAchievement, newlyUnlockedAscensionPet: localizedNewlyUnlockedAscensionPet, newlyUnlockedTutorialReward, claimAscensionPetUnlock, claimTutorialRewardUnlock, equipAscensionPetUnlock, claimAchievementReward, claimAllAchievements, unclaimedAchievements, autoClickBoostEndTime, critBoostEndTime, activeTimeWarpMiniGame, timeWarpFeedback, clearTimeWarpFeedback, onTimeWarpMiniGameClick, cosmetics, buyCosmetic, buyCryptoRelic, buyBlackMarketUpgrade, buyParagonUpgrade, getParagonUpgradeLevel, equipCosmetic, getActiveSkin: getLocalizedActiveSkin, getActiveTheme: getLocalizedActiveTheme, getActiveAccessory: getLocalizedActiveAccessory, getActiveCape: getLocalizedActiveCape, getActiveWing: getLocalizedActiveWing, getActiveHeadStyle: getLocalizedActiveHeadStyle, getActivePet: getLocalizedActivePet, getActiveAscensionPet: getLocalizedActiveAscensionPet, getActiveClickEffect: getLocalizedActiveClickEffect, getActiveLootBoxSkin: getLocalizedActiveLootBoxSkin, getActiveMachineBoxSkin: getLocalizedActiveMachineBoxSkin, getPetBoosts, getAdjacencyFormationBonus, getDataPerClick, offlineProgress, clearOfflineProgress, contracts: localizedContracts, refreshContracts, updateContractProgress, claimContractReward, roomLayout, roomGrid, arrangeMachine, updateMachinePosition, removeMachinePosition, getMachinePosition, tutorial, startTutorial, skipTutorial, resetTutorial, completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady, resetGame, setFullscreen, setWindowed, saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder, networkEvent, respondToNetworkEvent, runMods, forceDebugNetworkEvent, runProtocol, chooseRunProtocol, skillTree, learnSkill, resetSkills, autopilotActive, finalSprintActive, story, markOpeningDone, markChapterSeen, markQuestsDone, markHintSeen, completeQuests, markDemoCliffhangerSeen, replayStory, skillBonusPoints, sandboxRuns, sandboxRun, sandboxResult, sandboxEpoch, canStartSandboxRun, startSandboxRun, endSandboxRun, clearSandboxResult, freshStart, continueOldSave, startFreshStory, keptSaveInfo, restoreKeptSave };
 };
 

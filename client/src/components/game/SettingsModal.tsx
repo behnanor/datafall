@@ -10,6 +10,8 @@ import { FPS_CAP_OPTIONS, getFpsCap, setFpsCap, type FpsCap } from '@/lib/fpsLim
 import { canOpenLogsFolder, openLogsFolder } from '@/lib/errorLog';
 import { UI_SCALE_OPTIONS, setUiScale, setClickEffectsEnabled, setRoomGraphics, setScreenShakeEnabled, useDisplayPrefs } from '@/lib/displayPrefs';
 import { getSkipOpening, setSkipOpening } from '@/lib/openingPrefs';
+import { RESTORE_TEXT } from '@/components/game/FreshStartDialog';
+import type { KeptSaveInfo } from '@/lib/useGame';
 import { OPENING_REPLAY_BUTTON, OPENING_REPLAY_NOTE, OPENING_SETTING_LABEL, OPENING_SETTING_PLAY, OPENING_SETTING_SKIP, STORY_GROUP_TITLE } from '@/lib/openingText';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -49,6 +51,9 @@ interface SettingsModalProps {
   onOpenWhatsNew?: () => void;
   /** v1.05 new flow: set when STORY_FLOW_ENABLED. Replaces the old tutorial buttons with Story settings. */
   storyFlow?: { onReplayOpening: () => void };
+  /** v1.05 fresh start: the kept pre-1.05 save, if this player started from zero. */
+  keptSave?: KeptSaveInfo | null;
+  onRestoreKeptSave?: () => Promise<boolean>;
 }
 
 export function SettingsModal({
@@ -75,10 +80,26 @@ export function SettingsModal({
   onResetGame,
   onOpenWhatsNew,
   storyFlow,
+  keptSave,
+  onRestoreKeptSave,
 }: SettingsModalProps) {
   const { language, setLanguage, t } = useI18n();
   const [resetArmed, setResetArmed] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const confirmRestore = async () => {
+    if (!onRestoreKeptSave) return;
+    setRestoreBusy(true);
+    setRestoreFailed(false);
+    const ok = await onRestoreKeptSave();
+    if (!ok) {
+      setRestoreBusy(false);
+      setRestoreFailed(true);
+      setRestoreConfirmOpen(false);
+    }
+  };
   const stopPointerEvent = (event: React.PointerEvent | React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -231,6 +252,15 @@ export function SettingsModal({
                         <Sparkles /> {pick6(language, ["What's new in this version", "Bu sürümde neler yeni", "Novidades desta versão", "Novedades de esta versión", "Что нового в этой версии", "本版本更新内容"])}
                       </Button>
                     )}
+                    {keptSave && onRestoreKeptSave && (
+                      <div data-testid="kept-save-row">
+                        <p className="mb-1 text-[11px] text-slate-400">{pick6(language, RESTORE_TEXT.label)}</p>
+                        <Button variant="outline" onClick={() => setRestoreConfirmOpen(true)} className="w-full" data-testid="button-restore-kept-save">
+                          <RotateCcw /> {pick6(language, RESTORE_TEXT.button)}
+                        </Button>
+                        {restoreFailed && <p className="mt-1 text-[11px] text-red-300">{pick6(language, RESTORE_TEXT.failed)}</p>}
+                      </div>
+                    )}
                   </SettingsGroup>
                 </div>
 
@@ -275,6 +305,23 @@ export function SettingsModal({
               </div>
             </div>
           </motion.div>
+
+          <AlertDialog open={restoreConfirmOpen} onOpenChange={(open) => { if (!restoreBusy) setRestoreConfirmOpen(open); }}>
+            <AlertDialogContent className="df-dialog df-c-cyan max-w-md" data-testid="restore-kept-save-confirm">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="df-dialog-title">{pick6(language, RESTORE_TEXT.confirmTitle)}</AlertDialogTitle>
+                <AlertDialogDescription className="text-sm text-slate-200">
+                  {pick6(language, RESTORE_TEXT.confirmBody).replace('{asc}', (keptSave?.ascensions ?? 0).toLocaleString())}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="text-slate-200" disabled={restoreBusy}>{pick6(language, RESTORE_TEXT.cancel)}</AlertDialogCancel>
+                <Button className="df-btn-main" disabled={restoreBusy} onClick={() => void confirmRestore()} data-testid="button-confirm-restore-kept-save">
+                  {pick6(language, RESTORE_TEXT.confirm)}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           <AlertDialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
             <AlertDialogContent className="df-dialog df-c-red max-w-md">

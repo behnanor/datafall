@@ -10,6 +10,7 @@ import { computeAbyssBoonTotals, getAbyssBoonOffer, getPendingAbyssBoonPicks, ge
 import { AbyssBoonDialog } from '@/components/game/AbyssBoonDialog';
 import { DemoEndScreen } from '@/components/game/DemoEndScreen';
 import { SaveLoadErrorScreen } from '@/components/game/SaveLoadErrorScreen';
+import { FreshStartDialog } from '@/components/game/FreshStartDialog';
 import { DemoPrompts } from '@/components/game/DemoPrompts';
 import { WhatsNewDialog } from '@/components/game/WhatsNewDialog';
 import { WHATS_NEW_VERSION } from '@/lib/useGame';
@@ -200,7 +201,8 @@ export default function GamePage() {
       completeTutorialObjective, getCurrentTutorialPhase, isTutorialComplete, saveGame, loadReady,
       markOpeningDone, replayStory, markChapterSeen, markDemoCliffhangerSeen, markHintSeen,
       resetGame, setFullscreen, setWindowed, 
-      saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder 
+      saveLoadError, retrySaveLoad, continueWithoutUnreadableSave, openSaveFolder,
+      freshStart, continueOldSave, startFreshStory, keptSaveInfo, restoreKeptSave
     } = useGame();
   usePublishLiveResources({
     data: resources.data.amount, credits: resources.credits.amount, crypto: resources.crypto.amount,
@@ -280,6 +282,9 @@ export default function GamePage() {
   const [openingReplay, setOpeningReplay] = useState(false);
   const openingPending = STORY_FLOW_ENABLED && loadReady && saveLoadError === null && !story.openingDone;
   const openingActive = openingPending && (openingReplay || !getSkipOpening());
+  // v1.05: a save from before v1.05 is asked once: start the new story from zero, or continue.
+  // Other windows, pickups and Network Events wait until the player picks.
+  const freshStartPending = loadReady && saveLoadError === null && freshStart === 'pending' && !sandboxRun;
   useEffect(() => {
     // "Opening on a new game: Skip" in Settings: a fresh save starts straight in the room.
     if (openingPending && !openingActive) markOpeningDone();
@@ -296,10 +301,10 @@ export default function GamePage() {
   }, [replayStory]);
 
   useEffect(() => {
-    setPickupSpawningPaused(isBossEncounterActive || openingActive);
+    setPickupSpawningPaused(isBossEncounterActive || openingActive || freshStartPending);
     if (isBossEncounterActive) markTiming('boss_start', { playTimeSec: stats.playTime, ascension: stats.totalAscensions });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isBossEncounterActive, openingActive, setPickupSpawningPaused]);
+  }, [isBossEncounterActive, openingActive, freshStartPending, setPickupSpawningPaused]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -2115,6 +2120,8 @@ export default function GamePage() {
     const handleEscape = (e: KeyboardEvent) => {
       // defaultPrevented: a window just closed itself with this Esc, so don't open Settings on top.
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+      // The v1.05 fresh start choice must be answered first.
+      if (freshStartPending) return;
 
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -2133,7 +2140,7 @@ export default function GamePage() {
 
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isSettingsOpen, isPrestigeOpen, isAchievementsOpen, isStatsOpen, isCosmeticsOpen, isCryptoRelicShopOpen, isBlackMarketOpen, isParagonLabOpen, isSkillTreeOpen, isBossEncounterActive]);
+  }, [isSettingsOpen, isPrestigeOpen, isAchievementsOpen, isStatsOpen, isCosmeticsOpen, isCryptoRelicShopOpen, isBlackMarketOpen, isParagonLabOpen, isSkillTreeOpen, isBossEncounterActive, freshStartPending]);
 
   return (
     <div className={`h-screen w-screen bg-background flex overflow-hidden text-foreground selection:bg-primary/30 relative cyberpunk-cursor cyberpunk-cursor--glow-${cursorGlowTier}`}>
@@ -2165,6 +2172,8 @@ export default function GamePage() {
           onSetReduceSceneGlow={handleSetReduceSceneGlow}
           onResetGame={resetGame}
           storyFlow={STORY_FLOW_ENABLED ? { onReplayOpening: handleReplayOpening } : undefined}
+          keptSave={sandboxRun ? null : keptSaveInfo}
+          onRestoreKeptSave={restoreKeptSave}
         />
       </Suspense>
 
@@ -2336,7 +2345,7 @@ export default function GamePage() {
         />
       )}
       {IS_DEMO_BUILD && !showDemoEnd && !openingActive && <DemoPrompts language={language} storyFlow={STORY_FLOW_ENABLED} hideButton={isSettingsOpen || isBossEncounterActive} hideReminder={isBossEncounterActive} cryptoMiningUnlocked={(upgrades.find(u => u.id === 'unlock_crypto_mining')?.count ?? 0) > 0} />}
-      {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && !openingActive && (
+      {!IS_DEMO_BUILD && (whatsNew.seenVersion !== WHATS_NEW_VERSION || isWhatsNewManualOpen) && !isBossEncounterActive && !openingActive && !freshStartPending && (
         <WhatsNewDialog language={language} ascensions={stats.totalAscensions} giftClaimed={whatsNew.giftClaimed}
           seenVersion={whatsNew.seenVersion} manual={isWhatsNewManualOpen && whatsNew.seenVersion === WHATS_NEW_VERSION}
           onClaimGift={() => {
@@ -2353,6 +2362,10 @@ export default function GamePage() {
             }
           }}
           onClose={() => { markWhatsNewSeen(); setIsWhatsNewManualOpen(false); }} />
+      )}
+      {freshStartPending && (
+        <FreshStartDialog language={language} ascensions={stats.totalAscensions} playSeconds={stats.playTime}
+          onStartFresh={startFreshStory} onContinue={continueOldSave} />
       )}
       {saveLoadError !== null && <SaveLoadErrorScreen language={language} reason={saveLoadError} onRetry={retrySaveLoad} onOpenFolder={openSaveFolder} onContinueWithout={continueWithoutUnreadableSave} />}
       {roomHint && (
@@ -2796,7 +2809,7 @@ export default function GamePage() {
       <SkillProcLayer hidden={isBossEncounterActive} />
       {/* The demo never shows What's New, so an older demo save must not wait for it. */}
       <RunProtocolPicker
-        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !storyHold && descent === null && !newlyUnlockedAscensionPet && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
+        open={runProtocol.pending && !protocolPickerDismissed && !openingActive && !freshStartPending && !storyHold && descent === null && !newlyUnlockedAscensionPet && !isAbyssBoonOpen && !isBossEncounterActive && !isLootBoxDialogOpen && !offlineProgress && !showDemoEnd && (IS_DEMO_BUILD || whatsNew.seenVersion === WHATS_NEW_VERSION)}
         offer={runProtocol.offer}
         language={language}
         onChoose={(id) => { chooseRunProtocol(id); setProtocolPickerDismissed(false); }}
@@ -2825,7 +2838,7 @@ export default function GamePage() {
       {/* Offline Progress Modal */}
       <Suspense fallback={null}>
         <OfflineProgressModal 
-          progress={showDemoEnd ? null : offlineProgress}
+          progress={showDemoEnd || freshStartPending ? null : offlineProgress}
           onClose={clearOfflineProgress} 
         />
       </Suspense>

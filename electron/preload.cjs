@@ -63,6 +63,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onFlushSaveRequest: (callback) => setFlushSaveHandler(callback),
   importLiveSave: () => ipcRenderer.invoke("df:import-live-save"),
   importDemoSave: () => ipcRenderer.invoke("df:import-demo-save"),
+  keepOldSave: (opts) => ipcRenderer.invoke("df:keep-old-save", opts),
+  loadKeptSave: (opts) => ipcRenderer.invoke("df:load-kept-save", opts),
   logError: (text) => ipcRenderer.send("df:log-error", String(text)),
   openLogsFolder: () => ipcRenderer.send("df:open-logs-folder"),
 });

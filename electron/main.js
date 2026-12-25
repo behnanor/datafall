@@ -1062,6 +1062,85 @@ ipcMain.handle("df:quarantine-save", async (_event, payloadInput) => {
   }
 });
 
+// -------------------- v1.05 fresh start: kept old save --------------------
+// A player with a pre-1.05 save who picks "start the new story from zero" gets the old save copied to
+// <save folder>/<name>.before-1.05.json first (e.g. save.before-1.05.json). This file is outside backups/,
+// so rotation never deletes it, the game never writes it again (a second copy gets a time stamp) and the
+// loader never reads it as the live save. Settings > "Bring back my old save" reads it.
+const KEPT_SAVE_TAG = "before-1.05";
+
+function keptSaveBase(file) {
+  return path.basename(file).replace(/\.json$/i, "") + "." + KEPT_SAVE_TAG;
+}
+
+function listKeptSaves(file) {
+  const dir = path.dirname(file);
+  const base = keptSaveBase(file);
+  try {
+    return fs.readdirSync(dir)
+      .filter((name) => name.startsWith(base) && name.endsWith(".json"))
+      .map((name) => {
+        const full = path.join(dir, name);
+        let mtimeMs = 0;
+        try { mtimeMs = fs.statSync(full).mtimeMs; } catch {}
+        return { name, full, mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+  } catch {
+    return [];
+  }
+}
+
+ipcMain.handle("df:keep-old-save", async (_event, payloadInput) => {
+  try {
+    const fileName = payloadInput && typeof payloadInput === "object" ? payloadInput.fileName : undefined;
+    const data = payloadInput && typeof payloadInput === "object" ? payloadInput.data : undefined;
+    if (typeof data !== "string" || !isValidSaveJson(data) || JSON.parse(data) === null) {
+      return { ok: false, reason: "no valid save to keep" };
+    }
+    const { dir, file } = getAutoCloudSavePath(fileName);
+    fs.mkdirSync(dir, { recursive: true });
+    const base = keptSaveBase(file);
+    let target = path.join(dir, `${base}.json`);
+    for (let i = 2; fs.existsSync(target); i++) {
+      // Never write over an earlier kept save.
+      target = path.join(dir, `${base}.${backupStamp()}${i > 2 ? "-" + i : ""}.json`);
+    }
+    const fd = fs.openSync(target, "wx");
+    try {
+      fs.writeFileSync(fd, data, "utf8");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    // Read it back: only a verified copy lets the game reset.
+    if (fs.readFileSync(target, "utf8") !== data) return { ok: false, reason: "kept copy does not match" };
+    // Extra copy in backups/ as well (rotates like the other rollback copies).
+    try { snapshotSave(file, "rollback"); } catch {}
+    console.log("[cloud] old save kept =>", target);
+    return { ok: true, file: target };
+  } catch (e) {
+    console.log("[cloud] keep old save failed:", e?.message || e);
+    return { ok: false, reason: e?.message || String(e) };
+  }
+});
+
+ipcMain.handle("df:load-kept-save", async (_event, payloadInput) => {
+  try {
+    const fileName = payloadInput && typeof payloadInput === "object" ? payloadInput.fileName : undefined;
+    const { file } = getAutoCloudSavePath(fileName);
+    for (const kept of listKeptSaves(file)) {
+      try {
+        const data = fs.readFileSync(kept.full, "utf8");
+        if (isValidSaveJson(data) && JSON.parse(data) !== null) return { ok: true, data, file: kept.full };
+      } catch {}
+    }
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, data: null, reason: e?.message || String(e) };
+  }
+});
+
 ipcMain.handle("df:open-save-folder", async () => {
   try {
     const { dir } = getAutoCloudSavePath();

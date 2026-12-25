@@ -7929,13 +7929,15 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     }));
   }, [resources.crypto.amount, resources.prestige, elapsedTime, checkAchievements, resources.data.perSecond, prestigeUpgrades, stats.totalAscensions, clearComboSpawnTimeouts, language, t]);
 
-  const ascendVictory = useCallback((prestigeMultiplier = 1): LootBoxReward | null => {
+  // frozenBaseGain: the base prestige the boss result screen froze and showed (v1.05). Without it the live value is used.
+  const ascendVictory = useCallback((prestigeMultiplier = 1, frozenBaseGain?: number): LootBoxReward | null => {
     if (sandboxActiveRef.current) return null; // no breaching in the weekly/daily run
     const cryptoAmount = resources.crypto.amount;
     const requiredCrypto = getAscensionCost(stats.totalAscensions);
-    if (cryptoAmount < requiredCrypto) return null;
+    if (frozenBaseGain === undefined && cryptoAmount < requiredCrypto) return null;
     
-    let prestigeGain = Math.floor(getPrestigeGainBreakdown(cryptoAmount, stats.totalAscensions, prestigeUpgrades).total * Math.max(1, prestigeMultiplier));
+    const baseGain = frozenBaseGain ?? getPrestigeGainBreakdown(cryptoAmount, stats.totalAscensions, prestigeUpgrades).total;
+    let prestigeGain = Math.floor(baseGain * Math.max(1, prestigeMultiplier));
     
     if (prestigeGain === 0) return null;
 
@@ -8047,13 +8049,13 @@ const applyLoadedState = useCallback((rawBase: SaveData) => {
     return lootReward;
   }, [resources.crypto.amount, resources.prestige, elapsedTime, checkAchievements, resources.data.perSecond, prestigeUpgrades, playSound, stats.totalAscensions, cosmetics, activeAdjacencyLuckBoostPercent, clearComboSpawnTimeouts, getLocalizedLootCandidateName, language]);
 
-  const ascendDefeat = useCallback(() => {
+  const ascendDefeat = useCallback((frozenBaseGain?: number) => {
     if (sandboxActiveRef.current) return; // no breaching in the weekly/daily run
     const cryptoAmount = resources.crypto.amount;
     const requiredCrypto = getAscensionCost(stats.totalAscensions);
-    if (cryptoAmount < requiredCrypto) return;
+    if (frozenBaseGain === undefined && cryptoAmount < requiredCrypto) return;
     
-    let prestigeGain = getPrestigeGainBreakdown(cryptoAmount, stats.totalAscensions, prestigeUpgrades).total;
+    let prestigeGain = frozenBaseGain ?? getPrestigeGainBreakdown(cryptoAmount, stats.totalAscensions, prestigeUpgrades).total;
     
     // v1.04: keep half the prestige (was 25%, while the UI wrongly called it a "25% penalty").
     const penaltyPrestige = Math.floor(prestigeGain * BOSS_DEFEAT_PRESTIGE_SHARE);

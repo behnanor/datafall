@@ -520,13 +520,13 @@ export default function GamePage() {
       bonusSeconds: bonuses.bossTimeSeconds + abyssBoonTotals.bossBonusSeconds,
     };
   }, [cosmetics.paragonLevels, abyssBoonTotals]);
-  const handleAscendVictory = (variant: BossVariant, fought = true) => {
+  const handleAscendVictory = (variant: BossVariant, fought = true, frozenBaseGain?: number) => {
     // v1.04: the Bounty modifier pays +25% prestige for a fight that was actually won.
     const bounty = fought && variant.modifiers.includes('bounty') ? BOUNTY_PRESTIGE_MULTIPLIER : 1;
     // v1.04: Echo Hunter boons raise the Echo payout; Crown Harvest boons raise every boss victory.
     const echoMultiplier = getEchoPrestigeMultiplier(variant.depth ?? 10) + abyssBoonTotals.echoBonus;
     lastBreachOutcomeRef.current = 'win';
-    const reward = ascendVictory((variant.kind === 'echo' ? echoMultiplier : 1) * abyssBoonTotals.prestigeMultiplier * bounty);
+    const reward = ascendVictory((variant.kind === 'echo' ? echoMultiplier : 1) * abyssBoonTotals.prestigeMultiplier * bounty, frozenBaseGain);
     if (variant.kind === 'signal') {
       clearCoreSignal();
       celebrate('legendary', pick6(language, ['CORE SIGNAL SILENCED', 'ÇEKİRDEK SİNYALİ SUSTURULDU', 'SINAL DO NÚCLEO SILENCIADO', 'SEÑAL DEL NÚCLEO SILENCIADA', 'СИГНАЛ ЯДРА ЗАГЛУШЕН', '核心信号已压制']), pick6(language, ['The final Core loses 15% HP', 'Son Çekirdek %15 can kaybeder', 'O Núcleo final perde 15% de vida', 'El Núcleo final pierde un 15% de vida', 'Финальное Ядро теряет 15% HP', '最终核心生命 -15%']));
@@ -2625,7 +2625,7 @@ export default function GamePage() {
             critChance={getTotalCritChance()}
             finaleWeaken={getFinaleWeaken(finale)}
             variant={isFinaleEncounter ? undefined : currentBossVariant}
-            onVictory={() => {
+            onVictory={(frozenBaseGain) => {
               if (isFinaleEncounter) {
                 completeFinale();
                 setIsFinaleEncounter(false);
@@ -2634,9 +2634,9 @@ export default function GamePage() {
                 setTimeout(() => setShowFinaleCredits(true), 4800);
                 return;
               }
-              handleAscendVictory(currentBossVariant);
+              handleAscendVictory(currentBossVariant, true, frozenBaseGain);
             }}
-            onDefeat={() => {
+            onDefeat={(frozenBaseGain) => {
               if (isFinaleEncounter) {
                 // Losing the finale costs nothing; each loss weakens the Core by 10% for the next try (max -50%).
                 recordFinaleDefeat();
@@ -2645,7 +2645,7 @@ export default function GamePage() {
                 return;
               }
               lastBreachOutcomeRef.current = 'loss';
-              ascendDefeat();
+              ascendDefeat(frozenBaseGain);
               setIsBossEncounterActive(false);
               setActiveUpgradeTab('fabrication');
             }}

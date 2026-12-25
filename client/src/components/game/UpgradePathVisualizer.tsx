@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { localizeInlineText, localizeText, useI18n, type Language } from "@/lib/i18n";
 
 interface UpgradePathVisualizerProps {
+  ascensionLevel?: number;
   upgrades: Upgrade[];
   resources: Record<ResourceType, Resource>;
   buttonClassName?: string;
@@ -30,10 +31,10 @@ const UPGRADE_PATHS = {
     tiers: [
       { upgrades: ["data_miner_v1"], label: "Tier 1" },
       { upgrades: ["data_miner_v2"], label: "Tier 2" },
-      { upgrades: ["botnet_node"], label: "Tier 3" },
-      { upgrades: ["quantum_server"], label: "Tier 4" },
-      { upgrades: ["ai_core"], label: "Tier 5" },
-      { upgrades: ["neural_network"], label: "Tier 6" },
+      { upgrades: ["botnet_node", "darknet_relay"], label: "Tier 3" },
+      { upgrades: ["quantum_server", "photonic_array"], label: "Tier 4" },
+      { upgrades: ["ai_core", "drone_hive"], label: "Tier 5" },
+      { upgrades: ["neural_network", "orbital_uplink"], label: "Tier 6" },
       { upgrades: ["singularity_nexus"], label: "Tier 7" },
       { upgrades: ["overclock_core"], label: "Tier 8" },
     ],
@@ -44,9 +45,10 @@ const UPGRADE_PATHS = {
     color: "yellow",
     prerequisite: "unlock_click_upgrades",
     tiers: [
-      { upgrades: ["manual_override"], label: "Click Power" },
-      { upgrades: ["exploit_finder"], label: "Crit Damage" },
+      { upgrades: ["manual_override", "packet_injector", "kernel_breaker", "quantum_keystroke"], label: "Click Power" },
+      { upgrades: ["exploit_finder", "overflow_payload"], label: "Crit Damage" },
       { upgrades: ["zero_day"], label: "Crit Chance" },
+      { upgrades: ["keystroke_macro"], label: "Click Multiplier" },
     ],
   },
   crypto_mining: {
@@ -55,10 +57,10 @@ const UPGRADE_PATHS = {
     color: "red",
     prerequisite: "unlock_crypto_mining",
     tiers: [
-      { upgrades: ["crypto_rig_basic"], label: "Tier 1" },
-      { upgrades: ["crypto_rig_advanced"], label: "Tier 2" },
-      { upgrades: ["crypto_farm"], label: "Tier 3" },
-      { upgrades: ["quantum_miner"], label: "Tier 4" },
+      { upgrades: ["crypto_rig_basic", "gpu_stack_rig"], label: "Tier 1" },
+      { upgrades: ["crypto_rig_advanced", "blockchain_validator"], label: "Tier 2" },
+      { upgrades: ["crypto_farm", "defi_engine"], label: "Tier 3" },
+      { upgrades: ["quantum_miner", "cryo_hash_vault"], label: "Tier 4" },
       { upgrades: ["mining_datacenter"], label: "Tier 5" },
       { upgrades: ["overclock_rig"], label: "Tier 6" },
     ],
@@ -175,6 +177,7 @@ const getTierLabel = (pathKey: PathKey, tierLabel: string, language: Language): 
   if (pathKey === "click_upgrades") {
     if (tierLabel === "Click Power") return localizePathUiText(language, tierLabel, "Tıklama Gücü", "Poder de Clique", "Poder de Clic", "Сила клика", "点击威力");
     if (tierLabel === "Crit Damage") return localizePathUiText(language, tierLabel, "Kritik Hasar", "Dano Crítico", "Daño Crítico", "Критический урон", "暴击伤害");
+    if (tierLabel === "Click Multiplier") return localizePathUiText(language, tierLabel, "Tıklama Çarpanı", "Multiplicador de Clique", "Multiplicador de Clic", "Множитель клика", "点击倍率");
     if (tierLabel === "Crit Chance") return localizePathUiText(language, tierLabel, "Kritik Şans", "Chance Crítica", "Prob. Crítica", "Шанс крита", "暴击率");
   }
   return tierLabel;
@@ -406,7 +409,9 @@ function PathSection({
   );
 }
 
-export function UpgradePathVisualizer({ upgrades, resources, buttonClassName }: UpgradePathVisualizerProps) {
+export function UpgradePathVisualizer({ upgrades: allUpgrades, resources, buttonClassName, ascensionLevel = 0 }: UpgradePathVisualizerProps) {
+  // Upgrades that open at a later ascension stay hidden, like in the shop.
+  const upgrades = useMemo(() => allUpgrades.filter(u => (u.requiredAscensions ?? 0) <= ascensionLevel), [allUpgrades, ascensionLevel]);
   const { language } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedPath, setSelectedPath] = useState<SelectedPath>("all");

@@ -1,7 +1,7 @@
 // GLSL for the WebGL room. Everything that moves (LEDs, fans, particles, packets on the floor) is a function
 // of uTime in here, so an animated room costs the CPU nothing per light.
 
-export const MAX_MACHINES = 16;
+export const MAX_MACHINES = 24;
 export const MAX_RIPPLES = 6;
 // Room Grid (lib/roomGrid.ts): cables between linked machines and the Core tap tiles, drawn into the floor.
 export const MAX_GRID_LINKS = 24;

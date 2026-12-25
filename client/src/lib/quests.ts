@@ -39,8 +39,8 @@ export interface QuestSnapshot {
   grid?: { liveLinks: number; tapWithLinks: number };
 }
 
-export const DATA_MACHINE_IDS = ["data_miner_v1", "data_miner_v2", "botnet_node", "quantum_server", "ai_core", "neural_network", "singularity_nexus", "overclock_core"];
-export const MINING_RIG_IDS = ["crypto_rig_basic", "crypto_rig_advanced", "crypto_farm", "quantum_miner", "mining_datacenter", "overclock_rig"];
+export const DATA_MACHINE_IDS = ["data_miner_v1", "data_miner_v2", "botnet_node", "darknet_relay", "quantum_server", "photonic_array", "ai_core", "drone_hive", "neural_network", "orbital_uplink", "singularity_nexus", "overclock_core"];
+export const MINING_RIG_IDS = ["crypto_rig_basic", "gpu_stack_rig", "crypto_rig_advanced", "blockchain_validator", "crypto_farm", "defi_engine", "quantum_miner", "cryo_hash_vault", "mining_datacenter", "overclock_rig"];
 const count = (s: QuestSnapshot, id: string) => s.owned[id] ?? 0;
 const sumOwned = (s: QuestSnapshot, ids: string[]) => ids.reduce((n, id) => n + count(s, id), 0);
 

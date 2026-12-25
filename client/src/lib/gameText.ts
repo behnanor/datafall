@@ -82,6 +82,58 @@ const UPGRADE_TEXTS: Record<string, TextEntry> = {
     name: { en: "Mining Datacenter", tr: "Madencilik Veri Merkezi", "pt-BR": "Datacenter de Mineração", es: "Datacenter de Minería" },
     description: { en: "Massive facility dedicated to crypto extraction.", tr: "Kripto çıkarmaya adanmış dev tesis.", "pt-BR": "Instalação massiva dedicada à extração de cripto.", es: "Instalación masiva dedicada a la extracción de cripto." },
   },
+  darknet_relay: {
+    name: { en: "Darknet Relay", tr: "Karanlık Ağ Rölesi", "pt-BR": "Relé da Darknet", es: "Relé de la Darknet" },
+    description: { en: "Hidden relays that skim Data from every packet passing through.", tr: "Geçen her paketten Veri sızdıran gizli röleler.", "pt-BR": "Relés ocultos que desviam Dados de cada pacote que passa.", es: "Relés ocultos que desvían Datos de cada paquete que pasa." },
+  },
+  photonic_array: {
+    name: { en: "Photonic Array", tr: "Fotonik Dizi", "pt-BR": "Matriz Fotônica", es: "Matriz Fotónica" },
+    description: { en: "Computes with light instead of current. Fast, cool and very hungry for Data.", tr: "Akım yerine ışıkla hesaplar. Hızlı, serin ve Veriye çok aç.", "pt-BR": "Calcula com luz em vez de corrente. Rápida, fria e faminta por Dados.", es: "Calcula con luz en vez de corriente. Rápida, fría y hambrienta de Datos." },
+  },
+  drone_hive: {
+    name: { en: "Drone Swarm Hive", tr: "Dron Sürüsü Kovanı", "pt-BR": "Colmeia de Drones", es: "Colmena de Drones" },
+    description: { en: "A hive of tiny drones that harvest Data from every screen in range.", tr: "Menzildeki her ekrandan Veri toplayan minik dronlarla dolu bir kovan.", "pt-BR": "Uma colmeia de drones minúsculos que colhem Dados de cada tela ao alcance.", es: "Una colmena de drones diminutos que recogen Datos de cada pantalla a su alcance." },
+  },
+  orbital_uplink: {
+    name: { en: "Orbital Uplink", tr: "Yörünge Bağlantısı", "pt-BR": "Uplink Orbital", es: "Enlace Orbital" },
+    description: { en: "A satellite ring that beams the whole sky into your Data grid.", tr: "Tüm gökyüzünü Veri ağına aktaran bir uydu halkası.", "pt-BR": "Um anel de satélites que transmite o céu inteiro para sua grade de Dados.", es: "Un anillo de satélites que transmite todo el cielo a tu red de Datos." },
+  },
+  gpu_stack_rig: {
+    name: { en: "GPU Stack Rig", tr: "GPU Yığını Rig", "pt-BR": "Rig de GPUs Empilhadas", es: "Rig de GPUs Apiladas" },
+    description: { en: "A tower of stacked graphics cards hashing day and night.", tr: "Gece gündüz hash çözen üst üste dizilmiş ekran kartları.", "pt-BR": "Uma torre de placas de vídeo empilhadas minerando dia e noite.", es: "Una torre de tarjetas gráficas apiladas minando día y noche." },
+  },
+  blockchain_validator: {
+    name: { en: "Blockchain Validator", tr: "Blokzincir Doğrulayıcı", "pt-BR": "Validador de Blockchain", es: "Validador de Blockchain" },
+    description: { en: "Signs blocks for the network and keeps the fees.", tr: "Ağ için blokları imzalar ve ücretleri cebe atar.", "pt-BR": "Assina blocos para a rede e fica com as taxas.", es: "Firma bloques para la red y se queda con las comisiones." },
+  },
+  defi_engine: {
+    name: { en: "DeFi Liquidity Engine", tr: "DeFi Likidite Motoru", "pt-BR": "Motor de Liquidez DeFi", es: "Motor de Liquidez DeFi" },
+    description: { en: "Lends your coins out and mines the interest back.", tr: "Coinlerini borç verir ve faizi geri kazar.", "pt-BR": "Empresta suas moedas e minera os juros de volta.", es: "Presta tus monedas y mina los intereses de vuelta." },
+  },
+  cryo_hash_vault: {
+    name: { en: "Cryo Hash Vault", tr: "Kriyo Hash Kasası", "pt-BR": "Cofre Criogênico de Hash", es: "Bóveda Criogénica de Hash" },
+    description: { en: "Rigs frozen in liquid nitrogen, overclocked to the edge.", tr: "Sıvı azotla dondurulmuş, sınırına kadar hız aşırtılmış rig'ler.", "pt-BR": "Rigs congeladas em nitrogênio líquido, com overclock no limite.", es: "Rigs congelados en nitrógeno líquido, con overclock al límite." },
+  },
+  packet_injector: {
+    name: { en: "Packet Injector", tr: "Paket Enjektörü", "pt-BR": "Injetor de Pacotes", es: "Inyector de Paquetes" },
+    description: { en: "Injects extra packets into every click (+4 click value per level).", tr: "Her tıklamaya fazladan paket enjekte eder (seviye başına +4 tıklama değeri).", "pt-BR": "Injeta pacotes extras em cada clique (+4 de valor de clique por nível).", es: "Inyecta paquetes extra en cada clic (+4 de valor de clic por nivel)." },
+  },
+  keystroke_macro: {
+    name: { en: "Keystroke Macro", tr: "Tuş Makrosu", "pt-BR": "Macro de Teclas", es: "Macro de Teclas" },
+    description: { en: "Every click fires a recorded macro (+5% click value per level).", tr: "Her tıklama kayıtlı bir makroyu çalıştırır (seviye başına +%5 tıklama değeri).", "pt-BR": "Cada clique dispara uma macro gravada (+5% de valor de clique por nível).", es: "Cada clic lanza una macro grabada (+5% de valor de clic por nivel)." },
+  },
+  kernel_breaker: {
+    name: { en: "Kernel Breaker", tr: "Çekirdek Kırıcı", "pt-BR": "Quebrador de Kernel", es: "Rompedor de Kernel" },
+    description: { en: "Clicks hit the system kernel directly (+80 click value per level).", tr: "Tıklamalar doğrudan sistem çekirdeğine vurur (seviye başına +80 tıklama değeri).", "pt-BR": "Os cliques atingem o kernel do sistema diretamente (+80 de valor de clique por nível).", es: "Los clics golpean el kernel del sistema directamente (+80 de valor de clic por nivel)." },
+  },
+  overflow_payload: {
+    name: { en: "Overflow Payload", tr: "Taşma Yükü", "pt-BR": "Carga de Overflow", es: "Carga de Desbordamiento" },
+    description: { en: "Critical hits overflow the buffer for much more damage.", tr: "Kritik vuruşlar tamponu taşırır ve çok daha fazla hasar verir.", "pt-BR": "Acertos críticos estouram o buffer e causam muito mais dano.", es: "Los críticos desbordan el búfer y hacen mucho más daño." },
+  },
+  quantum_keystroke: {
+    name: { en: "Quantum Keystroke", tr: "Kuantum Tuş Vuruşu", "pt-BR": "Tecla Quântica", es: "Tecla Cuántica" },
+    description: { en: "One click, every possible outcome at once (+2,500 click value per level).", tr: "Tek tıklama, tüm olası sonuçlar aynı anda (seviye başına +2.500 tıklama değeri).", "pt-BR": "Um clique, todos os resultados possíveis de uma vez (+2.500 de valor de clique por nível).", es: "Un clic, todos los resultados posibles a la vez (+2.500 de valor de clic por nivel)." },
+  },
 };
 
 const PRESTIGE_UPGRADE_TEXTS: Record<string, TextEntry> = {

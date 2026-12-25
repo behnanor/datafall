@@ -550,6 +550,18 @@ export const INITIAL_STATE = {
       category: 'fabrication',
     },
     {
+      id: 'darknet_relay',
+      name: 'Darknet Relay',
+      description: 'Hidden relays that skim Data from every packet passing through.',
+      cost: { data: 7000 },
+      baseCost: { data: 7000 },
+      effect: { type: 'production', resource: 'data', value: 60 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'fabrication',
+      requiredAscensions: 1, // v1.05 extra tier
+    },
+    {
       id: 'quantum_server',
       name: 'Quantum Server',
       description: 'Leverages quantum superposition for massive Data yields.',
@@ -559,6 +571,18 @@ export const INITIAL_STATE = {
       count: 0,
       costMultiplier: 1.15,
       category: 'fabrication',
+    },
+    {
+      id: 'photonic_array',
+      name: 'Photonic Array',
+      description: 'Computes with light instead of current. Fast, cool and very hungry for Data.',
+      cost: { data: 90000 },
+      baseCost: { data: 90000 },
+      effect: { type: 'production', resource: 'data', value: 430 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'fabrication',
+      requiredAscensions: 3, // v1.05 extra tier
     },
     {
       id: 'ai_core',
@@ -572,6 +596,18 @@ export const INITIAL_STATE = {
       category: 'fabrication',
     },
     {
+      id: 'drone_hive',
+      name: 'Drone Swarm Hive',
+      description: 'A hive of tiny drones that harvest Data from every screen in range.',
+      cost: { data: 1100000 },
+      baseCost: { data: 1100000 },
+      effect: { type: 'production', resource: 'data', value: 3400 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'fabrication',
+      requiredAscensions: 6, // v1.05 extra tier
+    },
+    {
       id: 'neural_network',
       name: 'Global Neural Network',
       description: 'Connects the entire planet to your Data processing grid.',
@@ -581,6 +617,18 @@ export const INITIAL_STATE = {
       count: 0,
       costMultiplier: 1.15,
       category: 'fabrication',
+    },
+    {
+      id: 'orbital_uplink',
+      name: 'Orbital Uplink',
+      description: 'A satellite ring that beams the whole sky into your Data grid.',
+      cost: { data: 13000000 },
+      baseCost: { data: 13000000 },
+      effect: { type: 'production', resource: 'data', value: 27000 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'fabrication',
+      requiredAscensions: 10, // v1.05 extra tier
     },
     {
       id: 'singularity_nexus',
@@ -653,6 +701,66 @@ export const INITIAL_STATE = {
       costMultiplier: 1.24,
       category: 'click_upgrades',
     },
+    {
+      id: 'packet_injector',
+      name: 'Packet Injector',
+      description: 'Injects extra packets into every click (+4 click value per level).',
+      cost: { data: applyClickUpgradeDiscount(1200) },
+      baseCost: { data: applyClickUpgradeDiscount(1200) },
+      effect: { type: 'click', value: 4 },
+      count: 0,
+      costMultiplier: 1.24,
+      category: 'click_upgrades',
+      requiredAscensions: 1, // v1.05 extra click upgrade
+    },
+    {
+      id: 'keystroke_macro',
+      name: 'Keystroke Macro',
+      description: 'Every click fires a recorded macro (+5% click value per level).',
+      cost: { data: applyClickUpgradeDiscount(8000), credits: applyClickUpgradeDiscount(150) },
+      baseCost: { data: applyClickUpgradeDiscount(8000), credits: applyClickUpgradeDiscount(150) },
+      effect: { type: 'click_multiplier', value: 0.05 },
+      count: 0,
+      costMultiplier: 1.3,
+      category: 'click_upgrades',
+      requiredAscensions: 2, // v1.05 extra click upgrade
+    },
+    {
+      id: 'kernel_breaker',
+      name: 'Kernel Breaker',
+      description: 'Clicks hit the system kernel directly (+80 click value per level).',
+      cost: { data: applyClickUpgradeDiscount(120000), credits: applyClickUpgradeDiscount(1500) },
+      baseCost: { data: applyClickUpgradeDiscount(120000), credits: applyClickUpgradeDiscount(1500) },
+      effect: { type: 'click', value: 80 },
+      count: 0,
+      costMultiplier: 1.24,
+      category: 'click_upgrades',
+      requiredAscensions: 5, // v1.05 extra click upgrade
+    },
+    {
+      id: 'overflow_payload',
+      name: 'Overflow Payload',
+      description: 'Critical hits overflow the buffer for much more damage.',
+      cost: { data: applyClickUpgradeDiscount(400000), credits: applyClickUpgradeDiscount(5000) },
+      baseCost: { data: applyClickUpgradeDiscount(400000), credits: applyClickUpgradeDiscount(5000) },
+      effect: { type: 'crit_multiplier', value: 4 },
+      count: 0,
+      costMultiplier: 1.24,
+      category: 'click_upgrades',
+      requiredAscensions: 8, // v1.05 extra click upgrade
+    },
+    {
+      id: 'quantum_keystroke',
+      name: 'Quantum Keystroke',
+      description: 'One click, every possible outcome at once (+2,500 click value per level).',
+      cost: { data: applyClickUpgradeDiscount(25000000), credits: applyClickUpgradeDiscount(60000) },
+      baseCost: { data: applyClickUpgradeDiscount(25000000), credits: applyClickUpgradeDiscount(60000) },
+      effect: { type: 'click', value: 2500 },
+      count: 0,
+      costMultiplier: 1.24,
+      category: 'click_upgrades',
+      requiredAscensions: 12, // v1.05 extra click upgrade
+    },
     // Crypto Mining Upgrades (buy with credits, generate crypto)
     {
       id: 'crypto_rig_basic',
@@ -666,6 +774,18 @@ export const INITIAL_STATE = {
       category: 'crypto_mining',
     },
     {
+      id: 'gpu_stack_rig',
+      name: 'GPU Stack Rig',
+      description: 'A tower of stacked graphics cards hashing day and night.',
+      cost: { credits: 330 },
+      baseCost: { credits: 330 },
+      effect: { type: 'production', resource: 'crypto', value: 1.0 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'crypto_mining',
+      requiredAscensions: 1, // v1.05 extra tier
+    },
+    {
       id: 'crypto_rig_advanced',
       name: 'Advanced Mining Rig',
       description: 'High-performance mining hardware for faster crypto generation.',
@@ -675,6 +795,18 @@ export const INITIAL_STATE = {
       count: 0,
       costMultiplier: 1.15,
       category: 'crypto_mining',
+    },
+    {
+      id: 'blockchain_validator',
+      name: 'Blockchain Validator',
+      description: 'Signs blocks for the network and keeps the fees.',
+      cost: { credits: 3300 },
+      baseCost: { credits: 3300 },
+      effect: { type: 'production', resource: 'crypto', value: 6.5 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'crypto_mining',
+      requiredAscensions: 2, // v1.05 extra tier
     },
     {
       id: 'crypto_farm',
@@ -688,6 +820,18 @@ export const INITIAL_STATE = {
       category: 'crypto_mining',
     },
     {
+      id: 'defi_engine',
+      name: 'DeFi Liquidity Engine',
+      description: 'Lends your coins out and mines the interest back.',
+      cost: { credits: 33000 },
+      baseCost: { credits: 33000 },
+      effect: { type: 'production', resource: 'crypto', value: 45 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'crypto_mining',
+      requiredAscensions: 5, // v1.05 extra tier
+    },
+    {
       id: 'quantum_miner',
       name: 'Quantum Miner',
       description: 'Quantum computing applied to blockchain algorithms.',
@@ -697,6 +841,18 @@ export const INITIAL_STATE = {
       count: 0,
       costMultiplier: 1.15,
       category: 'crypto_mining',
+    },
+    {
+      id: 'cryo_hash_vault',
+      name: 'Cryo Hash Vault',
+      description: 'Rigs frozen in liquid nitrogen, overclocked to the edge.',
+      cost: { credits: 330000 },
+      baseCost: { credits: 330000 },
+      effect: { type: 'production', resource: 'crypto', value: 350 },
+      count: 0,
+      costMultiplier: 1.15,
+      category: 'crypto_mining',
+      requiredAscensions: 8, // v1.05 extra tier
     },
     {
       id: 'mining_datacenter',
@@ -996,6 +1152,7 @@ export const getEffectiveValue = (upgrade: Upgrade): number => {
   // Click + crit upgrades use true per-level linear scaling.
   if (
     upgrade.effect.type === 'click' ||
+    upgrade.effect.type === 'click_multiplier' ||
     upgrade.effect.type === 'crit_chance' ||
     upgrade.effect.type === 'crit_multiplier'
   ) {

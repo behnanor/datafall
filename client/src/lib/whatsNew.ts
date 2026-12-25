@@ -90,6 +90,14 @@ export const WHATS_NEW_RELEASES: WhatsNewRelease[] = [
         "Сеть комнаты: со 2-го вознесения важно, где стоят машины. Соседи одного цвета связываются (+8% каждому), 3+ соседа дают перегрев, а светящиеся жилы Ядра дают +15% без перегрева. Жилы смещаются каждые 10 вознесений.",
         "房间网络：从第 2 次飞升起，机器的位置很重要。同色相邻机器会连接（每个 +8%），接触 3 台以上会过热，发光的核心脉点提供 +15% 且永不过热。脉点每 10 次飞升移动一次。",
       ] },
+      { id: "more-upgrades", area: "content", text: [
+        "13 new upgrades: 4 data machines, 4 mining rigs and 5 click upgrades. They open one by one in your first 12 ascensions, each with its own look in the room.",
+        "13 yeni yükseltme: 4 veri makinesi, 4 madencilik rig'i ve 5 tıklama yükseltmesi. İlk 12 yükselişinde tek tek açılıyorlar ve her birinin odada kendi görünümü var.",
+        "13 novas melhorias: 4 máquinas de dados, 4 rigs de mineração e 5 melhorias de clique. Elas abrem uma a uma nas suas 12 primeiras ascensões, cada uma com seu visual na sala.",
+        "13 mejoras nuevas: 4 máquinas de datos, 4 rigs de minería y 5 mejoras de clic. Se abren una a una en tus 12 primeras ascensiones, cada una con su aspecto en la sala.",
+        "13 новых улучшений: 4 машины данных, 4 майнинг-установки и 5 улучшений клика. Они открываются по одному за первые 12 вознесений, у каждого свой вид в комнате.",
+        "13 项新升级：4 台数据机器、4 台矿机和 5 项点击升级。它们会在前 12 次飞升中逐一解锁，每个在房间里都有独特外观。",
+      ] },
       { id: "early-automation", area: "content", text: [
         "Auto-buy now unlocks at ascension 4. Buy modes and auto-ascend still arrive at 15.",
         "Otomatik satın alma artık 4. yükselişte açılıyor. Alım modları ve otomatik yükselme yine 15'te geliyor.",

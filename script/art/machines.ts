@@ -3,7 +3,8 @@ import { RoomScene } from '@/components/game/room3d/RoomScene';
 import { resolveRoomMachines, VARIANT_COLORS } from '@/components/game/roomLayout';
 
 const IDS = ['data_miner_v1', 'data_miner_v2', 'botnet_node', 'neural_network', 'crypto_rig_basic', 'crypto_rig_advanced', 'quantum_server',
-  'ai_core', 'singularity_nexus', 'crypto_farm', 'quantum_miner', 'mining_datacenter', 'overclock_core', 'overclock_rig'];
+  'ai_core', 'singularity_nexus', 'crypto_farm', 'quantum_miner', 'mining_datacenter', 'overclock_core', 'overclock_rig',
+  'darknet_relay', 'photonic_array', 'drone_hive', 'orbital_uplink', 'gpu_stack_rig', 'blockchain_validator', 'defi_engine', 'cryo_hash_vault'];
 
 export function shootMachines() {
   const canvas = document.createElement('canvas');

@@ -368,7 +368,7 @@ export const ResourcePanel = memo(function ResourcePanel({
           <span>{sentenceCase(t('resourcePanel.paragonLab'), language)}</span>
           {!paragonLabUnlocked && <LockNote level={paragonLabUnlockRequirement} />}
         </button>}
-        {(!storyFlow || storyFlow.reveal.ascensionTiles) && <UpgradePathVisualizer upgrades={upgrades} resources={resources} />}
+        {(!storyFlow || storyFlow.reveal.ascensionTiles) && <UpgradePathVisualizer upgrades={upgrades} resources={resources} ascensionLevel={ascensionLevel} />}
         {(!storyFlow || storyFlow.reveal.ascensionTiles) && <button type="button" className="df-tile df-c-cyan" onClick={onStatsClick} data-testid="button-stats">
           <img src={getUiIcon('stats')} alt="" draggable={false} />
           <span>{t('common.stats')}</span>

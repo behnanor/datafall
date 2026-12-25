@@ -46,7 +46,9 @@ function oneRun() {
   const recompute = () => { rates = computeProductionRates({ upgrades: ups, prestigeUpgrades: prestige, cosmeticBoosts: NO_BOOSTS, paragonProductionMultiplier: 1, paragonCryptoMultiplier: 1, adjacencyProductionBoost: 0, adjacencyCryptoBoost: 0 }); };
   recompute();
   while (crypto < need && t < 100 * 3600) {
-    const click = (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost;
+    const clickBase = (1 + ups.filter(u => u.effect.type === 'click').reduce((s, u) => s + getEffectiveValue(u), 0)) * clickBoost;
+    const clickMult = 1 + ups.filter(u => u.effect.type === 'click_multiplier').reduce((s, u) => s + getEffectiveValue(u), 0);
+    const click = clickBase * clickMult;
     data += rates.data + CLICKS_PER_S * click; credits += rates.credits; crypto += rates.crypto; t++;
     if (FLOW) {
       const snap = { totalAscensions: asc, dataPerSecond: rates.data, upgrades: ups };
@@ -68,7 +70,8 @@ function oneRun() {
           const before = getEffectiveValue(u) ; u.count++; const after = getEffectiveValue(u); u.count--;
           gain = after; void before;
           if (u.effect.resource === 'crypto') gain *= CRYPTO_VALUE;
-        } else if (u.effect.type === 'click') gain = CLICKS_PER_S * u.effect.value * clickBoost;
+        } else if (u.effect.type === 'click') gain = CLICKS_PER_S * u.effect.value * clickBoost * clickMult;
+        else if (u.effect.type === 'click_multiplier') gain = CLICKS_PER_S * clickBase * u.effect.value;
         else continue;
         if (gain <= 0) continue;
         const score = dataCost / gain;

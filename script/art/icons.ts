@@ -129,6 +129,42 @@ export const ICONS: Record<string, { build: (k: Kit) => void; yaw?: number; pitc
     k.solid(cyl(0.12, 0.12, 0.8, 14), { at: [0.52, -0.5, 0], rot: [0, 0, 0.785], color: C.amber, lit: 0.5 });
     k.light(new THREE.OctahedronGeometry(0.2), { at: [-0.18, 0.2, 0.05], color: C.red });
   }, yaw: 0.3, pitch: 0.12 },
+  // v1.05 extra click upgrades
+  packet_injector: { build: k => {
+    k.solid(cyl(0.3, 0.3, 1.1, 24), { at: [0, 0.15, 0], rot: [0, 0, -0.7], color: C.cyan, lit: 0.45, angle: 40 });
+    k.light(cyl(0.31, 0.31, 0.08, 24, true), { at: [0.14, 0.33, 0], rot: [0, 0, -0.7], color: '#a5f3fc' });
+    k.light(cyl(0.31, 0.31, 0.08, 24, true), { at: [-0.06, 0.08, 0], rot: [0, 0, -0.7], color: '#a5f3fc' });
+    k.solid(cone(0.14, 0.5, 16), { at: [0.6, -0.36, 0], rot: [0, 0, -0.7 - Math.PI / 2 + Math.PI], color: '#e2f3ff', lit: 0.7 });
+    k.solid(box(0.7, 0.12, 0.3), { at: [-0.42, 0.66, 0], rot: [0, 0, -0.7], color: C.steel, lit: 0.5 });
+    for (let i = 0; i < 3; i++) k.light(box(0.16, 0.16, 0.16), { at: [0.86 + i * 0.12, -0.72 - i * 0.12, 0], color: C.cyan, opacity: 1 - i * 0.28 });
+  }, yaw: 0.35, pitch: 0.15 },
+  keystroke_macro: { build: k => {
+    for (let i = 0; i < 3; i++) {
+      k.solid(box(0.92, 0.42, 0.92, 0.12), { at: [-0.5 + i * 0.5, -0.62 + i * 0.52, -0.2 + i * 0.1], color: C.violet, lit: 0.45 + i * 0.1, angle: 50 });
+      k.light(box(0.5, 0.03, 0.5), { at: [-0.5 + i * 0.5, -0.4 + i * 0.52, -0.2 + i * 0.1], color: i === 2 ? '#f5d0fe' : C.magenta, opacity: 0.55 + i * 0.22 });
+    }
+    k.light(ring(0.36, 0.05, 32), { at: [0.5, 0.74, 0], rot: [Math.PI / 2, 0, 0], color: '#f5d0fe' });
+  }, yaw: 0.6, pitch: 0.45 },
+  kernel_breaker: { build: k => {
+    k.solid(extrude(poly(6, 0.9, Math.PI / 6), 0.3, 0.04), { color: C.orange, lit: 0.45, angle: 40 });
+    k.light(extrude(poly(6, 0.5, Math.PI / 6), 0.02), { at: [0, 0, 0.17], color: '#fed7aa', opacity: 0.4 });
+    k.light(tube([[-0.2, 0.75, 0.2], [0.12, 0.2, 0.2], [-0.12, 0.02, 0.2], [0.24, -0.72, 0.2]], 0.06), { color: '#fff7d6' });
+    for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) k.solid(box(0.08, 0.26, 0.08), { at: [s * 0.98 * Math.cos(i * 0.5), i * 0.42, 0], rot: [0, 0, Math.PI / 2], color: C.steel });
+  }, yaw: 0.3, pitch: 0.15 },
+  overflow_payload: { build: k => {
+    k.solid(cyl(0.62, 0.5, 0.95, 28, true), { at: [0, -0.35, 0], color: C.red, lit: 0.4, edge: '#fecaca' });
+    k.light(cyl(0.58, 0.58, 0.05, 28), { at: [0, 0.08, 0], color: '#fca5a5' });
+    for (const [x, y, r] of [[0.0, 0.32, 0.26], [0.36, 0.22, 0.2], [-0.34, 0.26, 0.18], [0.62, -0.08, 0.15], [0.74, -0.5, 0.12], [-0.6, -0.2, 0.13]] as const)
+      k.light(ball(r, 18), { at: [x, y, 0.1], color: '#fecaca' });
+    k.light(extrude(star(6, 0.26, 0.1), 0.03), { at: [0.1, 0.78, 0.1], color: '#fff7d6' });
+  }, pitch: 0.3 },
+  quantum_keystroke: { build: k => {
+    k.solid(box(0.95, 0.42, 0.95, 0.12), { at: [0, -0.3, 0], color: C.magenta, lit: 0.45, angle: 50 });
+    k.light(box(0.55, 0.03, 0.55), { at: [0, -0.08, 0], color: '#f5d0fe' });
+    k.light(ring(0.92, 0.03, 48), { at: [0, 0.1, 0], rot: [Math.PI / 2.4, 0, 0.3], color: C.cyan });
+    k.light(ring(0.92, 0.03, 48), { at: [0, 0.1, 0], rot: [Math.PI / 2.4, 0, -0.9], color: C.magenta });
+    k.light(ball(0.16, 16), { at: [0, 0.48, 0], color: '#ffffff' });
+  }, yaw: 0.6, pitch: 0.4 },
   unlock_click_upgrades: { build: k => lock(k, C.amber) },
   unlock_crypto_mining: { build: k => lock(k, C.red) },
   // ARIA: a calm helmet with two light eyes and a signal ring.

@@ -876,7 +876,7 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                 </div>
               </div>
               
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <Button
                   variant="outline"
                   onClick={onClose}
@@ -1212,12 +1212,13 @@ export function BossEncounter({ isOpen, onClose, onVictory, onDefeat, prestigeGa
                   )}
                 </AnimatePresence>
                 
-                <div className="absolute bottom-4 left-0 right-0 text-center">
+                <div className="absolute bottom-4 left-0 right-0 px-3 text-center">
+                  {/* The fight's rule: light text on a dark strip, so it reads on red bosses too. */}
                   <motion.p 
-                    className="text-sm font-bold uppercase tracking-widest"
-                    style={{ color: currentBoss.color }}
-                    animate={{ opacity: [0.5, 1, 0.5] }}
-                    transition={{ duration: 0.5, repeat: Infinity }}
+                    className="mx-auto w-fit max-w-full rounded bg-slate-950/70 px-2 py-0.5 text-sm font-bold uppercase tracking-widest text-slate-100"
+                    style={{ textShadow: `0 0 8px ${currentBoss.color}` }}
+                    animate={{ opacity: [0.8, 1, 0.8] }}
+                    transition={{ duration: 0.8, repeat: Infinity }}
                   >
                     {autoActive ? pick6(language, FIGHT_TEXT.autoRunning) : fightStyle !== 'classic' && mechanic.current ? pick6(language, FIGHT_STYLE_TEXT[mechanic.current].hint) : l(
                       `Click anywhere - Hit yellow targets for ${weakSpotMultiplier.toFixed(1)}x! | Optional breach (no timer): OVERCLOCK +${TIME_BONUS_ON_BREACH}s +${WEAK_SPOT_BONUS_ON_BREACH} weak spots`,

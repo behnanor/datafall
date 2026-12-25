@@ -904,16 +904,8 @@ const RU_TEXT_PATTERNS: RussianPattern[] = [
     replace: (ascension, current, total) => `Открывается на Вознесении ${ascension}. Текущий прогресс: ${current}/${total}`,
   },
   {
-    pattern: /^Global today rankings \(top (\d+)\)$/,
-    replace: (top) => `Глобальный рейтинг за сегодня (топ ${top})`,
-  },
-  {
     pattern: /^Global all-time rankings \(top (\d+)\)$/,
     replace: (top) => `Глобальный рейтинг за всё время (топ ${top})`,
-  },
-  {
-    pattern: /^Friends today rankings \(top (\d+)\)$/,
-    replace: (top) => `Рейтинг друзей за сегодня (топ ${top})`,
   },
   {
     pattern: /^Friends all-time rankings \(top (\d+)\)$/,

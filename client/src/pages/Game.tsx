@@ -90,7 +90,6 @@ const FIRST_ASCENSION_PRESTIGE_HINT_STORAGE_KEY = 'datafall-hint-first-ascension
 const ROOM_HINT_MS = 12000; // new-flow room tip stays this long unless the player uses the control
 const DEV_LEADERBOARD_CLEAR_STORAGE_KEY = 'datafall-dev-leaderboard-cleared-v1';
 const MAX_ASCENSION_LEADERBOARD = 'max_ascension';
-const MAX_ASCENSION_DAILY_LEADERBOARD = 'max_ascension_daily';
 // Endless mode (after the finale): depth = ascensions beyond 50.
 const ENDLESS_LEADERBOARD = 'endless_depth';
 const LEADERBOARD_PANEL_LIMIT = 10;
@@ -98,19 +97,8 @@ const LEADERBOARD_MODAL_LIMIT = 500;
 const DISABLE_STEAM_LEADERBOARD_UPLOADS = import.meta.env.VITE_DISABLE_STEAM_LEADERBOARD_UPLOADS === 'true';
 const CLEAR_STEAM_LEADERBOARD_ONCE = import.meta.env.VITE_CLEAR_STEAM_LEADERBOARD_ONCE === 'true';
 
-const getCurrentUtcDateStamp = (): string => {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(now.getUTCDate()).padStart(2, '0');
-  return `${year}${month}${day}`;
-};
-
-// Steam leaderboards never reset and have no time filter. The old single 'max_ascension_daily'
-// board therefore kept every player's last upload forever (including 0s sent on launch), so
-// "Today" listed everyone who ever ascended. One board per UTC day fixes that.
-const getDailyLeaderboardName = (utcDateStamp: string = getCurrentUtcDateStamp()): string =>
-  `${MAX_ASCENSION_DAILY_LEADERBOARD}_${utcDateStamp}`;
+// v1.05: the per-day 'max_ascension_daily_YYYYMMDD' boards ("Today" tab) were removed.
+// They looked empty most days. All time, Endless and the Weekly/Daily Run boards remain.
 
 export default function GamePage() {
   const { t, language } = useI18n();
@@ -147,9 +135,6 @@ export default function GamePage() {
   const [friendsLeaderboardEntries, setFriendsLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
   const [friendsLeaderboardLoading, setFriendsLeaderboardLoading] = useState(false);
   const [friendsLeaderboardError, setFriendsLeaderboardError] = useState<string | null>(null);
-  const [dailyLeaderboardEntries, setDailyLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
-  const [dailyLeaderboardLoading, setDailyLeaderboardLoading] = useState(false);
-  const [dailyLeaderboardError, setDailyLeaderboardError] = useState<string | null>(null);
   const [endlessLeaderboardEntries, setEndlessLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
   const [endlessLeaderboardLoading, setEndlessLeaderboardLoading] = useState(false);
   const [endlessLeaderboardError, setEndlessLeaderboardError] = useState<string | null>(null);
@@ -160,13 +145,10 @@ export default function GamePage() {
   const [showFinaleCredits, setShowFinaleCredits] = useState(false);
   const lastSubmittedEndlessRef = React.useRef(-1);
   const [celebration, setCelebration] = useState<{ kind: CelebrationKind; title?: string; subtitle?: string; art?: UiIcon; key: number } | null>(null);
-  const [dailyFriendsLeaderboardEntries, setDailyFriendsLeaderboardEntries] = useState<SteamLeaderboardEntry[]>([]);
-  const [dailyFriendsLeaderboardLoading, setDailyFriendsLeaderboardLoading] = useState(false);
-  const [dailyFriendsLeaderboardError, setDailyFriendsLeaderboardError] = useState<string | null>(null);
   const [leaderboardMyRank, setLeaderboardMyRank] = useState<number | null>(null);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [leaderboardTab, setLeaderboardTab] = useState<'global' | 'friends'>('global');
-  const [leaderboardPeriod, setLeaderboardPeriod] = useState<'today' | 'all_time' | 'endless'>('all_time');
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState<'all_time' | 'endless'>('all_time');
   const [reduceSceneGlow, setReduceSceneGlow] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -176,8 +158,6 @@ export default function GamePage() {
     }
   });
   const lastSubmittedAscensionRef = React.useRef<number>(-1);
-  const lastSubmittedDailyAscensionRef = React.useRef<number>(-1);
-  const lastSubmittedDailyDateRef = React.useRef<string>('');
   const leaderboardDevClearAttemptedRef = React.useRef(false);
   const lootBoxOpeningTimeoutsRef = React.useRef<Array<ReturnType<typeof setTimeout>>>([]);
     const { 
@@ -208,10 +188,6 @@ export default function GamePage() {
   });
 
   const currentTutorialPhase = useMemo(() => getCurrentTutorialPhase(), [getCurrentTutorialPhase]);
-  const currentUtcCycleKey = useMemo(() => getCurrentUtcDateStamp(), []);
-  const currentDailyAscensionScore = useMemo(() => (
-    stats.dailyAscensionDate === currentUtcCycleKey ? stats.dailyAscensions : 0
-  ), [currentUtcCycleKey, stats.dailyAscensionDate, stats.dailyAscensions]);
   const conversionDataCost = useMemo(() => {
     const nodeConversionPercent = Object.entries(cosmetics.paragonLevels || {}).reduce((total, [upgradeId, rawLevel]) => {
       const upgrade = PARAGON_UPGRADES.find(item => item.id === upgradeId);
@@ -724,28 +700,21 @@ export default function GamePage() {
 
   const refreshLeaderboard = useCallback(async (
     mode: 'global' | 'friends' = 'global',
-    period: 'today' | 'all_time' | 'endless' = 'all_time',
+    period: 'all_time' | 'endless' = 'all_time',
     limit: number = LEADERBOARD_PANEL_LIMIT
   ) => {
-    const isToday = period === 'today';
     const isEndless = period === 'endless';
-    const boardName = isToday ? getDailyLeaderboardName() : isEndless ? ENDLESS_LEADERBOARD : MAX_ASCENSION_LEADERBOARD;
+    const boardName = isEndless ? ENDLESS_LEADERBOARD : MAX_ASCENSION_LEADERBOARD;
 
     const setEntries =
       isEndless ? setEndlessLeaderboardEntries :
-      mode === 'global'
-        ? (isToday ? setDailyLeaderboardEntries : setLeaderboardEntries)
-        : (isToday ? setDailyFriendsLeaderboardEntries : setFriendsLeaderboardEntries);
+      mode === 'global' ? setLeaderboardEntries : setFriendsLeaderboardEntries;
     const setLoading =
       isEndless ? setEndlessLeaderboardLoading :
-      mode === 'global'
-        ? (isToday ? setDailyLeaderboardLoading : setLeaderboardLoading)
-        : (isToday ? setDailyFriendsLeaderboardLoading : setFriendsLeaderboardLoading);
+      mode === 'global' ? setLeaderboardLoading : setFriendsLeaderboardLoading;
     const setError =
       isEndless ? setEndlessLeaderboardError :
-      mode === 'global'
-        ? (isToday ? setDailyLeaderboardError : setLeaderboardError)
-        : (isToday ? setDailyFriendsLeaderboardError : setFriendsLeaderboardError);
+      mode === 'global' ? setLeaderboardError : setFriendsLeaderboardError;
 
     if (!isSteamAvailable()) {
       setEntries([]);
@@ -763,7 +732,7 @@ export default function GamePage() {
           result.reason
             || l(
               `Failed to load ${mode} ${period} leaderboard`,
-              `${mode === 'friends' ? 'Arkadaş' : 'Genel'} ${period === 'today' ? 'günlük' : 'tüm zamanlar'} liderlik tablosu yüklenemedi`,
+              `${mode === 'friends' ? 'Arkadaş' : 'Genel'} ${period === 'endless' ? 'sonsuz' : 'tüm zamanlar'} liderlik tablosu yüklenemedi`,
               `Falha ao carregar o placar ${mode} ${period}`,
             )
         );
@@ -812,12 +781,9 @@ export default function GamePage() {
     }
 
     void (async () => {
-      const [allTimeResult, dailyResult] = await Promise.all([
-        setSteamLeaderboardScore(MAX_ASCENSION_LEADERBOARD, 0, { keepBest: false }),
-        setSteamLeaderboardScore(getDailyLeaderboardName(), 0, { keepBest: false }),
-      ]);
+      const allTimeResult = await setSteamLeaderboardScore(MAX_ASCENSION_LEADERBOARD, 0, { keepBest: false });
 
-      if (allTimeResult.ok && dailyResult.ok) {
+      if (allTimeResult.ok) {
         try {
           if (typeof window !== 'undefined') {
             window.localStorage.setItem(DEV_LEADERBOARD_CLEAR_STORAGE_KEY, 'true');
@@ -827,10 +793,7 @@ export default function GamePage() {
         }
 
         setLeaderboardMyRank(null);
-        await Promise.all([
-          refreshLeaderboard('global', 'all_time', LEADERBOARD_PANEL_LIMIT),
-          refreshLeaderboard('global', 'today', LEADERBOARD_PANEL_LIMIT),
-        ]);
+        await refreshLeaderboard('global', 'all_time', LEADERBOARD_PANEL_LIMIT);
       } else {
         leaderboardDevClearAttemptedRef.current = false;
       }
@@ -842,65 +805,21 @@ export default function GamePage() {
     if (DISABLE_STEAM_LEADERBOARD_UPLOADS) return;
     if (sandboxRun) return; // the weekly/daily run plays at layer 10, not the player's real count
 
-    const now = new Date();
-    const currentDailyDate = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`;
     const allTimeScore = stats.totalAscensions;
-    const dailyScore = stats.dailyAscensionDate === currentDailyDate ? stats.dailyAscensions : 0;
-
-    const shouldSubmitAllTime = allTimeScore !== lastSubmittedAscensionRef.current;
-    // Only players who actually ascended today belong on today's board (no 0 entries).
-    const shouldSubmitDaily =
-      dailyScore > 0 &&
-      (
-        dailyScore !== lastSubmittedDailyAscensionRef.current ||
-        currentDailyDate !== lastSubmittedDailyDateRef.current
-      );
-
-    if (!shouldSubmitAllTime && !shouldSubmitDaily) return;
-
-    if (shouldSubmitAllTime) {
-      lastSubmittedAscensionRef.current = allTimeScore;
-    }
-    if (shouldSubmitDaily) {
-      lastSubmittedDailyAscensionRef.current = dailyScore;
-      lastSubmittedDailyDateRef.current = currentDailyDate;
-    }
+    if (allTimeScore === lastSubmittedAscensionRef.current) return;
+    lastSubmittedAscensionRef.current = allTimeScore;
 
     void (async () => {
-      const submissions: Array<Promise<any>> = [
-        shouldSubmitAllTime
-          ? setSteamLeaderboardScore(MAX_ASCENSION_LEADERBOARD, allTimeScore, { keepBest: true }) // best ever; Reset Data must not erase it
-          : Promise.resolve({ ok: true, skipped: true }),
-        shouldSubmitDaily
-          ? setSteamLeaderboardScore(getDailyLeaderboardName(currentDailyDate), dailyScore, { keepBest: false })
-          : Promise.resolve({ ok: true, skipped: true }),
-      ];
-      const [allTimeResult, dailyResult] = await Promise.all(submissions);
-
-      if (!allTimeResult.ok && !dailyResult.ok) {
-        if (shouldSubmitAllTime) {
-          lastSubmittedAscensionRef.current = allTimeScore - 1;
-        }
-        if (shouldSubmitDaily) {
-          lastSubmittedDailyAscensionRef.current = -1;
-          lastSubmittedDailyDateRef.current = '';
-        }
-        return;
-      }
-      if (shouldSubmitAllTime && !allTimeResult.ok) {
+      // best ever; Reset Data must not erase it
+      const allTimeResult = await setSteamLeaderboardScore(MAX_ASCENSION_LEADERBOARD, allTimeScore, { keepBest: true });
+      if (!allTimeResult.ok) {
         lastSubmittedAscensionRef.current = allTimeScore - 1;
-      }
-      if (shouldSubmitDaily && !dailyResult.ok) {
-        lastSubmittedDailyAscensionRef.current = -1;
-        lastSubmittedDailyDateRef.current = '';
+        return;
       }
       if (typeof allTimeResult.globalRankNew === 'number' && allTimeResult.globalRankNew > 0) {
         setLeaderboardMyRank(allTimeResult.globalRankNew);
       }
-      await Promise.all([
-        refreshLeaderboard('global', 'all_time', LEADERBOARD_PANEL_LIMIT),
-        refreshLeaderboard('global', 'today', LEADERBOARD_PANEL_LIMIT),
-      ]);
+      await refreshLeaderboard('global', 'all_time', LEADERBOARD_PANEL_LIMIT);
     })();
   }, [refreshLeaderboard, stats.totalAscensions, sandboxRun]);
 
@@ -2418,24 +2337,16 @@ export default function GamePage() {
             onLeaderboardTabChange={setLeaderboardTab}
             onLeaderboardPeriodChange={setLeaderboardPeriod}
             onRefresh={() => { void refreshLeaderboard(leaderboardTab, leaderboardPeriod, LEADERBOARD_MODAL_LIMIT); }}
-            currentUtcCycleKey={currentUtcCycleKey}
-            currentDailyAscensionScore={currentDailyAscensionScore}
             leaderboardEntries={leaderboardEntries}
             leaderboardLoading={leaderboardLoading}
             leaderboardError={leaderboardError}
             friendsLeaderboardEntries={friendsLeaderboardEntries}
             friendsLeaderboardLoading={friendsLeaderboardLoading}
             friendsLeaderboardError={friendsLeaderboardError}
-            dailyLeaderboardEntries={dailyLeaderboardEntries}
             endlessLeaderboardEntries={endlessLeaderboardEntries}
             endlessLeaderboardLoading={endlessLeaderboardLoading}
             endlessLeaderboardError={endlessLeaderboardError}
             endlessUnlocked={finale.completed}
-            dailyLeaderboardLoading={dailyLeaderboardLoading}
-            dailyLeaderboardError={dailyLeaderboardError}
-            dailyFriendsLeaderboardEntries={dailyFriendsLeaderboardEntries}
-            dailyFriendsLeaderboardLoading={dailyFriendsLeaderboardLoading}
-            dailyFriendsLeaderboardError={dailyFriendsLeaderboardError}
             limit={LEADERBOARD_MODAL_LIMIT}
           />
         </Suspense>

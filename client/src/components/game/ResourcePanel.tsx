@@ -566,8 +566,8 @@ export const ResourcePanel = memo(function ResourcePanel({
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-4 py-4">
-            <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4 space-y-3">
+          <div className="space-y-4 py-4 [@media(max-height:620px)]:space-y-2 [@media(max-height:620px)]:py-1">
+            <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4 space-y-3 [@media(max-height:620px)]:space-y-1.5 [@media(max-height:620px)]:p-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">{t('resourcePanel.currentCrypto')}</span>
                   <span className="font-mono text-lg text-red-400">{formatNumber(resources.crypto.amount)}</span>
@@ -634,7 +634,8 @@ export const ResourcePanel = memo(function ResourcePanel({
             </div>
           </div>
           
-          <div className="flex gap-3">
+          {/* Short screens (1280x720 at 130% UI scale): the window scrolls, the buttons stay in view. */}
+          <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex gap-3 bg-[#070a16]/95 px-6 pb-6 pt-3">
             <Button 
               variant="outline" 
               onClick={() => setIsAscendDialogOpen(false)}

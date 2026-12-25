@@ -144,7 +144,7 @@ export const QuestPanel = memo(function QuestPanel({ language, board, totalAscen
             {ready ? pick6(language, QUEST_TEXT.layerReady) : showEta && Number.isFinite(eta) && eta <= 99 * 3600 ? `≈ ${formatEta(eta, language)}` : ""}
           </span>
         </div>
-        <div className="df-bar df-c-violet"><i style={{ width: `${fillPct}%` }} /></div>
+        <div className="df-bar df-c-violet"><i className="df-bar-slide" style={{ transform: `translateX(${Math.round(fillPct * 4) / 4 - 100}%)` }} /></div>
       </div>
 
       {board.side.length > 0 && (

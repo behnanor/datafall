@@ -96,18 +96,24 @@
   50% { filter: drop-shadow(0 0 16px currentColor); }
 }
 
-@keyframes tutorialPulse {
-  0%, 100% { 
-    box-shadow: 0 0 4px rgba(0, 255, 255, 0.4), 0 0 8px rgba(0, 255, 255, 0.2);
-  }
-  50% { 
-    box-shadow: 0 0 12px rgba(0, 255, 255, 0.6), 0 0 24px rgba(0, 255, 255, 0.3);
-  }
-}
+@keyframes tutorialPulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 .tutorial-highlight {
-  animation: tutorialPulse 2s ease-in-out infinite;
   position: relative;
+  box-shadow: 0 0 4px rgba(0, 255, 255, 0.4), 0 0 8px rgba(0, 255, 255, 0.2) !important;
+}
+
+/* The bright half of the pulse fades in on top: opacity is cheap, an animated box-shadow is not. */
+.tutorial-highlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: 0 0 12px rgba(0, 255, 255, 0.6), 0 0 24px rgba(0, 255, 255, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  animation: tutorialPulse 2s ease-in-out infinite;
 }
 
 .tutorial-highlight::before {
@@ -119,19 +125,23 @@
   pointer-events: none;
 }
 
-@keyframes ascendGlow {
-  0%, 100% {
-    box-shadow: 0 0 8px rgba(168, 85, 247, 0.5), 0 0 16px rgba(168, 85, 247, 0.3), inset 0 0 8px rgba(168, 85, 247, 0.2);
-    border-color: rgba(168, 85, 247, 0.6);
-  }
-  50% {
-    box-shadow: 0 0 16px rgba(168, 85, 247, 0.8), 0 0 32px rgba(168, 85, 247, 0.5), inset 0 0 12px rgba(168, 85, 247, 0.4);
-    border-color: rgba(168, 85, 247, 0.9);
-  }
+/* Two still glows that fade into each other. Animating box-shadow itself draws the whole side panel again every frame. */
+@keyframes ascendGlowLow { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes ascendGlowHigh { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.ascend-glow { position: relative; border-color: transparent !important; box-shadow: none !important; }
+.ascend-glow::before, .ascend-glow::after {
+  content: ''; position: absolute; inset: -1px; pointer-events: none;
+  border: 1px solid; border-radius: inherit; corner-shape: inherit;
 }
-
-.ascend-glow {
-  animation: ascendGlow 2s ease-in-out infinite;
+.ascend-glow::before {
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.5), 0 0 16px rgba(168, 85, 247, 0.3), inset 0 0 8px rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.6);
+  animation: ascendGlowLow 2s ease-in-out infinite;
+}
+.ascend-glow::after {
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.8), 0 0 32px rgba(168, 85, 247, 0.5), inset 0 0 12px rgba(168, 85, 247, 0.4);
+  border-color: rgba(168, 85, 247, 0.9);
+  animation: ascendGlowHigh 2s ease-in-out infinite;
 }
 
 /* Custom Cyberpunk Cursor (glow tier increases with click-upgrade progress) */

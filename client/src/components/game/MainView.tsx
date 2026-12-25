@@ -904,7 +904,8 @@ export const MainView = memo(function MainView({ dataPerClick, onClick, onAutoCl
       type="button"
       onClick={options.onOpen}
       className="absolute z-30 bg-transparent p-0 text-left shadow-none"
-      style={{ left: options.left, top: options.top }}
+      // Its own layer: the drift moves a finished picture instead of drawing the ship again every frame.
+      style={{ left: options.left, top: options.top, willChange: 'transform' }}
       animate={
         options.motionProfile === 'wide'
           ? { x: [0, 18, -10, 0], y: [0, -10, 7, 0], rotateZ: [-1.8, 1.8, -1.8] }

@@ -131,6 +131,8 @@ input[type='checkbox'].df-switch:checked::after { transform: translateX(18px); b
   display: block; height: 100%; transition: width 0.3s;
   background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 55%, #fff), var(--ac) 55%, color-mix(in srgb, var(--ac) 70%, #000));
 }
+/* For a bar that grows all the time: the fill slides, so the panel around it is not laid out and drawn again. */
+.df-bar > .df-bar-slide { transition: transform 0.3s; }
 
 /* ---------- Top counters ---------- */
 .df-hud {

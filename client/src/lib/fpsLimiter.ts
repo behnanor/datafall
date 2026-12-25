@@ -16,6 +16,9 @@
 export const FPS_CAP_OPTIONS = [30, 60, 120, 0] as const; // 0 = unlimited
 export type FpsCap = (typeof FPS_CAP_OPTIONS)[number];
 
+/** Give an endless WAAPI animation this id to keep it under the cap too (else it draws at the full screen rate). */
+export const STEPPED_LOOP_ID = 'df-loop';
+
 const STORAGE_KEY = 'datafall_fps_cap';
 const DEFAULT_CAP: FpsCap = 60;
 
@@ -119,8 +122,7 @@ if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'fu
   const SCAN_INTERVAL_MS = 500;
 
   const isInfiniteCss = (a: Animation) =>
-    typeof CSSAnimation !== 'undefined' &&
-    a instanceof CSSAnimation &&
+    (a.id === STEPPED_LOOP_ID || (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation)) &&
     a.effect?.getTiming().iterations === Infinity;
 
   const releaseCss = () => {

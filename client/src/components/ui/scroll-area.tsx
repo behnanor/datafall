@@ -3,22 +3,39 @@ import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 
 import { cn } from "@/lib/utils"
 
-const ScrollArea = React.forwardRef<
+// The Radix viewport writes its <style> element again on every render, and that makes the browser recalculate the
+// styles of the whole page. The market renders with every game tick, so the frame stays out of those renders: only
+// the content below it updates, through the context.
+const ScrollAreaContent = React.createContext<React.ReactNode>(null)
+const ScrollAreaSlot = () => <>{React.useContext(ScrollAreaContent)}</>
+
+type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
+
+const ScrollAreaFrame = React.memo(React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+  Omit<ScrollAreaProps, "children">
+>(({ className, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn("relative overflow-hidden", className)}
     {...props}
   >
     <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
-      {children}
+      <ScrollAreaSlot />
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
     <ScrollAreaPrimitive.Corner />
   </ScrollAreaPrimitive.Root>
-))
+)))
+ScrollAreaFrame.displayName = "ScrollAreaFrame"
+
+const ScrollArea = React.forwardRef<React.ElementRef<typeof ScrollAreaPrimitive.Root>, ScrollAreaProps>(
+  ({ children, ...props }, ref) => (
+    <ScrollAreaContent.Provider value={children}>
+      <ScrollAreaFrame ref={ref} {...props} />
+    </ScrollAreaContent.Provider>
+  )
+)
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
 
 const ScrollBar = React.forwardRef<

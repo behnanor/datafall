@@ -1647,6 +1647,8 @@ const RoomGridChips = React.memo(function RoomGridChips({ grid, offsetX, hotLabe
   );
 });
 
+// The idle bob is 1.5 px. In quarter pixel steps it looks the same and the character is drawn far less often.
+const IDLE_BOB_EASE = (t: number) => Math.round((0.5 - Math.cos(Math.PI * t) / 2) * 6) / 6;
 const WALK_STEP_INTERVAL_MS = 1400;
 const WALK_BOB_DURATION_MS = 520;
 const WALK_MOVE_DURATION_MS = 520;
@@ -1685,7 +1687,8 @@ export const DEFAULT_SKIN: SkinPalette = {
   accent: '#a78bfa'
 };
 
-const ACTOR_MARGIN = { x: 90, top: 200, bottom: 110 };
+// The part of the room around the character that is masked: wings, pets and one step fit in it.
+const ACTOR_BOX = { x: 160, top: 200, bottom: 100 };
 
 /** WebGL room: the character mirrors in the glossy floor and catches the light of the nearest tower. */
 function getActorLighting(machines: RoomMachine[], colors: Record<string, { primary: string }>, row: number, col: number, reduced: boolean): React.CSSProperties {
@@ -1726,8 +1729,10 @@ function ActorOcclusion({ enabled, machines, depth, x, y, children }: {
 }) {
   if (!enabled) return <>{children}</>;
 
-  const width = FLOOR_GRID_SIZE * TILE_WIDTH + ACTOR_MARGIN.x * 2;
-  const height = FLOOR_GRID_SIZE * TILE_HEIGHT + ACTOR_MARGIN.top + ACTOR_MARGIN.bottom;
+  const left = x - ACTOR_BOX.x;
+  const boxTop = y - ACTOR_BOX.top;
+  const width = ACTOR_BOX.x * 2;
+  const height = ACTOR_BOX.top + ACTOR_BOX.bottom;
   const outlines = machines.flatMap(machine => {
     // Same rule as the classic room's z-index: a tower on the same depth line is in front.
     if (machine.gridRow + machine.gridCol < depth) return [];
@@ -1742,20 +1747,20 @@ function ActorOcclusion({ enabled, machines, depth, x, y, children }: {
   });
   const mask = outlines.length > 0
     ? `url("data:image/svg+xml,${encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${-ACTOR_MARGIN.x} ${-ACTOR_MARGIN.top} ${width} ${height}">` +
-        `<mask id="m" maskUnits="userSpaceOnUse" x="${-ACTOR_MARGIN.x}" y="${-ACTOR_MARGIN.top}" width="${width}" height="${height}">` +
-        `<rect x="${-ACTOR_MARGIN.x}" y="${-ACTOR_MARGIN.top}" width="${width}" height="${height}" fill="#fff"/>` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${boxTop} ${width} ${height}">` +
+        `<mask id="m" maskUnits="userSpaceOnUse" x="${left}" y="${boxTop}" width="${width}" height="${height}">` +
+        `<rect x="${left}" y="${boxTop}" width="${width}" height="${height}" fill="#fff"/>` +
         outlines.map(points => `<polygon points="${points}" fill="#222"/>`).join('') +
-        `</mask><rect x="${-ACTOR_MARGIN.x}" y="${-ACTOR_MARGIN.top}" width="${width}" height="${height}" mask="url(#m)"/></svg>`
+        `</mask><rect x="${left}" y="${boxTop}" width="${width}" height="${height}" mask="url(#m)"/></svg>`
       )}")`
     : undefined;
 
   return (
     <div
       className="absolute pointer-events-none"
-      style={{ left: -ACTOR_MARGIN.x, top: -ACTOR_MARGIN.top, width, height, maskImage: mask, WebkitMaskImage: mask, maskSize: '100% 100%' }}
+      style={{ left, top: boxTop, width, height, maskImage: mask, WebkitMaskImage: mask, maskSize: '100% 100%' }}
     >
-      <div className="absolute" style={{ left: ACTOR_MARGIN.x, top: ACTOR_MARGIN.top }}>{children}</div>
+      <div className="absolute" style={{ left: -left, top: -boxTop }}>{children}</div>
     </div>
   );
 }
@@ -2223,7 +2228,7 @@ export const CyberpunkRoom = React.memo(function CyberpunkRoom({
                     scaleX: facingRight ? 1 : -1,
                   }}
                   transition={{ 
-                    y: { duration: isWalking ? WALK_BOB_DURATION_MS / 1000 : 2.2, repeat: characterReaction === 'idle' ? (isWalking ? 1 : Infinity) : 0, ease: "easeInOut" },
+                    y: { duration: isWalking ? WALK_BOB_DURATION_MS / 1000 : 2.2, repeat: characterReaction === 'idle' ? (isWalking ? 1 : Infinity) : 0, ease: isWalking ? "easeInOut" : IDLE_BOB_EASE },
                     scaleY: { duration: isWalking ? WALK_BOB_DURATION_MS / 1000 : 0.5, ease: "easeInOut" },
                     rotate: { duration: isWalking ? WALK_BOB_DURATION_MS / 1000 : 0.5, ease: "easeInOut" },
                     // Slow down facing flips so character doesn't look like it spins too fast.

@@ -1,5 +1,6 @@
 // Hats, glasses, heads, capes and wings of the 2D character. Everything is drawn in the character's own coordinates
 // (40 x 55, head x 11-29 and y 0-18, body x 8-32 and y 16-44), so the same drawing is worn in the room and shown in the shops.
+import { STEPPED_LOOP_ID } from '@/lib/fpsLimiter';
 import React, { useEffect, useRef, type ReactNode } from 'react';
 
 type Motion = 'float' | 'spin' | 'turn' | 'sway' | 'flap' | 'blink' | 'jitter';
@@ -7,7 +8,7 @@ interface Part { art: ReactNode; z: number; motion?: Motion; origin?: string; mi
 
 // Transforms and opacity only: the browser runs these on the compositor, without drawing the picture again.
 const MOTION: Record<Motion, [Keyframe[], KeyframeAnimationOptions]> = {
-  float: [[{ transform: 'translateY(0)' }, { transform: 'translateY(-1.6px)' }], { duration: 1100, direction: 'alternate', easing: 'ease-in-out' }],
+  float: [[{ transform: 'translateY(0)' }, { transform: 'translateY(-1.6px)' }], { duration: 1100, direction: 'alternate', easing: 'steps(8)' }],
   spin: [[{ transform: 'scaleX(1)' }, { transform: 'scaleX(-1)' }], { duration: 160, direction: 'alternate' }],
   turn: [[{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 24000 }],
   sway: [[{ transform: 'skewX(-2deg) scaleY(1)' }, { transform: 'skewX(2.5deg) scaleY(1.03)' }], { duration: 1500, direction: 'alternate', easing: 'ease-in-out' }],
@@ -21,7 +22,7 @@ export function Loop({ motion, origin, children, style, className }: { motion?: 
   useEffect(() => {
     if (!motion || !ref.current?.animate) return;
     const [frames, options] = MOTION[motion];
-    const animation = ref.current.animate(frames, { iterations: Infinity, ...options });
+    const animation = ref.current.animate(frames, { id: STEPPED_LOOP_ID, iterations: Infinity, ...options });
     return () => animation.cancel();
   }, [motion]);
   return <div ref={ref} className={className} style={{ transformOrigin: origin, ...style }}>{children}</div>;

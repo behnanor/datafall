@@ -16,7 +16,8 @@ const openStore = () => {
 const readFlag = () => { try { return localStorage.getItem(REMINDER_KEY) === "1"; } catch { return false; } };
 const writeFlag = () => { try { localStorage.setItem(REMINDER_KEY, "1"); } catch { /* ignore */ } };
 
-// hideButton: Settings is open; the button would cover its Reset Data button.
+// hideButton: Settings or a boss screen is open; the button would cover their buttons.
+// z-[45] keeps it under every dialog overlay (z-50), so a dialog's buttons are never covered.
 // hideReminder: a boss fight or story scene is on screen; the reminder waits until it is over.
 // The reminder sits under game windows (z-50) so it never covers a window's buttons (it covered BREACH's), and hides
 // by itself after a while.
@@ -44,7 +45,7 @@ export function DemoPrompts({ language, cryptoMiningUnlocked, hideButton = false
   return (
     <>
       {!hideButton && <button type="button" onClick={openStore} data-testid="button-demo-full-game"
-        className="fixed bottom-3 left-1/2 z-[60] -translate-x-1/2 df-btn df-c-pink !fixed h-8 gap-1.5 px-4 text-[13px]">
+        className="fixed bottom-3 left-1/2 z-[45] -translate-x-1/2 df-btn df-c-pink !fixed h-8 gap-1.5 whitespace-nowrap px-4 text-[13px]">
         <ShoppingCart className="h-3.5 w-3.5" />
         {pick6(language, ["Demo · Get the full game", "Demo · Tam oyunu al", "Demo · Jogo completo", "Demo · Juego completo", "Демо · Полная версия", "试玩 · 获取完整版"])}
       </button>}

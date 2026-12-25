@@ -185,63 +185,42 @@ export function LeaderboardsDialog({
   onLeaderboardTabChange,
   onLeaderboardPeriodChange,
   onRefresh,
-  currentUtcCycleKey,
-  currentDailyAscensionScore,
   leaderboardEntries,
   leaderboardLoading,
   leaderboardError,
   friendsLeaderboardEntries,
   friendsLeaderboardLoading,
   friendsLeaderboardError,
-  dailyLeaderboardEntries,
   endlessLeaderboardEntries = [],
   endlessLeaderboardLoading = false,
   endlessLeaderboardError = null,
   endlessUnlocked = false,
-  dailyLeaderboardLoading,
-  dailyLeaderboardError,
-  dailyFriendsLeaderboardEntries,
-  dailyFriendsLeaderboardLoading,
-  dailyFriendsLeaderboardError,
   limit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   l: LocalizeFn;
   leaderboardTab: 'global' | 'friends';
-  leaderboardPeriod: 'today' | 'all_time' | 'endless';
+  leaderboardPeriod: 'all_time' | 'endless';
   onLeaderboardTabChange: (tab: 'global' | 'friends') => void;
-  onLeaderboardPeriodChange: (period: 'today' | 'all_time' | 'endless') => void;
+  onLeaderboardPeriodChange: (period: 'all_time' | 'endless') => void;
   onRefresh: () => void;
-  currentUtcCycleKey: string;
-  currentDailyAscensionScore: number;
   leaderboardEntries: any[];
   leaderboardLoading: boolean;
   leaderboardError: string | null;
   friendsLeaderboardEntries: any[];
   friendsLeaderboardLoading: boolean;
   friendsLeaderboardError: string | null;
-  dailyLeaderboardEntries: any[];
   endlessLeaderboardEntries?: any[];
   endlessLeaderboardLoading?: boolean;
   endlessLeaderboardError?: string | null;
   endlessUnlocked?: boolean;
-  dailyLeaderboardLoading: boolean;
-  dailyLeaderboardError: string | null;
-  dailyFriendsLeaderboardEntries: any[];
-  dailyFriendsLeaderboardLoading: boolean;
-  dailyFriendsLeaderboardError: string | null;
   limit: number;
 }) {
-  const activeEntries = leaderboardTab === 'global'
-    ? (leaderboardPeriod === 'endless' ? endlessLeaderboardEntries : leaderboardPeriod === 'today' ? dailyLeaderboardEntries : leaderboardEntries)
-    : (leaderboardPeriod === 'endless' ? endlessLeaderboardEntries : leaderboardPeriod === 'today' ? dailyFriendsLeaderboardEntries : friendsLeaderboardEntries);
-  const activeLoading = leaderboardTab === 'global'
-    ? (leaderboardPeriod === 'endless' ? endlessLeaderboardLoading : leaderboardPeriod === 'today' ? dailyLeaderboardLoading : leaderboardLoading)
-    : (leaderboardPeriod === 'endless' ? endlessLeaderboardLoading : leaderboardPeriod === 'today' ? dailyFriendsLeaderboardLoading : friendsLeaderboardLoading);
-  const activeError = leaderboardTab === 'global'
-    ? (leaderboardPeriod === 'endless' ? endlessLeaderboardError : leaderboardPeriod === 'today' ? dailyLeaderboardError : leaderboardError)
-    : (leaderboardPeriod === 'endless' ? endlessLeaderboardError : leaderboardPeriod === 'today' ? dailyFriendsLeaderboardError : friendsLeaderboardError);
+  const isEndless = leaderboardPeriod === 'endless';
+  const activeEntries = isEndless ? endlessLeaderboardEntries : leaderboardTab === 'global' ? leaderboardEntries : friendsLeaderboardEntries;
+  const activeLoading = isEndless ? endlessLeaderboardLoading : leaderboardTab === 'global' ? leaderboardLoading : friendsLeaderboardLoading;
+  const activeError = isEndless ? endlessLeaderboardError : leaderboardTab === 'global' ? leaderboardError : friendsLeaderboardError;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -255,9 +234,6 @@ export function LeaderboardsDialog({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => onLeaderboardTabChange('global')} className={`h-8 px-3 text-xs ${leaderboardTab === 'global' ? 'bg-amber-500/20 border-amber-500/50 text-amber-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}`} data-testid="button-leaderboard-tab-global">
             {l('Global', 'Genel', 'Global', 'Global')}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => onLeaderboardPeriodChange('today')} className={`h-8 px-3 text-xs ${leaderboardPeriod === 'today' ? 'bg-violet-500/20 border-violet-500/50 text-violet-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}`} data-testid="button-leaderboard-period-today">
-            {l('Today', 'Bugün', 'Hoje', 'Hoy')}
           </Button>
           <Button type="button" variant="outline" onClick={() => onLeaderboardPeriodChange('all_time')} className={`h-8 px-3 text-xs ${leaderboardPeriod === 'all_time' ? 'bg-amber-500/20 border-amber-500/50 text-amber-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}`} data-testid="button-leaderboard-period-all-time">
             {l('All time', 'Tüm Zamanlar', 'Todo o periodo', 'Todo el tiempo')}
@@ -278,35 +254,28 @@ export function LeaderboardsDialog({
         </div>
 
         <div className="text-[11px] text-slate-400">
-          {leaderboardTab === 'global'
+          {isEndless
             ? l(
-                `${leaderboardPeriod === 'today' ? 'Global today' : 'Global all-time'} rankings (top ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Bugünkü genel' : 'Genel tüm zamanlar'} sıralama (ilk ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Global de hoje' : 'Global de todo o periodo'} (top ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Clasificación global de hoy' : 'Clasificación global histórica'} (top ${limit})`,
+                `Endless depth rankings (top ${limit})`,
+                `Sonsuz derinlik sıralaması (ilk ${limit})`,
+                `Placar de profundidade infinita (top ${limit})`,
+                `Clasificación de profundidad infinita (top ${limit})`,
+                `Рейтинг бесконечной глубины (топ ${limit})`,
+              )
+            : leaderboardTab === 'global'
+            ? l(
+                `Global all-time rankings (top ${limit})`,
+                `Genel tüm zamanlar sıralama (ilk ${limit})`,
+                `Global de todo o periodo (top ${limit})`,
+                `Clasificación global histórica (top ${limit})`,
+                `Общий рейтинг за всё время (топ ${limit})`,
               )
             : l(
-                `${leaderboardPeriod === 'today' ? 'Friends today' : 'Friends all-time'} rankings (top ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Bugünkü arkadaş' : 'Arkadaş tüm zamanlar'} sıralama (ilk ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Amigos de hoje' : 'Amigos de todo o periodo'} (top ${limit})`,
-                `${leaderboardPeriod === 'today' ? 'Clasificación de amigos de hoy' : 'Clasificación histórica de amigos'} (top ${limit})`,
-              )}
-        </div>
-        <div className="text-[10px] uppercase tracking-wide text-slate-500">
-          {leaderboardPeriod === 'today'
-            ? l(
-                `UTC daily cycle: ${currentUtcCycleKey} | your daily score: ${currentDailyAscensionScore}`,
-                `UTC günlük döngü: ${currentUtcCycleKey} | senin günlük skorun: ${currentDailyAscensionScore}`,
-                `Ciclo diário UTC: ${currentUtcCycleKey} | sua pontuação diária: ${currentDailyAscensionScore}`,
-                `Ciclo diario UTC: ${currentUtcCycleKey} | tu puntuación diaria: ${currentDailyAscensionScore}`,
-                `Дневной цикл UTC: ${currentUtcCycleKey} | ваш дневной счёт: ${currentDailyAscensionScore}`,
-              )
-            : l(
-                `UTC daily board key: ${currentUtcCycleKey}`,
-                `UTC günlük tablo kodu: ${currentUtcCycleKey}`,
-                `Código diário do placar (UTC): ${currentUtcCycleKey}`,
-                `Código diario de la clasificación (UTC): ${currentUtcCycleKey}`,
-                `Код дневной таблицы (UTC): ${currentUtcCycleKey}`,
+                `Friends all-time rankings (top ${limit})`,
+                `Arkadaş tüm zamanlar sıralama (ilk ${limit})`,
+                `Amigos de todo o periodo (top ${limit})`,
+                `Clasificación histórica de amigos (top ${limit})`,
+                `Рейтинг друзей за всё время (топ ${limit})`,
               )}
         </div>
 
